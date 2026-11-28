@@ -539,6 +539,7 @@ class OpenAiCompatibleStreamingLlmClient(
             StreamChatRequest(
                 model = model, messages = messages, temperature = 0.2, maxTokens = maxOutputTokens,
                 reasoningEffort = reasoningEffort,
+                stream = true,
             ),
         )
         val request = HttpRequest.newBuilder(endpoint)
@@ -618,7 +619,8 @@ class OpenAiCompatibleStreamingLlmClient(
         val temperature: Double,
         @SerialName("max_tokens") val maxTokens: Int,
         @SerialName("reasoning_effort") val reasoningEffort: String? = null,
-        @SerialName("stream") val stream: Boolean = true,
+        // Required rather than defaulted: Json's default encodeDefaults=false must still send it.
+        @SerialName("stream") val stream: Boolean,
     )
 
     @Serializable

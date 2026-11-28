@@ -42,6 +42,7 @@ class ProviderReasoningEffortTest {
             }
             assertTrue(chunks.last() is ChatChunk.Done, chunks.toString())
             assertEffort(bodies.single(), effort)
+            assertEquals("true", Json.parseToJsonElement(bodies.single()).jsonObject["stream"]?.jsonPrimitive?.content)
         }
     }
 

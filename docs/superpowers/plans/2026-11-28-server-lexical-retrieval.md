@@ -10,7 +10,7 @@
 
 - Preserve endpoint wire contracts, exact book precedence, resolved ECO propagation, citations and provider safeguards.
 - Do not touch client platform glue. Preserve existing Postgres reference tools and their vector API separately from production retrieval.
-- Leave Fly memory sizing unchanged until measured after deployment; do not deploy as part of this change.
+- Leave Fly memory sizing unchanged until measured after deployment; deploy only after the authorized follow-up evaluation and validation gates.
 - Existing unrelated untracked files remain untouched.
 
 ## Tasks
@@ -45,9 +45,17 @@
 - [x] Rebase the task commit onto current origin/main without including the earlier CI branch commit.
 - [x] Confirm ML Kit Prompt beta5 and transitive Schema alpha2, already merged in main by #189.
 - [x] Add optional reasoning-effort configuration to both provider clients and prove forwarding/omission with HTTP integration tests (red then green).
-- [ ] Evaluate 100 identical golden cases on Gemini 3.6 (effective current 3.5 alias) and Gemini 3.8 with low reasoning; use the existing credential in memory only and record quality/fallback/usage results.
-- [ ] Finish full cross-target validation on current main and independent incremental review.
+- [x] Evaluate 100 identical golden cases on Gemini 3.6 (effective current 3.5 alias) and Gemini 3.8 with low reasoning; use the existing credential in memory only and record quality/fallback/usage results.
+- [x] Finish full cross-target validation on current main and independent incremental review.
 - [ ] Deploy the verified server from a clean committed source archive, then smoke-test production health, openings, chat and runtime dependency/model configuration.
 - [ ] Push the dedicated branch and open a PR containing implementation, evaluation, deployment evidence and validation limitations.
 
 The user explicitly authorized evaluation, dependency upgrades, deployment and PR creation in that order. No additional approval is needed for those steps. The latest main already contains the requested ML Kit bumps, so retain and verify them instead of adding redundant pins or downgrading.
+
+Follow-up evidence: Gemini 3.8-low accepted 98/100 provider outputs versus 95/100 for 3.6 default,
+with zero versus one independent concept-coverage violations. The candidate's eight real opening
+calls and four streaming concept chats all completed on the provider path. A captured-request
+regression also found the old client omitted `stream=true` because it was a defaulted serialized
+field; the explicit-field fix failed its new assertion before passing the full server/eval suites.
+The rebased full cross-target command passed in 5m32s (362 tasks). Deployment image preparation
+uses a clean committed archive and excludes unrelated untracked files.
