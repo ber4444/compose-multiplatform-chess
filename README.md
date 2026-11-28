@@ -311,8 +311,11 @@ fallback text is always non-blank, which `DefaultAiCoachOrchestratorTest` pins. 
 The position-chat streaming endpoint is part of the same `:server` Ktor service as the opening
 explainer. It is the interactive counterpart: where the explainer answers *once* at game-end, the
 chat answers *repeatedly* during a game over SSE. The endpoint and client support incremental
-tokens, but the deployed provider currently batches: measured behaviour was about 10.9 s to first
-visible text, then one whole-answer event.
+tokens. With `gemini-3.8-flash` at `low` reasoning (deployed 2026-11-28) the first visible text
+arrives after 1.8–2.7 s (n=8), and the short answer then lands in 2–4 token events within a few
+milliseconds of each other: the provider reasons first and emits the answer at once, so it reads as
+a fast whole answer rather than a typed-out one. The previous deployment (`gemini-3.6-flash`,
+provider-default reasoning) took about 10.9 s to first visible text.
 
 **Endpoint** — `POST /v1/positions/chat/stream` (SSE)
 
@@ -590,10 +593,12 @@ The BM25 migration also removes runtime query embeddings: `corpus-index.bin` now
 and opening keys only (about 1.6 MiB). ONNX and MiniLM are absent from the installed distribution;
 optional comparison tools retain the former algorithm outside the production classpath.
 
-**The 512 MB allocation is retained pending a production measurement.** The earlier MiniLM build
-peaked at 304 MB RSS over 120 requests. That is a historical baseline, not a BM25 memory claim.
-Removing native inference makes a smaller allocation a candidate for measurement; this change
-leaves the VM size and heap flags unchanged.
+**The 512 MB allocation is retained for now.** The earlier MiniLM build peaked at 304 MB RSS over
+120 requests. The deployed BM25 build (release v42, 2026-11-28) measured 167 MiB RSS, with an
+equal high-water mark, during a 100-request evaluation run, read from `/proc/<pid>/status` over
+`fly ssh console`. That makes a smaller allocation a candidate, but this change leaves the VM size
+and heap flags unchanged: `MaxRAMPercentage` and `[[vm]]` must move together, and one run is not
+a sizing study.
 
 If wake latency starts mattering, put `min_machines_running = 1` back. That is the one item here
 that trades a product property for money; the other two are free.

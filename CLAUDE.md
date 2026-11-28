@@ -307,7 +307,8 @@ defaults, or use `low` when evaluating Gemini 3.8 Flash. Evals record the chosen
 **Hosting.** One immutable `RetrievalRuntime` is shared by opening and chat surfaces. The service
 remains stateless on `shared-cpu-1x`/512 MB and scales to zero. Keep the existing heap flags and VM
 size until a production-shaped BM25 measurement justifies resizing. The previously recorded
-304 MB RSS was for the old MiniLM build, not the current implementation.
+304 MB RSS was for the old MiniLM build; the deployed BM25 build measured 167 MiB RSS (equal
+high-water mark) during one 100-request run on 2026-11-28, which is a data point, not a sizing study.
 
 ### Why the provider LLM "failed" (four causes, none of them the model)
 
@@ -576,9 +577,12 @@ The `allowLocal = false` flag on `openingExplainer` and `positionChat` policies 
     verbatim copying — `TemplateComposer` quotes its passage and scored 0% by construction, while
     every correct paraphrase failed. Grounding is now concept coverage (`ConceptVocabulary`, an
     auditable synonym table) **plus** passage anchoring.
-  - **Chat does not stream.** Live: TTFT 10.9 s, then the whole answer in one SSE `token` event. Our
-    writer and `LlmChatComposer` are both ruled out in tests; the provider batches. Don't describe
-    the shipped experience as token-by-token.
+  - **Chat does not visibly stream.** On gemini-3.6-flash: TTFT 10.9 s, then the whole answer in one
+    SSE `token` event. On gemini-3.8-flash/`low` (deployed 2026-11-28, now that `stream=true` is
+    actually serialized): TTFT 1.8–2.7 s (n=8), then 2–4 `token` events within milliseconds of each
+    other — the provider reasons, then emits the short answer at once. Our writer and
+    `LlmChatComposer` are both ruled out in tests. Don't describe the shipped experience as
+    token-by-token.
   - **`ProviderCostBudget` prices measured expected output (1400 tokens), not the 2048 ceiling**, and
     the default cap is 1.5¢. A thinking model bills ~13× its visible answer, and Gemini reports
     reasoning tokens only in `total_tokens`.

@@ -49,6 +49,7 @@ import com.example.ondeviceai.ThermalState
 import com.example.ondeviceai.VendorRoute
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.toList
@@ -79,7 +80,12 @@ fun main() {
     // runBlocking with no ceiling, then merge its stats into the scorecard.
     val llmStats = runBlocking { evaluateLlmComposed(openingCases) }
 
-    val stats = deterministicStats + llmStats
+    // The deployed route is the same shape: real HTTP to a provider-backed server, paced under its
+    // rate limit, so 100 cases take minutes. Inside testApplication it hit the 60s ceiling and
+    // failed the whole run.
+    val deployedStats = runBlocking { evaluateDeployed(openingCases) }
+
+    val stats = deterministicStats + deployedStats + llmStats
     // Recalibration aid: `EVAL_CALIBRATION=1 ./gradlew :evals:run` prints the reading-grade
     // distribution the FluencySurface bounds are derived from. See
     // docs/benchmarks/on-device-ai/fluency-calibration.md.
@@ -137,7 +143,6 @@ private fun runTestApplicationRoutes(
             }.body()
         }
         collected += evaluateChatRoute("local-template-chat", openingCases.toChatTranscripts(), localClient)
-        collected += evaluateDeployed(openingCases)
     }
     return collected
 }
@@ -361,12 +366,20 @@ private suspend fun evaluateOpeningRoute(
                 passageText = openingConceptsPassage(case.expectedConcepts).takeIf { knowsRetrievedPassage },
             ),
             retried = false,
-            fellBack = response.composerId.contains("fallback"),
+            fellBack = response.fellBack(),
             diagnosticScore = diagnosticScore
         )
     }
     return stats
 }
+
+/**
+ * A provider answer the server replaced. The server reports that as `template-v1` with a
+ * non-`completed` finishReason, never as a composer id containing "fallback", so the id alone
+ * scored every vetoed LLM answer on a deployment as a success.
+ */
+private fun OpeningExplainResponse.fellBack(): Boolean =
+    composerId.contains("fallback") || (diagnostics?.finishReason ?: "completed") != "completed"
 
 /**
  * Scores the multi-turn chat route. Each scripted transcript is streamed turn-by-turn against the
@@ -433,13 +446,25 @@ private suspend fun evaluateDeployed(cases: List<GoldenCase>): RouteStats {
             available = false,
             note = "COACH_DEPLOYED_URL not set",
         )
+    // A provider-backed deployment answers in ~2-7 s and the first request may wake a suspended
+    // machine, so the old 3 s timeout turned the whole row into "unreachable" on the first slow
+    // answer. The deployment also allows 30 requests/minute per IP (FixedWindowRateLimiter), so
+    // the cases are paced below that instead of being sent back to back into 429s.
+    val intervalMs = System.getenv("EVAL_DEPLOYED_INTERVAL_MS")?.toLongOrNull()?.takeIf { it >= 0 } ?: 2_100L
     val client = HttpClient(CIO) {
         install(ContentNegotiation) { json(Json { ignoreUnknownKeys = false }) }
         install(HttpTimeout) {
-            requestTimeoutMillis = 3_000
-            connectTimeoutMillis = 3_000
+            requestTimeoutMillis = 30_000
+            socketTimeoutMillis = 30_000
+            connectTimeoutMillis = 10_000
         }
     }
+    val composers = sortedMapOf<String, Int>()
+    val finishReasons = sortedMapOf<String, Int>()
+    val latenciesMs = mutableListOf<Long>()
+    val attemptLog = StringBuilder()
+    val casesByMoves = cases.associateBy { it.movesSan }
+    var lastStart = 0L
     return try {
         client.get("$baseUrl/health")
         evaluateOpeningRoute(
@@ -450,10 +475,33 @@ private suspend fun evaluateDeployed(cases: List<GoldenCase>): RouteStats {
             // retrieved, so this row is concept coverage only.
             knowsRetrievedPassage = false,
         ) { request ->
-            client.post("$baseUrl/v1/openings/explain") {
+            val wait = intervalMs - (System.currentTimeMillis() - lastStart)
+            if (lastStart != 0L && wait > 0) delay(wait)
+            lastStart = System.currentTimeMillis()
+            val response: OpeningExplainResponse = client.post("$baseUrl/v1/openings/explain") {
                 contentType(ContentType.Application.Json)
                 setBody(request)
             }.body()
+            latenciesMs += System.currentTimeMillis() - lastStart
+            composers.merge(response.composerId, 1, Int::plus)
+            finishReasons.merge(response.diagnostics?.finishReason ?: "none", 1, Int::plus)
+            val case = casesByMoves[request.movesSan]
+            attemptLog.appendLine(
+                "case=${case?.id ?: "unknown"} moves=${request.movesSan.joinToString(" ")} " +
+                    "composer=${response.composerId} finish=${response.diagnostics?.finishReason} " +
+                    "latency_ms=${latenciesMs.last()} " +
+                    "uncovered=${case?.expectedConcepts?.filterNot { ConceptVocabulary.isCovered(it, response.text) }} " +
+                    "passages=${response.passages.map { it.sourceId }}",
+            )
+            attemptLog.appendLine(response.text).appendLine()
+            response
+        }.also { stats ->
+            java.io.File("build/deployed-cloud-attempts.txt").apply { parentFile?.mkdirs() }.writeText(attemptLog.toString())
+            val sorted = latenciesMs.sorted()
+            fun p(q: Double) = sorted[((sorted.size - 1) * q).toInt()]
+            stats.note = "url=$baseUrl — composers $composers — finishReason $finishReasons" +
+                (if (sorted.isEmpty()) "" else " — client latency ms p50=${p(0.5)} p90=${p(0.9)} max=${sorted.last()}") +
+                " — answers in evals/build/deployed-cloud-attempts.txt"
         }
     } catch (exception: CancellationException) {
         throw exception

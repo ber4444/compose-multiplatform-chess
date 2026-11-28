@@ -283,7 +283,7 @@ fun defaultChatDependencies(
     val composer = selectChatComposer(environment, TemplateChatComposer(), spendLedger)
     return PositionChatService(
         ChatServerDependencies(
-                passageRepository = retrieval.passageRepository,
+            passageRepository = retrieval.passageRepository,
             streamingChatComposer = composer,
             releaseVersion = environment["RELEASE_VERSION"] ?: environment["FLY_IMAGE_REF"] ?: "unknown",
             corpusStatusReader = retrieval.corpusStatusReader,
