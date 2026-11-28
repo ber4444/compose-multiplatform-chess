@@ -78,7 +78,9 @@ object SeedMain {
         return chunks.mapIndexedNotNull { index, chunk ->
             val lines = chunk.lines().filter(String::isNotBlank)
             if (lines.isEmpty()) return@mapIndexedNotNull null
-            val title = lines.first().removePrefix("#").trim()
+            // Every chunk after the first starts with "## ", so stripping a single '#' left titles
+            // like "# Central control", and the template composer quotes the title verbatim.
+            val title = lines.first().trimStart('#').trim()
             val text = lines.drop(1).joinToString(" ").replace(Regex("\\s+"), " ").trim()
             if (text.isBlank()) return@mapIndexedNotNull null
             CorpusEntry(Passage("concept-${path.nameWithoutExtension}-$index", title, text.take(600)))

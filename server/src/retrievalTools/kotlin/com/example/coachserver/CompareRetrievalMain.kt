@@ -63,7 +63,7 @@ object CompareRetrievalMain {
                 lexicalNs += measureNanoTime { after = lexical.retrieve(newQuery, 4, probe.moves, null) }
                 fun hit(result: RetrievalResult) = if (probe.group == "opening") {
                     result.resolvedEco == probe.expected && result.passages.firstOrNull()?.title?.startsWith(probe.expected) == true
-                } else result.passages.any { it.title.removePrefix("# ") == probe.expected }
+                } else result.passages.any { it.title == probe.expected }
                 Result(probe, hit(before), hit(after), before.passages.joinToString { it.sourceId }, after.passages.joinToString { it.sourceId })
             }
             output.append("| Group | MiniLM | BM25 |\n|---|---:|---:|\n")
