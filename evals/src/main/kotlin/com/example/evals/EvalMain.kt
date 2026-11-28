@@ -343,28 +343,26 @@ private suspend fun evaluateFake(cases: List<GoldenCase>): RouteStats {
 }
 
 /**
- * @param knowsRetrievedPassage whether this route's retrieval is the harness's own fixture, in
- * which case the passage each case was grounded in is known and the answer can be anchored to it.
- * The deployed route retrieves from the live corpus, so it is scored on concept coverage alone —
- * see [EvalScorer.scoreOpening].
+ * @param score grounds one answer. The default anchors it to the harness's own fixture passage,
+ * which is what the local server retrieves. The deployed route retrieves from the live corpus and
+ * passes [EvalScorer.scoreOpeningAgainstReturnedPassages] instead.
  */
 private suspend fun evaluateOpeningRoute(
     name: String,
     cases: List<GoldenCase>,
     collection: CollectionMode = CollectionMode.AUTOMATED,
-    knowsRetrievedPassage: Boolean = true,
+    score: (GoldenCase, OpeningExplainRequest, OpeningExplainResponse) -> OutputScore = { case, _, response ->
+        EvalScorer.scoreOpening(case, response.text, passageText = openingConceptsPassage(case.expectedConcepts))
+    },
     request: suspend (OpeningExplainRequest) -> OpeningExplainResponse,
 ): RouteStats {
     val stats = RouteStats(route = name, collection = collection)
     cases.forEach { case ->
-        val response = request(case.toOpeningRequest())
+        val openingRequest = case.toOpeningRequest()
+        val response = request(openingRequest)
         val diagnosticScore = response.diagnostics?.let { EvalScorer.scoreDiagnostics(case.eco, it) }
         stats.record(
-            EvalScorer.scoreOpening(
-                case,
-                response.text,
-                passageText = openingConceptsPassage(case.expectedConcepts).takeIf { knowsRetrievedPassage },
-            ),
+            score(case, openingRequest, response),
             retried = false,
             fellBack = response.fellBack(),
             diagnosticScore = diagnosticScore
@@ -463,7 +461,7 @@ private suspend fun evaluateDeployed(cases: List<GoldenCase>): RouteStats {
     val finishReasons = sortedMapOf<String, Int>()
     val latenciesMs = mutableListOf<Long>()
     val attemptLog = StringBuilder()
-    val casesByMoves = cases.associateBy { it.movesSan }
+    val grounding = ReturnedPassageTally()
     var lastStart = 0L
     return try {
         client.get("$baseUrl/health")
@@ -471,9 +469,28 @@ private suspend fun evaluateDeployed(cases: List<GoldenCase>): RouteStats {
             name = "deployed-cloud",
             cases = cases,
             collection = CollectionMode.OPTIONAL,
-            // The live corpus decides what comes back; the harness cannot know which passage was
-            // retrieved, so this row is concept coverage only.
-            knowsRetrievedPassage = false,
+            // The live corpus decides what comes back, and the response says what that was. Score
+            // against it: the fixture passage states concepts the live corpus does not.
+            score = { case, request, response ->
+                val scored = EvalScorer.scoreOpeningAgainstReturnedPassages(
+                    case,
+                    response.text,
+                    response.passages,
+                    movesSan = request.movesSan,
+                )
+                grounding.record(scored)
+                attemptLog.appendLine(
+                    "case=${case.id} moves=${request.movesSan.joinToString(" ")} " +
+                        "composer=${response.composerId} finish=${response.diagnostics?.finishReason} " +
+                        "latency_ms=${latenciesMs.lastOrNull()} grounded=${scored.score.grounded} " +
+                        "required=${scored.requiredConcepts} unsupported=${scored.unsupportedConcepts} " +
+                        "uncovered=${scored.uncoveredConcepts} anchored=${scored.anchored} " +
+                        "cited_lines=${scored.citedBookLines.map { "${it.sourceId}:${it.relation}" }} " +
+                        "passages=${response.passages.map { it.sourceId }}",
+                )
+                attemptLog.appendLine(response.text).appendLine()
+                scored.score
+            },
         ) { request ->
             val wait = intervalMs - (System.currentTimeMillis() - lastStart)
             if (lastStart != 0L && wait > 0) delay(wait)
@@ -485,21 +502,13 @@ private suspend fun evaluateDeployed(cases: List<GoldenCase>): RouteStats {
             latenciesMs += System.currentTimeMillis() - lastStart
             composers.merge(response.composerId, 1, Int::plus)
             finishReasons.merge(response.diagnostics?.finishReason ?: "none", 1, Int::plus)
-            val case = casesByMoves[request.movesSan]
-            attemptLog.appendLine(
-                "case=${case?.id ?: "unknown"} moves=${request.movesSan.joinToString(" ")} " +
-                    "composer=${response.composerId} finish=${response.diagnostics?.finishReason} " +
-                    "latency_ms=${latenciesMs.last()} " +
-                    "uncovered=${case?.expectedConcepts?.filterNot { ConceptVocabulary.isCovered(it, response.text) }} " +
-                    "passages=${response.passages.map { it.sourceId }}",
-            )
-            attemptLog.appendLine(response.text).appendLine()
             response
         }.also { stats ->
             java.io.File("build/deployed-cloud-attempts.txt").apply { parentFile?.mkdirs() }.writeText(attemptLog.toString())
             val sorted = latenciesMs.sorted()
             fun p(q: Double) = sorted[((sorted.size - 1) * q).toInt()]
-            stats.note = "url=$baseUrl — composers $composers — finishReason $finishReasons" +
+            stats.note = "url=$baseUrl — composers $composers — finishReason $finishReasons — " +
+                grounding.summary() +
                 (if (sorted.isEmpty()) "" else " — client latency ms p50=${p(0.5)} p90=${p(0.9)} max=${sorted.last()}") +
                 " — answers in evals/build/deployed-cloud-attempts.txt"
         }
@@ -893,7 +902,7 @@ object ScorecardWriter {
             appendLine(it)
         }
         appendLine()
-        appendLine("The scorer is rule-based: move cases use `MoveCoachResponseValidator`; opening cases require all `expectedConcepts`; multi-turn chat cases require at least one expected concept per turn (the no-drift check). No judge model is used.")
+        appendLine("The scorer is rule-based: move cases use `MoveCoachResponseValidator`; opening cases require all `expectedConcepts` and content shared with the retrieved passage (on `deployed-cloud`, with the passages the response returned, and only the concepts those passages support); multi-turn chat cases require at least one expected concept per turn (the no-drift check). No judge model is used.")
     }
 
     /**

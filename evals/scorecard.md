@@ -24,4 +24,4 @@
 > - `deployed-cloud` — COACH_DEPLOYED_URL not set
 > - `local-llm-compose` — COACH_LLM_API_KEY or token prices not set
 
-The scorer is rule-based: move cases use `MoveCoachResponseValidator`; opening cases require all `expectedConcepts`; multi-turn chat cases require at least one expected concept per turn (the no-drift check). No judge model is used.
+The scorer is rule-based: move cases use `MoveCoachResponseValidator`; opening cases require all `expectedConcepts` and content shared with the retrieved passage (on `deployed-cloud`, with the passages the response returned, and only the concepts those passages support); multi-turn chat cases require at least one expected concept per turn (the no-drift check). No judge model is used.
