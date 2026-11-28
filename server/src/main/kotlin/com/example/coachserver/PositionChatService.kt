@@ -233,21 +233,29 @@ class LlmChatComposer(
             fallback.streamCompose(request, passages).collect { emit(it) }
             return@flow
         }
-        // The streaming client reports no usage, so this reservation is never settled: the expected
-        // cost is what the day is charged. Deliberate — the alternative is charging nothing for
-        // every chat turn, which would leave the cap bounding one surface out of two.
-        val outcome = ledger.tryReserve(budget.expectedUsdCents(prompt.length, maxOutputTokens))
-        if (outcome is SpendOutcome.Refused) {
-            // Same reason the two downgrades beside it are logged: from the client's side an
-            // exhausted daily cap and a deliberately deterministic deployment are the same bubble.
-            if (outcome.loggable) {
-                println(
-                    "chat-provider-skipped ledger: spent ${"%.2f".format(outcome.spentUsdCents)}c of " +
-                        "${"%.2f".format(outcome.capUsdCents)}c today, ${outcome.refusalsInWindow} refused so far",
-                )
+        // Reserved at the expected cost before the call and settled against reported usage after
+        // it, as LlmComposer does. A turn whose usage never arrives (a provider that ignores
+        // stream_options, a stream cut short, a client disconnect) keeps the expected charge: the
+        // cap overcharges rather than undercharges.
+        val reservation = when (val outcome = ledger.tryReserve(budget.expectedUsdCents(prompt.length, maxOutputTokens))) {
+            is SpendOutcome.Refused -> {
+                // Same reason the two downgrades beside it are logged: from the client's side an
+                // exhausted daily cap and a deliberately deterministic deployment are the same bubble.
+                if (outcome.loggable) {
+                    println(
+                        "chat-provider-skipped ledger: spent ${"%.2f".format(outcome.spentUsdCents)}c of " +
+                            "${"%.2f".format(outcome.capUsdCents)}c today, ${outcome.refusalsInWindow} refused so far",
+                    )
+                }
+                emit(ChatChunk.Fallback(fallbackText(request, passages), finishReason = "budget_exhausted"))
+                return@flow
             }
-            emit(ChatChunk.Fallback(fallbackText(request, passages), finishReason = "budget_exhausted"))
-            return@flow
+            is SpendOutcome.Reserved -> outcome.reservation
+        }
+        var usage: LlmStreamEvent.Usage? = null
+        // Called on exactly one exit path below: Reservation.settle applies its delta each time.
+        fun settle() {
+            usage?.let { reservation.settle(settledUsdCents(request, prompt, it)) }
         }
         val accumulated = StringBuilder()
         var insideThink = false
@@ -264,7 +272,14 @@ class LlmChatComposer(
         val notes = LeadingNoteGate()
 
         try {
-            client.streamGenerate(SYSTEM_PROMPT, prompt, request.history, maxOutputTokens).collect { delta ->
+            client.streamGenerate(SYSTEM_PROMPT, prompt, request.history, maxOutputTokens).collect { event ->
+                val delta = when (event) {
+                    is LlmStreamEvent.Usage -> {
+                        usage = event
+                        return@collect
+                    }
+                    is LlmStreamEvent.Text -> event.text
+                }
                 if (delta.isNotEmpty()) {
                     buffer.append(delta)
                     
@@ -355,15 +370,26 @@ class LlmChatComposer(
                 "chat-provider-failed after ${accumulated.length} chars: " +
                     "${e::class.simpleName}: ${e.message?.take(200)}"
             )
-            emit(ChatChunk.Fallback(fallbackText(request, passages), finishReason = "provider_failed"))
+            // Usage that arrived before the failure is still the bill, so it is settled.
+            settle()
+            emit(
+                ChatChunk.Fallback(
+                    fallbackText(request, passages),
+                    finishReason = "provider_failed",
+                    completionTokens = usage?.billedOutputTokens,
+                ),
+            )
             return@flow
         }
+        // Settled whatever the validator decides: a rejected answer was billed all the same.
+        settle()
+        val completionTokens = usage?.billedOutputTokens
         // Cleaned again at the end for the shapes only a whole answer reveals; the gate above has
         // already removed anything the user would otherwise have seen.
         val parsedExplanation = ModelOutputCleaner.clean(stripCodeFence(accumulated.toString())).trim()
         val valid = PositionChatValidator.validate(parsedExplanation, passages)
         if (valid != null) {
-            emit(ChatChunk.Done(ID))
+            emit(ChatChunk.Done(ID, completionTokens = completionTokens))
         } else {
             // A rejection is otherwise invisible in production — the client just sees a fallback
             // bubble with no way to tell a provider outage from a validator veto.
@@ -372,9 +398,25 @@ class LlmChatComposer(
                     "text=${parsedExplanation.take(400)}"
             )
             val reason = if (parsedExplanation.isEmpty()) "provider_empty" else "validation_rejected"
-            emit(ChatChunk.Fallback(fallbackText(request, passages), finishReason = reason))
+            emit(ChatChunk.Fallback(fallbackText(request, passages), finishReason = reason, completionTokens = completionTokens))
         }
     }.flowOn(Dispatchers.IO)
+
+    /**
+     * What a turn costs once the provider has reported usage.
+     *
+     * Input is counted over everything the client sends (system prompt, history and user prompt)
+     * and is never priced below the provider's own `prompt_tokens`. The reservation prices the user
+     * prompt alone, which is fine for an estimate the settle-up will replace, but it is not the bill.
+     * Measured on Gemini 3.8 (2026-11-28): a 1,566-char user prompt plus one history exchange was
+     * billed 590 prompt tokens, while the user prompt alone estimates to 522. Settling on that would
+     * charge less than the call cost, which this cap must not do.
+     */
+    private fun settledUsdCents(request: PositionChatRequest, prompt: String, usage: LlmStreamEvent.Usage): Double {
+        val sentChars = SYSTEM_PROMPT.length + prompt.length + request.history.sumOf { it.content.length }
+        val inputTokens = maxOf(ProviderCostBudget.estimatedInputTokens(sentChars), usage.promptTokens ?: 0)
+        return budget.usdCents(inputTokens, usage.billedOutputTokens)
+    }
 
     private fun userPrompt(request: PositionChatRequest, passages: List<Passage>): String = buildString {
         appendLine("ECO: ${request.eco ?: "unknown"}")
@@ -487,9 +529,26 @@ class LlmChatComposer(
 }
 
 /**
- * Streaming provider client. [streamGenerate] emits token deltas for the assistant reply. The
- * history turns let the provider carry multi-turn context; the caller pins the grounding passages
- * into the system/user prompt so they survive every turn.
+ * One element of a provider stream: a fragment of the assistant reply, or the provider's usage
+ * report for the call.
+ */
+sealed interface LlmStreamEvent {
+    data class Text(val text: String) : LlmStreamEvent
+
+    /**
+     * What the provider says it billed. At most one per stream, after the last [Text], and only for
+     * a stream that completed. [billedOutputTokens] includes reasoning tokens
+     * (see [OpenAiCompatibleLlmClient.Usage.billedOutputTokens]); [promptTokens] is null when the
+     * provider reports output only.
+     */
+    data class Usage(val promptTokens: Int?, val billedOutputTokens: Int) : LlmStreamEvent
+}
+
+/**
+ * Streaming provider client. [streamGenerate] emits [LlmStreamEvent.Text] deltas for the assistant
+ * reply, then an [LlmStreamEvent.Usage] if the provider reported one. The history turns let the
+ * provider carry multi-turn context; the caller pins the grounding passages into the system/user
+ * prompt so they survive every turn.
  */
 fun interface StreamingLlmClient {
     fun streamGenerate(
@@ -497,13 +556,21 @@ fun interface StreamingLlmClient {
         userPrompt: String,
         history: List<ChatTurn>,
         maxOutputTokens: Int,
-    ): Flow<String>
+    ): Flow<LlmStreamEvent>
 }
 
 /**
  * OpenAI-compatible streaming client (z.ai GLM, OpenAI, …). Parses `data:` SSE lines from the
  * provider's `/chat/completions` stream: reads `choices[0].delta.content` and stops on
  * `data: [DONE]`. Cancelling the collecting Job aborts the upstream HTTP stream.
+ *
+ * **Usage has to be asked for.** A streamed completion carries no `usage` unless the request sends
+ * `stream_options.include_usage`. Without it the chat route's [SpendLedger] reservation is never
+ * settled: each chat is charged at the full expected cost, and the daily cap trips about 8x early
+ * against Gemini 3.8 at `low` reasoning. Providers differ in where the usage goes. OpenAI sends a
+ * final chunk with `choices: []`. Gemini's OpenAI-compatible endpoint puts a cumulative `usage` on
+ * every chunk, and sends none at all without the option (both measured 2026-11-28). Either way the
+ * last value seen is the total.
  */
 class OpenAiCompatibleStreamingLlmClient(
     private val apiKey: String,
@@ -526,7 +593,7 @@ class OpenAiCompatibleStreamingLlmClient(
         userPrompt: String,
         history: List<ChatTurn>,
         maxOutputTokens: Int,
-    ): Flow<String> = flow {
+    ): Flow<LlmStreamEvent> = flow {
         val messages = buildList {
             add(ChatMessage("system", systemPrompt))
             // Bounded history keeps multi-turn context but cannot exceed the provider input budget.
@@ -540,6 +607,7 @@ class OpenAiCompatibleStreamingLlmClient(
                 model = model, messages = messages, temperature = 0.2, maxTokens = maxOutputTokens,
                 reasoningEffort = reasoningEffort,
                 stream = true,
+                streamOptions = StreamOptions(includeUsage = true),
             ),
         )
         val request = HttpRequest.newBuilder(endpoint)
@@ -563,12 +631,17 @@ class OpenAiCompatibleStreamingLlmClient(
         var deltas = 0
         // Non-SSE lines are buffered so a one-shot JSON completion can still be recovered below.
         val unstreamed = StringBuilder()
+        var usage: OpenAiCompatibleLlmClient.Usage? = null
+        var completed = false
         response.body().use { input ->
             input.bufferedReader().use { reader ->
                 while (true) {
                     val data = reader.readLine() ?: break
                     if (data == "data: [DONE]" || data.isEmpty()) {
-                        if (data == "data: [DONE]") break
+                        if (data == "data: [DONE]") {
+                            completed = true
+                            break
+                        }
                         continue
                     }
                     if (!data.startsWith("data:")) {
@@ -576,14 +649,18 @@ class OpenAiCompatibleStreamingLlmClient(
                         continue
                     }
                     val jsonPayload = data.removePrefix("data:").trim()
-                    if (jsonPayload.isEmpty() || jsonPayload == "[DONE]") continue
-                    val delta = runCatching {
-                        json.decodeFromString<StreamChatResponse>(jsonPayload)
-                            .choices.firstOrNull()?.delta?.content
-                    }.getOrNull()
+                    if (jsonPayload.isEmpty()) continue
+                    if (jsonPayload == "[DONE]") {
+                        completed = true
+                        break
+                    }
+                    val chunk = runCatching { json.decodeFromString<StreamChatResponse>(jsonPayload) }.getOrNull()
+                        ?: continue
+                    chunk.usage?.let { usage = it }
+                    val delta = chunk.choices.firstOrNull()?.delta?.content
                     if (!delta.isNullOrEmpty()) {
                         deltas++
-                        emit(delta)
+                        emit(LlmStreamEvent.Text(delta))
                         yield()
                     }
                 }
@@ -592,10 +669,13 @@ class OpenAiCompatibleStreamingLlmClient(
         // The provider answered a stream request with a whole completion — emit it as one chunk
         // rather than dropping the reply and surfacing an unexplained fallback.
         if (deltas == 0 && unstreamed.isNotEmpty()) {
-            val whole = runCatching {
-                json.decodeFromString<StreamChatResponse>(unstreamed.toString())
-                    .choices.firstOrNull()?.let { it.message?.content ?: it.delta.content }
-            }.getOrNull()
+            val oneShot = runCatching { json.decodeFromString<StreamChatResponse>(unstreamed.toString()) }.getOrNull()
+            // A whole JSON body cannot be cut off and still parse, so its usage is final.
+            oneShot?.usage?.let {
+                usage = it
+                completed = true
+            }
+            val whole = oneShot?.choices?.firstOrNull()?.let { it.message?.content ?: it.delta.content }
             if (!whole.isNullOrEmpty()) {
                 // Named in the log because it is invisible everywhere else: the response is
                 // well-formed, validated, and indistinguishable downstream from a streamed one —
@@ -605,10 +685,20 @@ class OpenAiCompatibleStreamingLlmClient(
                 // the batching is the provider's; if it does not and turns still arrive whole, the
                 // provider is streaming a single large delta instead.
                 println("chat-provider-oneshot model=$model chars=${whole.length} — no SSE deltas; the UI cannot stream this turn")
-                emit(whole)
+                emit(LlmStreamEvent.Text(whole))
             }
         } else if (deltas == 1) {
             println("chat-provider-single-delta model=$model — provider streamed the whole answer as one delta")
+        }
+        // Only a completed stream's usage is the bill. Gemini's is cumulative per chunk, so a
+        // stream that broke off mid-answer carries a partial count for a call the provider may
+        // still bill in full. Reporting nothing then leaves the caller's reservation standing.
+        val reported = usage?.takeIf { completed }
+        val billed = reported?.billedOutputTokens
+        if (reported != null && billed != null) {
+            emit(LlmStreamEvent.Usage(promptTokens = reported.promptTokens, billedOutputTokens = billed))
+        } else {
+            println("chat-provider-no-usage model=$model completed=$completed — the spend ledger keeps the expected cost")
         }
     }.flowOn(Dispatchers.IO)
 
@@ -621,13 +711,23 @@ class OpenAiCompatibleStreamingLlmClient(
         @SerialName("reasoning_effort") val reasoningEffort: String? = null,
         // Required rather than defaulted: Json's default encodeDefaults=false must still send it.
         @SerialName("stream") val stream: Boolean,
+        // Required for the same reason. Without it no usage comes back and the spend ledger cannot
+        // settle; see the class KDoc.
+        @SerialName("stream_options") val streamOptions: StreamOptions,
     )
+
+    @Serializable
+    private data class StreamOptions(@SerialName("include_usage") val includeUsage: Boolean)
 
     @Serializable
     private data class ChatMessage(val role: String, val content: String)
 
+    /** `usage` is shared with the one-shot client so both read billed output the same way. */
     @Serializable
-    private data class StreamChatResponse(val choices: List<Choice> = emptyList()) {
+    private data class StreamChatResponse(
+        val choices: List<Choice> = emptyList(),
+        val usage: OpenAiCompatibleLlmClient.Usage? = null,
+    ) {
         /**
          * `delta` is the streaming shape; `message` is the one-shot shape. An OpenAI-compatible
          * provider may answer a `stream:true` request with a plain JSON completion (Gemini does

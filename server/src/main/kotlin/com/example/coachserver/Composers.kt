@@ -114,15 +114,24 @@ data class ProviderCostBudget(
     fun expectedUsdCents(inputChars: Int, maxOutputTokens: Int): Double =
         estimateUsdCents(inputChars, minOf(expectedOutputTokens, maxOutputTokens))
 
-    fun estimateUsdCents(inputChars: Int, outputTokens: Int): Double {
-        // Three chars/token deliberately overestimates normal English token use.
-        val inputTokens = (inputChars + 2) / 3
-        val estimatedUsd = inputTokens * inputUsdPerMillionTokens / 1_000_000.0 +
+    fun estimateUsdCents(inputChars: Int, outputTokens: Int): Double =
+        usdCents(estimatedInputTokens(inputChars), outputTokens)
+
+    /** Prices a call from token counts, in US cents: the settle-up once the provider reports them. */
+    fun usdCents(inputTokens: Int, outputTokens: Int): Double {
+        val usd = inputTokens * inputUsdPerMillionTokens / 1_000_000.0 +
             outputTokens * outputUsdPerMillionTokens / 1_000_000.0
-        return estimatedUsd * 100.0
+        return usd * 100.0
     }
 
     companion object {
+        /**
+         * Three chars/token deliberately overestimates normal English token use. Chess text is
+         * denser, so the margin there is thin: a chat prompt of 1,834 chars (passages with PGN
+         * movetext) was billed 590 prompt tokens by Gemini 3.8 on 2026-11-28, against 612 estimated.
+         */
+        fun estimatedInputTokens(inputChars: Int): Int = (inputChars + 2) / 3
+
         /**
          * Measured, not guessed: `./gradlew :evals:run` against gemini-3.6-flash on 2026-08-05,
          * 100 opening calls, billed output p50=1344 p90=2011 max=2044 (the max is the 2048 ceiling,

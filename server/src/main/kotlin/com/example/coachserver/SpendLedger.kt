@@ -20,8 +20,10 @@ import java.util.concurrent.atomic.AtomicReference
  * trip this are exactly the ones arriving in bulk.
  *
  * Spend is *reserved* before the call at the same expected cost the per-request gate prices, then
- * *settled* against reported usage where the provider reports it (the one-shot route does; the
- * streaming route does not, so its reservation stands). Reserving first is deliberate: charging only
+ * *settled* against reported usage where the provider reports it. Both routes do: the one-shot
+ * route reads the response's `usage` block, and the streaming route asks for one with
+ * `stream_options.include_usage`. A call with no usage keeps its reservation, so the cap errs on
+ * the side of charging too much. Reserving first is deliberate: charging only
  * on completion would let an unbounded number of concurrent calls pass a ledger that still reads
  * zero.
  *
