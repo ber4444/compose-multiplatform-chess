@@ -42,7 +42,7 @@ class OnnxMiniLmEmbedder(
     }
 
     private fun meanPoolAndNormalize(tokens: Array<FloatArray>, mask: LongArray): FloatArray {
-        val result = FloatArray(OpeningService.EMBEDDING_DIMENSIONS)
+        val result = FloatArray(VECTOR_DIMENSIONS)
         var count = 0
         tokens.forEachIndexed { index, token ->
             if (mask.getOrElse(index) { 0L } == 0L) return@forEachIndexed

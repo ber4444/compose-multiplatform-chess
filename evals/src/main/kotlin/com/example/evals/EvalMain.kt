@@ -7,11 +7,12 @@ import com.example.coachapi.Passage
 import com.example.coachapi.PositionChatRequest
 import com.example.coachserver.ChatServerDependencies
 import com.example.coachserver.ComposeAttempt
-import com.example.coachserver.CorpusBookIndex
-import com.example.coachserver.Embedder
+import com.example.coachserver.InMemoryPassageRepository
+import com.example.coachserver.IndexedPassage
+import com.example.coachserver.SeedMain
 import com.example.coachserver.LlmComposer
 import com.example.coachserver.OpeningQueryBuilder
-import com.example.coachserver.PassageRepository
+import com.example.coachserver.PassageRetriever
 import com.example.coachserver.PositionChatQueryBuilder
 import com.example.coachserver.PositionChatService
 import com.example.coachserver.RequestRateLimiter
@@ -173,31 +174,19 @@ internal fun caseSpecificOpeningDependencies(
         )
     }
     return ServerDependencies(
-        embedder = Embedder { query ->
-            FloatArray(384).also { embedding ->
-                embedding[0] = (indexByQuery[query]?.plus(1) ?: 0).toFloat()
-            }
-        },
-        passageRepository = object : PassageRepository {
+        passageRepository = object : PassageRetriever {
             override fun retrieve(
-                embedding: FloatArray,
+                query: String,
                 limit: Int,
                 movesSan: List<String>,
                 eco: String?,
             ): RetrievalResult {
-                val index = embedding[0].toInt() - 1
+                val index = indexByQuery[query] ?: -1
                 return RetrievalResult(
                     passages.getOrNull(index)?.let(::listOf).orEmpty().take(limit),
                     eco,
                 )
             }
-
-            override fun upsert(
-                passage: Passage,
-                embedding: FloatArray,
-                eco: String?,
-                moves: String?,
-            ) = Unit
         },
         composer = composer,
         corpusStatusReader = com.example.coachserver.CorpusStatusReader { com.example.coachapi.CorpusDiagnostics(ready = true) },
@@ -230,31 +219,19 @@ internal fun caseSpecificChatDependencies(cases: List<GoldenCase>): ChatServerDe
         }
     }
     return ChatServerDependencies(
-        embedder = Embedder { query ->
-            FloatArray(384).also { embedding ->
-                embedding[0] = (indexByQuery[query]?.plus(1) ?: 0).toFloat()
-            }
-        },
-        passageRepository = object : PassageRepository {
+        passageRepository = object : PassageRetriever {
             override fun retrieve(
-                embedding: FloatArray,
+                query: String,
                 limit: Int,
                 movesSan: List<String>,
                 eco: String?,
             ): RetrievalResult {
-                val index = embedding[0].toInt() - 1
+                val index = indexByQuery[query] ?: -1
                 return RetrievalResult(
                     passages.getOrNull(index)?.let(::listOf).orEmpty().take(limit),
                     eco,
                 )
             }
-
-            override fun upsert(
-                passage: Passage,
-                embedding: FloatArray,
-                eco: String?,
-                moves: String?,
-            ) = Unit
         },
         streamingChatComposer = TemplateChatComposer(),
         corpusStatusReader = com.example.coachserver.CorpusStatusReader { com.example.coachapi.CorpusDiagnostics(ready = true) },
@@ -304,7 +281,7 @@ private fun describeConcept(concept: String): String? = when (concept.lowercase(
  *
  * Every golden case carries the ECO its move sequence belongs to, so the check is exact rather than
  * statistical: resolve the ECO from the moves through the same longest-prefix rule production uses
- * (see [CorpusBookIndex], pinned to the SQL by `OpeningRetrievalGroundingTest`), and a mismatch is a
+ * (see [InMemoryPassageRepository], whose book tier is checked against the SQL reference), and a mismatch is a
  * grounding violation. This runs with no database, no Docker, no network and no key, which is what
  * makes it AUTOMATED — and being AUTOMATED is what makes it fail the build.
  */
@@ -312,11 +289,14 @@ internal fun evaluateBookRetrieval(openingCases: List<GoldenCase>, corpusDirecto
     val stats = RouteStats(route = "book-retrieval", collection = CollectionMode.AUTOMATED)
     // Deliberately not guarded by a directory-exists check that degrades to "unavailable": a gate
     // that disappears when its input moves is the thing this row exists to prevent.
-    val index = CorpusBookIndex.fromCorpus(Path.of(corpusDirectory))
+    val repository = InMemoryPassageRepository(SeedMain.loadCorpus(Path.of(corpusDirectory)).map {
+        IndexedPassage(it.passage, it.eco, it.moves)
+    })
     val failures = openingCases.mapNotNull { case ->
-        val resolved = index.resolve(case.movesSan)?.eco
+        val retrieval = repository.retrieve(OpeningQueryBuilder.build(case.toOpeningRequest()), 4, case.movesSan, null)
+        val resolved = retrieval.resolvedEco
         stats.cases++
-        if (resolved == case.eco) {
+        if (resolved == case.eco && retrieval.passages.firstOrNull()?.title?.startsWith("${case.eco} ") == true) {
             null
         } else {
             stats.groundingViolations++

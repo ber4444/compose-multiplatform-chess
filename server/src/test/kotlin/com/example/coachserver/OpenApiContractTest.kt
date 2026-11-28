@@ -23,21 +23,13 @@ class OpenApiContractTest {
     fun `real health and opening responses satisfy openapi`() = testApplication {
         val passage = Passage("c20", "King's Pawn Game", "The center is contested by both king pawns.")
         val dependencies = ServerDependencies(
-            embedder = Embedder { FloatArray(384) },
-            passageRepository = object : PassageRepository {
+            passageRepository = object : PassageRetriever {
                 override fun retrieve(
-                    embedding: FloatArray,
+                    query: String,
                     limit: Int,
                     movesSan: List<String>,
                     eco: String?,
                 ) = RetrievalResult(listOf(passage), eco)
-
-                override fun upsert(
-                    passage: Passage,
-                    embedding: FloatArray,
-                    eco: String?,
-                    moves: String?,
-                ) = Unit
             },
             composer = TemplateComposer(),
         )

@@ -44,7 +44,6 @@ class PositionChatRouteTest {
                 dependencies = openingDependencies(listOf(passage)),
                 chatService = PositionChatService(
                     ChatServerDependencies(
-                        embedder = Embedder { FloatArray(384) { 0.25f } },
                         passageRepository = inMemoryRepo(listOf(passage)),
                         streamingChatComposer = chunkedComposer(listOf("The center ", "is contested ", "[lichess-c20].")),
                     ),
@@ -84,7 +83,6 @@ class PositionChatRouteTest {
                 dependencies = openingDependencies(listOf(passage)),
                 chatService = PositionChatService(
                     ChatServerDependencies(
-                        embedder = Embedder { FloatArray(384) { 0.25f } },
                         passageRepository = inMemoryRepo(listOf(passage)),
                         streamingChatComposer = TemplateChatComposer(),
                     ),
@@ -142,7 +140,6 @@ class PositionChatRouteTest {
                 dependencies = openingDependencies(listOf(passage)),
                 chatService = PositionChatService(
                     ChatServerDependencies(
-                        embedder = Embedder { FloatArray(384) { 0.25f } },
                         passageRepository = inMemoryRepo(listOf(passage)),
                         streamingChatComposer = LlmChatComposer(
                             client = forbiddenStreamingClient,
@@ -239,7 +236,6 @@ class PositionChatRouteTest {
                 dependencies = openingDependencies(listOf(passage)),
                 chatService = PositionChatService(
                     ChatServerDependencies(
-                        embedder = Embedder { FloatArray(384) { 0.25f } },
                         passageRepository = inMemoryRepo(listOf(passage)),
                         streamingChatComposer = TemplateChatComposer(),
                     ),
@@ -270,7 +266,6 @@ class PositionChatRouteTest {
                 dependencies = openingDependencies(listOf(passage)),
                 chatService = PositionChatService(
                     ChatServerDependencies(
-                        embedder = Embedder { FloatArray(384) { 0.25f } },
                         passageRepository = inMemoryRepo(listOf(passage)),
                         streamingChatComposer = StreamingChatComposer { req, _ ->
                             observedHistory = req.history
@@ -417,7 +412,6 @@ class PositionChatRouteTest {
         )
         val service = PositionChatService(
             ChatServerDependencies(
-                embedder = Embedder { FloatArray(384) { 0.25f } },
                 passageRepository = inMemoryRepo(listOf(passage)),
                 streamingChatComposer = TemplateChatComposer(),
                 releaseVersion = "git-abc123"
@@ -434,7 +428,6 @@ class PositionChatRouteTest {
 
     /** Minimal opening-explainer deps so the module mounts; the chat route is what's under test. */
     private fun openingDependencies(passages: List<Passage>) = ServerDependencies(
-        embedder = Embedder { FloatArray(384) { 0.25f } },
         passageRepository = inMemoryRepo(passages),
         composer = TemplateComposer(),
     )
@@ -446,20 +439,13 @@ class PositionChatRouteTest {
         }
     }
 
-    private fun inMemoryRepo(passages: List<Passage>) = object : PassageRepository {
+    private fun inMemoryRepo(passages: List<Passage>) = object : PassageRetriever {
         override fun retrieve(
-            embedding: FloatArray,
+            query: String,
             limit: Int,
             movesSan: List<String>,
             eco: String?,
         ) = RetrievalResult(passages.take(limit), eco)
-
-        override fun upsert(
-            passage: Passage,
-            embedding: FloatArray,
-            eco: String?,
-            moves: String?,
-        ) = Unit
     }
 
     private val sseJson = Json { ignoreUnknownKeys = true }

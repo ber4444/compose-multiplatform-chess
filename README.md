@@ -68,7 +68,7 @@ The project is split into focused Gradle modules:
   **`io.github.ber4444:coachApi`** because `:onDeviceAi` exposes its types in public signatures
   (OpeningExplainer returns `OpeningExplainResponse`), so consumers need it transitively.
 - **`:server`** — JVM Ktor cloud-AI service: the opening explainer (`POST /v1/openings/explain`) and
-  the streaming position chat (`POST /v1/positions/chat/stream`), both over the same pgvector
+  the streaming position chat (`POST /v1/positions/chat/stream`), both over the same in-process BM25
   retrieval corpus with deterministic composition; the optional provider composer always validates
   and falls back locally.
 - **`:evals`** — rule-based regression suite for AI coach routes: grounding, length, reading level
@@ -372,7 +372,7 @@ pick up any chat-related server changes.
 The opening explainer is one of the two AI features allowed to leave the device (the other is
 [Position Chat](#position-chat-service), which shares this service). A finished game sends the
 opening moves (FEN + first 20 SAN plies + ECO) to a small cloud service, which retrieves relevant
-opening passages from a vector corpus and composes a 2–3 sentence explanation. The app never sends
+opening passages from the bundled text corpus and composes a 2–3 sentence explanation. The app never sends
 anything that identifies a user — only public/synthetic chess position data.
 
 The service contract is [server/openapi.yaml](server/openapi.yaml) — the source of truth for the two
@@ -380,46 +380,43 @@ endpoints (`POST /v1/openings/explain` and `GET /health`). A swagger-request-val
 in `:server:test` validates real responses against it. The spec is hand-written rather than generated
 from the routing tree, since a contract generated from the implementation cannot catch server drift.
 
-**Architecture** — two endpoints, one Postgres, no queues or caching tiers:
+**Architecture** — two AI endpoints, one in-process text index, no runtime database:
 
-- **Retrieval** — `all-MiniLM-L6-v2` (ONNX Runtime, 384-dim) embeds the query; the four passages it
-  returns come from a `passages` table with a pgvector `vector(384)` column, ordered by
-  `embedding <=> $1`. The embedder is behind an `Embedder` interface with a deterministic fake, so
-  `:server:test` never downloads a model.
+- **Retrieval** — exact longest SAN-prefix match identifies the opening. A pre-tokenized BM25
+  index ranks additional references, preserving book passages first and reserving one available
+  slot for a relevant concept passage before ECO-scoped and then global matches. At most four
+  passages are returned; words with no matches do not manufacture unrelated references.
+  Both services depend on the text-only `PassageRetriever` interface. No embedding model, ONNX
+  Runtime, remote embedding API, or database is needed to answer a request.
 - **Composition** — `TemplateComposer` (default, deterministic, zero model cost) stitches the
   retrieved passages into grounded sentences. `LlmComposer` calls an OpenAI-compatible provider API
   only when `COACH_LLM_API_KEY` is set; it validates the LLM output with the same grounding rules as
   the on-device coach (forbidden phrases, max length, citation + token overlap) and falls back to
   `TemplateComposer` if validation fails — unvalidated prose is never returned.
-- **Corpus** — `server/corpus/` holds the five ECO openings TSVs from `lichess-org/chess-openings`
-  (CC0) plus curated concept notes. The `:server:seed` task (`SeedMain`) chunks, embeds, and upserts
-  them into Postgres, along with each row's ECO code and its normalized move prefix. A seed writes
-  bounded batches in one transaction, replaces stale rows only after every batch succeeds, and
-  records a deterministic corpus version, row count, and final sorted source id in
-  `corpus_seed_state`.
-- **Retrieval runs in process, over a corpus baked into the image.** `InMemoryPassageRepository`
-  reads the ~7.5 MB index `BuildCorpusIndexMain` writes at Docker build time; there is no database
-  in the request path. `PostgresPassageRepository` remains the reference implementation and the seed
-  path, and `OpeningRetrievalGroundingTest` runs both over the same probes and requires identical
-  results — a divergence would serve a fluent, cited answer about the wrong opening.
-- **Retrieval is book-first.** An opening is a property of its move prefix, so both repositories
-  resolve the line by exact longest-prefix match on the stored move
-  sequence, then fill the remaining slots with ECO-scoped and finally unscoped vector neighbours.
-  Vector similarity alone identifies openings badly (measured 8/8 wrong on real openings: 1.e4 c5 →
-  English Opening, 1.e4 e6 → Catalan) and a wrong answer is still fluent and cited, so nothing
-  downstream can catch it. `OpeningRetrievalGroundingTest` pins eight openings with all-zero
-  embeddings, so it can only pass through the book tier; `InMemoryRetrievalGroundingTest` pins the
-  same eight against the shipping repository and, unlike that one, needs no Docker to run.
-  **The `eco`/`moves` columns are `NULL` until you reseed** — applying the schema alone silently
-  leaves retrieval vector-only. (Seed-path only; the baked index always carries both.)
+- **Corpus** — `server/corpus/` holds five CC0 ECO TSVs from `lichess-org/chess-openings`
+  plus curated concept notes. `:server:buildCorpusIndex` packages text and structured ECO/move
+  keys into a version-2 `corpus-index.bin` (3,807 rows, about 1.6 MiB). Docker builds it without
+  downloading a model. Boot fails if the artifact is missing, truncated, or from the old format;
+  rebuild the image when updating code or corpus.
+- **Grounding checks** — `InMemoryRetrievalGroundingTest` checks the eight known opening probes
+  without Docker; `LexicalRetrievalTest` checks concept questions with and without opening history.
+  The `book-retrieval` eval exercises the production repository against 100 golden openings.
+  The historical Postgres vector implementation remains only for reference and seeding tools;
+  its Docker-backed tests still check exact book precedence and ordering against production.
+  Related-passage ranking intentionally differs from the old vector ranking.
+- **Comparison tools** — `:server:compareRetrieval` runs the former MiniLM algorithm and BM25 on
+  the same corpus and fixed opening/concept/paraphrase probes. It needs `COACH_EMBEDDING_MODEL`
+  and `COACH_EMBEDDING_VOCAB` pointing to the pinned model/vocab (revision
+  `5641a7880f40ebf4035d05e60c5f9b7a9c272c84`). ONNX lives only in the optional `retrievalTools`
+  source set. `:server:verifyModelFreeRuntime`, also required by `installDist` and CI, rejects it
+  on the deployed runtime classpath. `:server:seed` uses that optional tooling for the historical
+  Postgres/vector reference; it is not part of deployment.
 
 **Runtime configuration** is read only from environment variables (no secrets are committed):
 
 | Variable | Required | Purpose |
 |---|---|---|
-| `COACH_CORPUS_INDEX` | no (default `corpus-index.bin`) | The baked retrieval corpus, embeddings included, generated at image build time. Boot fails loudly if it is missing |
-| `COACH_EMBEDDING_MODEL` | yes | Path to the MiniLM ONNX model (baked into the Docker image at `/opt/models/model.onnx`) |
-| `COACH_EMBEDDING_VOCAB` | yes | Path to the MiniLM vocab.txt (baked into the Docker image at `/opt/models/vocab.txt`) |
+| `COACH_CORPUS_INDEX` | no (default `corpus-index.bin`) | Version-2 text corpus and opening keys generated at image build time. Boot fails if missing or incompatible |
 | `PORT` | no (default 8080) | HTTP listen port |
 | `COACH_LLM_API_KEY` | no | Enables the paid LLM composer when set (with the two price vars below) |
 | `COACH_LLM_API_URL` | no | OpenAI-compatible chat completions endpoint |
@@ -429,10 +426,10 @@ from the routing tree, since a contract generated from the implementation cannot
 | `COACH_LLM_MAX_USD_CENTS` | no (default 1.5) | Per-call cost ceiling in US cents. Checked against the prices above *before* the request; over budget falls back to the template composer. Raise it if you raise the model's output-token budget |
 | `COACH_LLM_MAX_USD_CENTS_PER_DAY` | no (default 250) | **Aggregate** cost ceiling in US cents per rolling 24 h, shared by both cloud routes. Past it every request serves the deterministic composer with `finishReason = budget_exhausted`. `0` is the kill switch (spend nothing); there is no "unlimited" spelling — set an absurd number for that |
 | `COACH_ALLOWED_ORIGINS` | no | Comma-separated hostnames for CORS (e.g. `chess.example.com`; schemes added by server) |
-| `COACH_CORPUS_DIR` | no (default `corpus`) | Seed-time only (`SeedMain`): directory holding the corpus TSVs to chunk, embed, and upsert |
+| `COACH_CORPUS_DIR` | no (default `corpus`) | Build/tooling only: directory holding the corpus TSVs and concept notes |
 
-All of these are shared with the [position-chat route](#position-chat-service) — there is no
-chat-specific variable.
+Runtime variables are shared with the [position-chat route](#position-chat-service);
+`COACH_CORPUS_DIR` is used only while building the corpus or running optional tools.
 
 On Fly.io the runtime detects `FLY_APP_NAME` and uses Fly Proxy's `Fly-Client-IP` header for the
 bounded, expiring in-process request limiter (30 req/min per client). Outside Fly, the direct peer
@@ -452,11 +449,12 @@ normal product state in the panel.
 
 #### Deploying to Fly.io
 
-The service is packaged as a multi-stage Docker image (`server/Dockerfile`): a `models` stage pulls
-the pinned MiniLM ONNX model + vocab, a build stage runs `./gradlew :server:installDist` and then
-embeds the corpus into `corpus-index.bin`, and the `eclipse-temurin:21-jre-jammy` runtime stage
-carries both. `server/fly.toml` configures the app (`compose-chess-opening-coach`, region `sjc`,
-`shared-cpu-1x`/512 MB pinned in `[[vm]]`, health check `GET /health`). Its `dockerfile` path is
+The service is packaged as a two-stage Docker image (`server/Dockerfile`): the build stage runs
+`./gradlew :server:installDist` and packages the text corpus, and the
+`eclipse-temurin:21-jre-jammy` runtime stage carries the application and corpus file. No model or
+vocabulary is downloaded or copied. `server/fly.toml` configures the app
+(`compose-chess-opening-coach`, region `sjc`, `shared-cpu-1x`/512 MB, health check `GET /health`).
+Its `dockerfile` path is
 resolved relative to `server/`, the directory holding `fly.toml` — not the build context.
 
 **The service is stateless and scales to zero.** It holds its whole retrieval corpus in memory, so
@@ -585,16 +583,16 @@ At zero users this is now approximately **$0/month**; the app bills only for the
 `Database.kt` is on the seed path — at request time the corpus is strictly read-only, and it is
 derived deterministically from the TSVs in `server/corpus`, which are in git. That is 3,807 rows and
 ~7.5 MB with embeddings, so an always-on Postgres machine and a 10 GB volume were being rented to
-serve something the image can simply contain. Retrieval is brute-force cosine over 3,807 × 384
-floats: the worst case is an unscoped full scan at a warm median of 3.6 ms (p95 5.1 ms), and a book-tier
-hit is faster still. A pgvector index buys nothing at this scale, and costs approximation.
+serve something the image can simply contain.
 
-**512 MB is measured, not guessed.** With the flags in `fly.toml`, peak RSS over 120 requests is
-**304 MB**, of which only ~23 MB is heap — the rest is ONNX Runtime holding MiniLM in native memory.
-That leaves ~40% headroom and rules out 256 MB. Consolidating the embedder helped: `main` builds one
-`RetrievalRuntime` now, where `defaultDependencies` and `defaultChatDependencies` each used to
-construct their own `OnnxMiniLmEmbedder` — two `OrtSession`s holding two copies of the same ~90 MB
-model.
+The BM25 migration also removes runtime query embeddings: `corpus-index.bin` now contains text
+and opening keys only (about 1.6 MiB). ONNX and MiniLM are absent from the installed distribution;
+optional comparison tools retain the former algorithm outside the production classpath.
+
+**The 512 MB allocation is retained pending a production measurement.** The earlier MiniLM build
+peaked at 304 MB RSS over 120 requests. That is a historical baseline, not a BM25 memory claim.
+Removing native inference makes a smaller allocation a candidate for measurement; this change
+leaves the VM size and heap flags unchanged.
 
 If wake latency starts mattering, put `min_machines_running = 1` back. That is the one item here
 that trades a product property for money; the other two are free.
@@ -676,7 +674,7 @@ To measure performance metrics of the on-device AI integration (init times, toke
 - `./gradlew :coachApi:publishToMavenLocal :onDeviceAi:publishToMavenLocal` publishes both AI artifacts to the local Maven cache (for local cross-repo iteration with the RN port)
 - `./gradlew :server:test` runs the cloud-AI service tests — opening explainer + position chat (Testcontainers Postgres; skips without Docker)
 - `./gradlew :litert-eval:run` runs the desktop LiteRT-LM coach runtime headlessly (prompt/model iteration without launching the app)
-- `./gradlew :server:buildCorpusIndex` embeds the corpus into the baked index the server boots from (needs the embedding model paths; the Docker build runs it for you)
+- `./gradlew :server:buildCorpusIndex` packages text and opening keys into the baked index without a model (the Docker build runs it for you)
 - `./gradlew :server:seed` seeds the same corpus into Postgres for the reference implementation and its tests (needs `DATABASE_URL` + embedding model paths)
 - `./gradlew :evals:run` runs the rule-based eval harness and regenerates `evals/scorecard.md` (fails on grounding regression; includes the `local-template-chat` route: 200 scored turns, 100 cases × 2 turns, 0% grounding-drift violations)
 - `./gradlew :chess-core:desktopTest --tests "*Perft*"` runs the [perft gate](docs/perft.md) (canonical counts + Stockfish cross-check)

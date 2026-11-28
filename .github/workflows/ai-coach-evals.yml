@@ -56,7 +56,7 @@ jobs:
       # composer/validator test were unprotected. GitHub-hosted ubuntu runners ship Docker, so the
       # Testcontainers-backed Postgres tests execute here.
       - name: Run server tests (Testcontainers Postgres)
-        run: ./gradlew :server:test
+        run: ./gradlew :server:test :server:verifyModelFreeRuntime
 
       # A silently-skipped suite is indistinguishable from a passing one: the Testcontainers tests
       # are annotated `disabledWithoutDocker = true`, so a runner image without Docker would make

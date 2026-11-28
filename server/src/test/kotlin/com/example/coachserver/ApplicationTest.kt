@@ -206,21 +206,13 @@ class ApplicationTest {
     }
 
     private fun testDependencies(passages: List<Passage>) = ServerDependencies(
-        embedder = Embedder { FloatArray(384) { 0.25f } },
-        passageRepository = object : PassageRepository {
+        passageRepository = object : PassageRetriever {
             override fun retrieve(
-                embedding: FloatArray,
+                query: String,
                 limit: Int,
                 movesSan: List<String>,
                 eco: String?,
             ) = RetrievalResult(passages.take(limit), eco)
-
-            override fun upsert(
-                passage: Passage,
-                embedding: FloatArray,
-                eco: String?,
-                moves: String?,
-            ) = Unit
         },
         composer = TemplateComposer(),
     )

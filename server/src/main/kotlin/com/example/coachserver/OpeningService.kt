@@ -8,8 +8,9 @@ import com.example.coachapi.CorpusDiagnostics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-fun interface Embedder {
-    fun embed(text: String): FloatArray
+/** Text retrieval used by both production routes; independent of any model runtime. */
+interface PassageRetriever {
+    fun retrieve(query: String, limit: Int = 4, movesSan: List<String> = emptyList(), eco: String? = null): RetrievalResult
 }
 
 /**
@@ -24,29 +25,6 @@ data class RetrievalResult(
     val resolvedEco: String?,
 )
 
-interface PassageRepository {
-    /**
-     * Retrieves up to [limit] passages for a position.
-     *
-     * [movesSan] is the load-bearing argument, not [embedding]. An opening is a property of its
-     * move prefix, so implementations must resolve the line by *exact longest-prefix match* over
-     * the corpus move index first, and use the embedding only to fill the remaining slots. A
-     * 384-dimension MiniLM vector cannot tell C00 from E00 — measured against the live corpus,
-     * embedding-only retrieval answered a French Defence position with four Catalan passages and a
-     * Sicilian position with the English Opening.
-     *
-     * [eco] is a caller-supplied hint used only when the move prefix matches nothing.
-     */
-    fun retrieve(
-        embedding: FloatArray,
-        limit: Int = 4,
-        movesSan: List<String> = emptyList(),
-        eco: String? = null,
-    ): RetrievalResult
-
-    fun upsert(passage: Passage, embedding: FloatArray, eco: String? = null, moves: String? = null)
-}
-
 data class ComposedText(
     val text: String,
     val composerId: String,
@@ -60,8 +38,7 @@ fun interface TextComposer {
 }
 
 data class ServerDependencies(
-    val embedder: Embedder,
-    val passageRepository: PassageRepository,
+    val passageRepository: PassageRetriever,
     val composer: TextComposer,
     val releaseVersion: String = "unknown",
     val corpusStatusReader: CorpusStatusReader = CorpusStatusReader { CorpusDiagnostics(ready = false) },
@@ -87,12 +64,8 @@ class OpeningService(
             "locale is malformed or too long"
         }
 
-        val embedding = dependencies.embedder.embed(OpeningQueryBuilder.build(request))
-        require(embedding.size == EMBEDDING_DIMENSIONS) {
-            "embedder returned ${embedding.size} values; expected $EMBEDDING_DIMENSIONS"
-        }
         val retrieval = dependencies.passageRepository.retrieve(
-            embedding = embedding,
+            query = OpeningQueryBuilder.build(request),
             limit = RETRIEVAL_LIMIT,
             movesSan = request.movesSan,
             eco = eco,
@@ -122,7 +95,6 @@ class OpeningService(
     }
 
     companion object {
-        const val EMBEDDING_DIMENSIONS = 384
         private const val RETRIEVAL_LIMIT = 4
         private const val MAX_MOVES = 20
         private const val MAX_FEN_LENGTH = 128
@@ -138,15 +110,7 @@ class OpeningService(
 object OpeningQueryBuilder {
     private const val MAX_OPENING_MOVES = 12
 
-    /**
-     * Builds the *embedding* query only. The ECO code is deliberately **not** concatenated here:
-     * as one token in a 384-dimension vector it was outvoted by everything else, and measurably
-     * worse than absent — a request carrying `eco = "C00"` retrieved four E00/E06 Catalan passages,
-     * the vector having latched onto the wrong volume letter. ECO is a structured key, so it is
-     * passed to `PassageRepository.retrieve` as a filter instead of being blended into prose.
-     */
-    fun build(request: OpeningExplainRequest): String = buildString {
-        append("opening after ")
-        append(request.movesSan.take(MAX_OPENING_MOVES).joinToString(" ").ifBlank { "the supplied position" })
-    }
+    /** ECO stays a structured key; SAN tokens can rank related passages without a model. */
+    fun build(request: OpeningExplainRequest): String =
+        request.movesSan.take(MAX_OPENING_MOVES).joinToString(" ")
 }

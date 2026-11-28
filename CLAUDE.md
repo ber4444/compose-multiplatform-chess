@@ -13,7 +13,7 @@ Compose Multiplatform chess app (Kotlin 2.4.x, Compose Multiplatform 1.10.x) tar
 ./gradlew :app:desktopTest --tests "com.example.myapplication.MoveTest"   # single test class (fastest iteration)
 ./gradlew :chess-core:check :ondeviceai:check :coachapi:check              # core + AI module suites (all targets)
 ./gradlew :server:test                          # cloud-AI service tests (Testcontainers Postgres; skips without Docker)
-./gradlew :server:verifyCorpus                  # validates the JSON book theory against structural rules
+./gradlew :server:verifyCorpus                  # verifies the legacy seeded Postgres corpus (requires DATABASE_URL)
 ./gradlew :evals:run                            # AI eval gate (grounding gates; routing/fluency scored); rewrites evals/scorecard.md
 EVAL_CALIBRATION=1 ./gradlew :evals:run         # + per-route reading-grade distributions (recalibrating FluencySurface bounds)
 ./gradlew :chess-core:desktopTest --tests "*Perft*"                        # perft gate (canonical counts + Stockfish cross-check)
@@ -79,7 +79,7 @@ Ten Gradle projects. The five KMP ones carry the app; the rest are JVM-only tool
 - `:androidApp` — thin Android application wrapper (manifest, launcher icons) that depends on `:app`.
 - `:onDeviceAi` — AI orchestration for all five surfaces (move coach, game summary, rules Q&A, opening explainer, position chat) plus the route policy. On-device generation lives behind its `OnDeviceTextGenerator` seam; the two cloud surfaces keep only their orchestrators here and take an injected client. Targets: `android`, `jvm("desktop")`, `iosArm64`, `iosSimulatorArm64`, `js(IR)`, `wasmJs`. Published to GitHub Packages as `io.github.ber4444:onDeviceAi` alongside `:coachApi` (see `.github/workflows/publish-on-device-ai.yml`) so the React Native repo can consume it. Has `api(project(":coachApi"))` — coachApi types leak into `OpeningExplainer.kt`'s public signatures, so both artifacts move in lockstep under one `on-device-ai-v*` tag.
 - `:coachApi` — serialization-only KMP wire models (opening-explain request/response, `PositionChatRequest`, `ChatTurn`, `ChatStreamEvent`) shared by `:onDeviceAi`, `:app`, and the JVM `:server`. Published as `io.github.ber4444:coachApi`. Targets mirror `:onDeviceAi`.
-- `:server` — JVM-only Ktor cloud-AI service: `POST /v1/openings/explain` (one-shot) and `POST /v1/positions/chat/stream` (SSE), both over one in-process corpus with ONNX MiniLM embeddings. **There is no database in the request path.** Deterministic template composers by default; the provider-LLM composers are opt-in via `COACH_LLM_*` env vars and always validated + fallback-guarded. Deployed to Fly.io (see README). **`server/openapi.yaml` is hand-written on purpose** — a spec generated from the routing tree cannot detect server drift, because it *is* the server. `OpenApiContractTest` validates real responses against it; keep the spec independent of the code it checks. **Retrieval is book-first, not embedding-first** — see [Cloud retrieval](#cloud-retrieval).
+- `:server` — JVM-only Ktor cloud-AI service: `POST /v1/openings/explain` (one-shot) and `POST /v1/positions/chat/stream` (SSE), both over one in-process corpus with book-first BM25 retrieval. **There is no database in the request path.** Deterministic template composers by default; the provider-LLM composers are opt-in via `COACH_LLM_*` env vars and always validated + fallback-guarded. Deployed to Fly.io (see README). **`server/openapi.yaml` is hand-written on purpose** — a spec generated from the routing tree cannot detect server drift, because it *is* the server. `OpenApiContractTest` validates real responses against it; keep the spec independent of the code it checks. **Retrieval is book-first, not embedding-first** — see [Cloud retrieval](#cloud-retrieval).
   - **Chat Diagnostics:** The chat stream emits a client-visible `Diagnostics` event (carrying `CloudDiagnostics`) immediately before terminating with `Done` or `Fallback`. For debugging, `COACH_DIAGNOSTICS_RAW=1` includes the full unparsed model output (capped at 4000 chars) in this event. The `finishReason` differentiates success (`completed`), validation vetoes (`validation_rejected`, or `provider_empty` if the model produced no text), and HTTP errors (`provider_failed`).
   - **Three spend rails, and only the third bounds the bill.** `ProviderCostBudget` caps one
     request (`COACH_LLM_MAX_USD_CENTS`, 1.5c) and `FixedWindowRateLimiter` caps one caller
@@ -101,7 +101,7 @@ Ten Gradle projects. The five KMP ones carry the app; the rest are JVM-only tool
     Attestation (Play Integrity / App Attest / Turnstile) is the *other* half of this problem and is
     still not implemented — it could cover three client targets, but the desktop JVM build has no
     attestation primitive and ships the base URL inside its own jar.
-  - **Lazy Retrieval:** The chat route's `retrieve()` runs lazily within the SSE flow; a failure here terminates the stream by emitting a terminal `error` event rather than failing the initial POST. (The cause used to be a database timeout; retrieval is in-process now, so what remains is an embedder failure.)
+  - **Lazy Retrieval:** The chat route's `retrieve()` runs lazily within the SSE flow; a failure here terminates the stream by emitting a terminal `error` event rather than failing the initial POST. (The cause used to be a database timeout; retrieval is in-process now, so any retrieval failure is reported within the stream.)
 - `:evals` — JVM-only rule-based eval harness; regenerates `evals/scorecard.md` and fails on grounding regression. Also scores two non-gating columns: `FluencyScorer` (Flesch-Kincaid + three tone rules, bounds calibrated **per surface** against that surface's own deterministic composer — see `docs/benchmarks/on-device-ai/fluency-calibration.md`; the grades are ordinal, not real US grade levels) and `RouterEvalSuite` (the `route-selection` row: four named invariants swept over the full context grid, with a mutation test that injects a broken decider and asserts the sweep goes red). `DeviceRunScorer` (`./gradlew :evals:scoreDeviceRun -Pfile=…`) ingests an `AndroidBenchRunner` `results.jsonl` so a phone run is scored by *this* scorer rather than a second one written next to the data; it rebuilds each row's `MoveCoachRequest` from the facts the row recorded and **cross-checks every verdict against the device's own validator result** — a non-empty `disagreements` list means the JSONL schema and the runner have drifted. Deliberately **not** a `scorecard.md` row: every row there re-runs in CI, and this one needs a specific phone and ~13 minutes. **Routing eval scaffolding lives here, never in `:onDeviceAi`** — that module is published to the RN consumer, so eval types there become public API. Gated in CI by `.github/workflows/ai-coach-evals.yml` on changes to `:onDeviceAi`, `:coachApi`, `:server`, `:evals`, or `app/src/**/{opening,chat}/**`.
 - `:litert-eval` — JVM-only driver that runs the desktop `LitertLmTextGenerator` from the CLI. Depends on `:ondeviceai` + `:coachapi` only, deliberately **not** `:server` (keeps Ktor from pinning this module's coroutines version — see the `force` block in its `build.gradle.kts`).
 - `:perft-mcp` — JVM-only stdio MCP server exposing the perft rig as agent tools. No dependency on `:app`/`:chess-core` (shells out to gradle + stockfish).
@@ -275,62 +275,37 @@ Three things to keep straight:
 
 ## Cloud retrieval
 
-**The corpus lives in the image, not in Postgres.** `BuildCorpusIndexMain` embeds the checked-in
-TSVs at Docker build time into `corpus-index.bin` (3,807 rows, ~7.5 MB); `InMemoryPassageRepository`
-serves every request from it. `PostgresPassageRepository` is still here and still the reference
-implementation — `SeedMain`, `schema.sql`, `verifyCorpus` and the Testcontainers suites all remain —
-but nothing at runtime opens a connection, and `DATABASE_URL` is no longer a runtime variable.
+**The corpus lives in the image, not in Postgres.** `BuildCorpusIndexMain` packages text and
+structured opening keys into a version-2 `corpus-index.bin` (3,807 rows, about 1.6 MiB).
+`InMemoryPassageRepository` precomputes BM25 statistics once at boot. No model, ONNX Runtime,
+remote embedding service, or database is used on the request path.
 
-Three things follow, and the first is the one that bites:
+Retrieval is book-first: longest normalized SAN-prefix match, with up to `BOOK_LIMIT` (two)
+book passages ordered by source id. The server's resolved ECO overrides an incorrect caller hint
+and reaches both composers. Remaining slots include one relevant concept passage when available,
+then ECO-scoped BM25 hits, then global BM25 hits. Only positive lexical matches are included;
+blank/unknown questions do not invent unrelated passages. Results are unique and capped at four.
+ECO stays a structured filter, never query prose. Book precedence and the leading claim in each
+passage must be preserved because composers quote the first passage's first sentence.
 
-- **The two repositories must return identical results, and only one gate proves it.**
-  `OpeningRetrievalGroundingTest`'s parity case runs both over the same corpus and probes and
-  compares resolved ECO *and passage order* (the composers quote the first passage's first
-  sentence, so order is meaning). That test is `disabledWithoutDocker`, so it contributes nothing on
-  a runner without Docker — which is why `InMemoryRetrievalGroundingTest` exists to pin the shipping
-  repository's eight golden openings everywhere. Both draw their probes from `RetrievalProbes`;
-  don't inline a copy into either.
-- **Embeddings are computed at build time on purpose.** Doing it at boot would add ~3,800 MiniLM
-  forward passes to every cold start, and `fly.toml` sets `min_machines_running = 0`. If you change
-  what `SeedMain` embeds, change `BuildCorpusIndexMain` identically or the index and the database
-  stop being interchangeable and the parity gate goes red.
-- **`BOOK_LIMIT` is shared** (`CorpusIndex.kt`) rather than duplicated per repository, for the same
-  no-drift reason.
+`InMemoryRetrievalGroundingTest` checks the eight historical opening probes without Docker.
+`LexicalRetrievalTest` checks question-sensitive concept retrieval with and without book hits.
+The `book-retrieval` eval now exercises the production repository against 100 golden cases.
+`PostgresPassageRepository` remains a historical vector reference: its Docker-backed parity check
+compares only the exact book tier, whose ordering is unchanged; related-passage rankings are
+intentionally different. `CorpusBookIndex` is still independently checked against that SQL tier.
 
-Retrieval itself is **book-first**, in both implementations. Three fences:
+ONNX, MiniLM and the historical embedding seeder live in the optional `retrievalTools` source set.
+`:server:compareRetrieval` compares that former algorithm to production BM25 on fixed probes;
+`:server:seed` runs the legacy Postgres seeder. Only these tools need `COACH_EMBEDDING_MODEL` and
+`COACH_EMBEDDING_VOCAB`. `:server:verifyModelFreeRuntime` rejects ONNX on the deployed classpath
+and is required by CI and `installDist`. Docker downloads no model and copies no vocabulary.
+Old vector corpus files fail with an explicit rebuild instruction; rebuild the image on migration.
 
-- **An opening is identified by its move prefix, not by vector similarity.**
-  `PostgresPassageRepository.retrieve` runs three tiers: exact longest-prefix match on the
-  normalized SAN sequence (`MoveSequence` + the `moves` column), then ECO-scoped vector neighbours,
-  then plain vector. Embedding-only retrieval was measured returning the wrong opening on **8 of 8**
-  real openings against the live deployment (Sicilian → C43 Urusov Gambit, French → E06 Catalan,
-  Ruy Lopez → D05 Rubinstein) — and every wrong answer was fluent, cited, and validator-approved, so
-  nothing downstream could notice. Book-first retrieval scores 8/8 correct on the same probe.
-  `OpeningRetrievalGroundingTest` pins those openings with all-zero embeddings, so it can only pass
-  through the book tier.
-- **ECO is a filter argument, never query prose.** `OpeningQueryBuilder`/`PositionChatQueryBuilder`
-  deliberately do **not** concatenate the ECO code into the embedded text: one token in a 384-d
-  MiniLM vector is outvoted, and measurably harmful (a request carrying `eco = "C00"` retrieved
-  E00/E06). Both clients send `eco = null` regardless, so the *server's* `RetrievalResult.resolvedEco`
-  is the only ECO that ever reaches a composer — don't drop it when editing either route.
-- **Passage text must lead with a claim, not a restatement.** Both composers quote the top passage's
-  *first sentence*, so `SeedMain` prefixes each lichess row with `EcoNarrator.characterize(eco)`.
-  Without it the leading sentence is "X is classified as ECO Y", and even perfect retrieval returns
-  a tautology. `EcoNarratorTest` fails if any ECO in the corpus lacks a characterization or if one
-  exceeds the 125-char window `TemplateComposer.sentence` truncates at.
-
-The `eco`/`moves` columns are added by `schema.sql` but stay `NULL` until `SeedMain` reseeds; tier 3
-covers that case, so applying the schema without reseeding degrades to exactly the old behaviour
-rather than returning nothing. **A schema change here is not live until the corpus is reseeded.**
-That caveat is seed-path only — the baked index always carries both keys, and a corpus change is not
-live in production until the *image* is rebuilt.
-
-**Hosting.** The service is stateless, pinned to `shared-cpu-1x`/512 MB in `fly.toml`'s `[[vm]]`, and
-scales to zero (`auto_stop_machines = "suspend"`). 512 MB is measured — peak RSS 304 MB over 120
-requests, only ~23 MB of it heap, the rest ONNX Runtime holding MiniLM natively — so `JAVA_OPTS` and
-the `[[vm]]` memory in `fly.toml` have to move together. `main` builds **one** `RetrievalRuntime`
-shared by the opening and chat surfaces; they used to construct an `OnnxMiniLmEmbedder` each, which
-meant two `OrtSession`s and two copies of the same ~90 MB model. See the README's *Running costs*.
+**Hosting.** One immutable `RetrievalRuntime` is shared by opening and chat surfaces. The service
+remains stateless on `shared-cpu-1x`/512 MB and scales to zero. Keep the existing heap flags and VM
+size until a production-shaped BM25 measurement justifies resizing. The previously recorded
+304 MB RSS was for the old MiniLM build, not the current implementation.
 
 ### Why the provider LLM "failed" (four causes, none of them the model)
 
@@ -606,8 +581,8 @@ The `allowLocal = false` flag on `openingExplainer` and `positionChat` policies 
     the default cap is 1.5¢. A thinking model bills ~13× its visible answer, and Gemini reports
     reasoning tokens only in `total_tokens`.
   - **`book-retrieval` is an AUTOMATED eval row** — 100 golden cases must resolve to their ECO from
-    the move prefix offline. `CorpusBookIndex` duplicates the SQL book tier and is pinned to it by a
-    cross-check in `OpeningRetrievalGroundingTest`; don't let them drift.
+    the move prefix through the production `InMemoryPassageRepository`. Its book tier is checked
+    against the historical SQL reference; related material now uses BM25.
 - `docs/plans/hybrid-inference-vendor-adoption-plan.md` outlines the vendor adoption plan for hybrid AI inference.
 - `docs/plans/review-fixes-hybrid-inference.md` documents P0 blocking review fixes for the hybrid inference implementation (PR #106) and should be completed before further feature development.
 
