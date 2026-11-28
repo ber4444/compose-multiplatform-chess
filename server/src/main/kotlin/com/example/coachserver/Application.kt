@@ -317,6 +317,7 @@ fun selectChatComposer(
             apiKey = apiKey,
             endpoint = URI(environment["COACH_LLM_API_URL"] ?: "https://api.openai.com/v1/chat/completions"),
             model = environment["COACH_LLM_MODEL"] ?: "gpt-4.1-mini",
+            reasoningEffort = environment["COACH_LLM_REASONING_EFFORT"]?.trim()?.takeIf(String::isNotBlank),
             httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofMillis(PROVIDER_TIMEOUT_MS))
                 .build(),
@@ -378,6 +379,7 @@ fun selectComposer(
             apiKey = apiKey,
             endpoint = URI(environment["COACH_LLM_API_URL"] ?: "https://api.openai.com/v1/chat/completions"),
             model = environment["COACH_LLM_MODEL"] ?: "gpt-4.1-mini",
+            reasoningEffort = environment["COACH_LLM_REASONING_EFFORT"]?.trim()?.takeIf(String::isNotBlank),
             httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofMillis(PROVIDER_TIMEOUT_MS))
                 .build(),

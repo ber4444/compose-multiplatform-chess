@@ -301,6 +301,8 @@ ONNX, MiniLM and the historical embedding seeder live in the optional `retrieval
 `COACH_EMBEDDING_VOCAB`. `:server:verifyModelFreeRuntime` rejects ONNX on the deployed classpath
 and is required by CI and `installDist`. Docker downloads no model and copies no vocabulary.
 Old vector corpus files fail with an explicit rebuild instruction; rebuild the image on migration.
+Both provider clients forward optional `COACH_LLM_REASONING_EFFORT`; leave it unset for provider
+defaults, or use `low` when evaluating Gemini 3.8 Flash. Evals record the chosen effort.
 
 **Hosting.** One immutable `RetrievalRuntime` is shared by opening and chat surfaces. The service
 remains stateless on `shared-cpu-1x`/512 MB and scales to zero. Keep the existing heap flags and VM

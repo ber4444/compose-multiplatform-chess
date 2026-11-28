@@ -39,3 +39,15 @@
 - Optional historical `:server:verifyCorpus` could not run because `DATABASE_URL` is unset; production does not use it.
 - Read-only independent review found no actionable blockers. An ECO-only request with no moves and no text now returns no references; shipping clients supply move history.
 - Fixed-probe comparison is in `docs/benchmarks/server-retrieval/2026-11-28-minilm-bm25.md`. No deployment or Fly memory resize was performed.
+
+## Authorized follow-up: Gemini evaluation, ML Kit, deployment and PR
+
+- [x] Rebase the task commit onto current origin/main without including the earlier CI branch commit.
+- [x] Confirm ML Kit Prompt beta5 and transitive Schema alpha2, already merged in main by #189.
+- [x] Add optional reasoning-effort configuration to both provider clients and prove forwarding/omission with HTTP integration tests (red then green).
+- [ ] Evaluate 100 identical golden cases on Gemini 3.6 (effective current 3.5 alias) and Gemini 3.8 with low reasoning; use the existing credential in memory only and record quality/fallback/usage results.
+- [ ] Finish full cross-target validation on current main and independent incremental review.
+- [ ] Deploy the verified server from a clean committed source archive, then smoke-test production health, openings, chat and runtime dependency/model configuration.
+- [ ] Push the dedicated branch and open a PR containing implementation, evaluation, deployment evidence and validation limitations.
+
+The user explicitly authorized evaluation, dependency upgrades, deployment and PR creation in that order. No additional approval is needed for those steps. The latest main already contains the requested ML Kit bumps, so retain and verify them instead of adding redundant pins or downgrading.

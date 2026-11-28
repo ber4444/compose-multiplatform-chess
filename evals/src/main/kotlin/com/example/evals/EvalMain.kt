@@ -504,15 +504,12 @@ private suspend fun evaluateLlmComposed(cases: List<GoldenCase>): RouteStats {
             note = "COACH_LLM_API_KEY or token prices not set",
         )
     }
-    // A redacted fingerprint of the credential actually in the JVM, printed once. "Please pass a
-    // valid API key" on all 100 calls, from a key that works in curl, is a value-transport problem
-    // (stray quotes, a trailing newline, an unexpanded placeholder, a stale daemon environment) and
-    // nothing in the run could distinguish those from a revoked key. Four characters of prefix
-    // cannot reconstruct a 39-character secret, and the length alone settles the common cases.
+    // Report credential shape only, never any of its characters. This diagnoses whitespace or
+    // quoting errors without retaining credential material in evaluation artifacts.
     val environment = System.getenv()
     environment["COACH_LLM_API_KEY"]?.let { key ->
         System.err.println(
-            "[llm-route] key chars=${key.length} prefix=${key.take(4)}… " +
+            "[llm-route] key chars=${key.length} " +
                 "trailing_whitespace=${key != key.trim()} quoted=${key.startsWith("'") || key.startsWith("\"")} " +
                 "model=${environment["COACH_LLM_MODEL"]} url=${environment["COACH_LLM_API_URL"]}",
         )
@@ -605,6 +602,7 @@ private fun summarizeAttempts(attempts: List<ComposeAttempt>): String {
         // and the two are routinely different — so a row quoted as "the cloud composer's numbers"
         // may describe a model the deployment has never run.
         "model=${System.getenv("COACH_LLM_MODEL") ?: "unset (gpt-4.1-mini default)"}",
+        "reasoning=${System.getenv("COACH_LLM_REASONING_EFFORT") ?: "provider default"}",
         byLabel.entries.sortedByDescending { it.value }.joinToString(", ") { "${it.key} ${it.value}" },
         detail,
         billedOutputTokens(attempts),

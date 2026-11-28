@@ -421,6 +421,7 @@ from the routing tree, since a contract generated from the implementation cannot
 | `COACH_LLM_API_KEY` | no | Enables the paid LLM composer when set (with the two price vars below) |
 | `COACH_LLM_API_URL` | no | OpenAI-compatible chat completions endpoint |
 | `COACH_LLM_MODEL` | no | Model name (default `gpt-4.1-mini`) |
+| `COACH_LLM_REASONING_EFFORT` | no | Optional OpenAI-compatible reasoning effort, e.g. `low` for Gemini 3.8 Flash; omitted when unset, preserving provider defaults |
 | `COACH_LLM_INPUT_USD_PER_MILLION` | no | Input token price — required to enforce the configured per-call ceiling |
 | `COACH_LLM_OUTPUT_USD_PER_MILLION` | no | Output token price — required to enforce the configured per-call ceiling |
 | `COACH_LLM_MAX_USD_CENTS` | no (default 1.5) | Per-call cost ceiling in US cents. Checked against the prices above *before* the request; over budget falls back to the template composer. Raise it if you raise the model's output-token budget |

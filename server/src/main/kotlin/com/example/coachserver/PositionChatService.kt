@@ -519,6 +519,7 @@ class OpenAiCompatibleStreamingLlmClient(
      * have waited for than an error.
      */
     private val requestTimeout: java.time.Duration = java.time.Duration.ofSeconds(20),
+    private val reasoningEffort: String? = null,
 ) : StreamingLlmClient {
     override fun streamGenerate(
         systemPrompt: String,
@@ -535,7 +536,10 @@ class OpenAiCompatibleStreamingLlmClient(
             add(ChatMessage("user", userPrompt))
         }
         val payload = json.encodeToString(
-            StreamChatRequest(model = model, messages = messages, temperature = 0.2, maxTokens = maxOutputTokens),
+            StreamChatRequest(
+                model = model, messages = messages, temperature = 0.2, maxTokens = maxOutputTokens,
+                reasoningEffort = reasoningEffort,
+            ),
         )
         val request = HttpRequest.newBuilder(endpoint)
             .timeout(requestTimeout)
@@ -613,6 +617,7 @@ class OpenAiCompatibleStreamingLlmClient(
         val messages: List<ChatMessage>,
         val temperature: Double,
         @SerialName("max_tokens") val maxTokens: Int,
+        @SerialName("reasoning_effort") val reasoningEffort: String? = null,
         @SerialName("stream") val stream: Boolean = true,
     )
 
