@@ -17,7 +17,10 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 
-/** Same URLs as the README. */
+/**
+ * Same URLs as the README and the web page's phone-and-tablet landing in
+ * `wasmJsMain/resources/index.html` (kept in step by `WebMobileLandingTest`).
+ */
 internal const val GOOGLE_PLAY_URL = "https://play.google.com/store/apps/details?id=io.github.ber4444.chess"
 internal const val TESTFLIGHT_URL = "https://testflight.apple.com/join/sXp1vXd5"
 
