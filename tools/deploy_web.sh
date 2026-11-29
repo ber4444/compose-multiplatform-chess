@@ -4,7 +4,8 @@
 #   tools/deploy_web.sh            # build + deploy
 #   tools/deploy_web.sh --no-build # deploy the dist already in app/build
 #
-# Needs flyctl, logged in (`fly auth login`). The app must exist once:
+# Needs flyctl, either logged in (`fly auth login`) or with FLY_API_TOKEN set, which is how the
+# weekly .github/workflows/web-release.yml runs it. The app must exist once:
 #   fly apps create compose-chess-web
 set -euo pipefail
 
@@ -43,4 +44,4 @@ mkdir "$stage/site"
 # Source maps are not shipped: they only help with devtools open, and they embed the sources.
 rsync -a --exclude '*.map' "$dist/" "$stage/site/"
 
-fly deploy "$stage" --config "$repo/web/fly.toml" --dockerfile "$stage/Dockerfile" --remote-only
+flyctl deploy "$stage" --config "$repo/web/fly.toml" --dockerfile "$stage/Dockerfile" --remote-only

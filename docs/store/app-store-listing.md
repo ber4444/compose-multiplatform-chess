@@ -183,6 +183,6 @@ soon as it finishes processing.
 ## When the app goes to the App Store
 
 Two places still say TestFlight: the privacy policy's platform line ("iOS, via TestFlight beta")
-and its §05 beta section. Update the policy on `gh-pages` the same day the version is released,
+and its §05 beta section. Update [`privacy-policy.html`](privacy-policy.html) the same day the version is released,
 and set `submit_to_app_store` in `codemagic.yaml` deliberately rather than by default — a weekly
 build should keep landing in TestFlight, not in review.

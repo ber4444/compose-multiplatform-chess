@@ -1,0 +1,150 @@
+name: Weekly web release
+
+# The web half of the Monday releases; Codemagic builds the mobile apps in the same slot
+# (codemagic.yaml, docs/mobile-releases.md). Two independent jobs:
+#   web             — tools/deploy_web.sh: production wasm bundle → Fly.io app compose-chess-web.
+#   privacy-policy  — docs/store/privacy-policy.html → the gh-pages branch, which GitHub Pages
+#                     serves at https://ber4444.github.io/compose-multiplatform-chess/ (the URL
+#                     both store listings point at).
+on:
+  schedule:
+    # Monday 06:00 UTC, the same time as the Codemagic android-release and ios-release schedules.
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+  # A policy edit goes live when it merges, as it did when gh-pages was edited by hand. A push
+  # runs only the privacy-policy job; the web bundle ships weekly or on demand.
+  push:
+    branches: [ main ]
+    paths:
+      - 'docs/store/privacy-policy.html'
+      - '.github/workflows/web-release.yml'
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  web:
+    name: Deploy the web build to Fly.io
+    if: ${{ github.event_name != 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # One deploy at a time. Kept apart from the privacy-policy job's group so a policy push
+    # queued behind a release can never replace (and so cancel) a pending weekly deploy.
+    concurrency:
+      group: web-release-fly
+      cancel-in-progress: false
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Set up JDK
+        uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '21' }
+
+      - name: Set up Node.js
+        # gradle.properties sets kotlin.js.nodejs.download=false, so the wasm build uses this Node.
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      # Same SDK setup as android-tests.yml's linux-checks job, which already builds this bundle on
+      # every push: :app and :androidApp are Android modules too, and both are configured here.
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install compile SDK
+        run: sdkmanager "platforms;android-37.2"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Set up flyctl
+        uses: superfly/flyctl-actions/setup-flyctl@v1
+
+      - name: Build and deploy
+        env:
+          # An app-scoped deploy token: fly tokens create deploy --app compose-chess-web
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          if [ -z "$FLY_API_TOKEN" ]; then
+            echo "::error::FLY_API_TOKEN is not set. Add a compose-chess-web deploy token as a repository secret (docs/mobile-releases.md)."
+            exit 1
+          fi
+          tools/deploy_web.sh
+
+      - name: Check the live site serves this build
+        # app.js carries the content-hashed .wasm names, so it changes whenever the bundle does.
+        # Comparing it byte for byte proves the new release is live, not just that the site is up.
+        # The machine is stopped when idle; the first request starts it.
+        run: |
+          dist=app/build/dist/wasmJs/productionExecutable
+          url=https://compose-chess-web.fly.dev
+          for attempt in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 30 "$url/app.js" -o /tmp/live-app.js && cmp -s /tmp/live-app.js "$dist/app.js"; then
+              echo "### Web release live at $url" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::$url/app.js does not match the bundle that was just deployed."
+          exit 1
+
+  privacy-policy:
+    name: Publish the privacy policy to GitHub Pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    # Newer pushes may replace a pending run here: the latest main is the one worth publishing.
+    concurrency:
+      group: web-release-gh-pages
+      cancel-in-progress: false
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v7
+        with:
+          path: main
+          sparse-checkout: docs/store/privacy-policy.html
+          sparse-checkout-cone-mode: false
+
+      - name: Check out gh-pages
+        uses: actions/checkout@v7
+        with:
+          ref: gh-pages
+          path: gh-pages
+
+      - name: Commit the policy to gh-pages if it changed
+        id: publish
+        run: |
+          cp main/docs/store/privacy-policy.html gh-pages/index.html
+          cd gh-pages
+          if [ -z "$(git status --porcelain -- index.html)" ]; then
+            echo "Privacy policy unchanged; nothing to publish."
+            echo "### Privacy policy unchanged" >> "$GITHUB_STEP_SUMMARY"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Publish the privacy policy from main@${GITHUB_SHA::8}" -- index.html
+          git push origin HEAD:gh-pages
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Wait for GitHub Pages to serve it
+        # Pages rebuilds from the branch on its own (the pages-build-deployment workflow); this only
+        # waits for that build and the CDN, so a broken build shows up here instead of in a store review.
+        if: ${{ steps.publish.outputs.changed == 'true' }}
+        run: |
+          url=https://ber4444.github.io/compose-multiplatform-chess/
+          for attempt in $(seq 1 40); do
+            if curl -fsS --max-time 20 "$url?run=$GITHUB_RUN_ID-$attempt" -o /tmp/live.html && cmp -s /tmp/live.html gh-pages/index.html; then
+              echo "### Privacy policy published at $url" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::$url still differs from gh-pages/index.html after 10 minutes."
+          exit 1

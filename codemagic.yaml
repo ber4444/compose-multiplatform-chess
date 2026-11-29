@@ -1,4 +1,5 @@
-# Schedule both workflows on main in Codemagic's Scheduled builds tab.
+# Schedule both workflows on main in Codemagic's Scheduled builds tab. The web build and the privacy
+# policy ship in the same Monday slot from .github/workflows/web-release.yml (docs/mobile-releases.md).
 workflows:
   android-release:
     name: Android Release → Google Play Internal Testing
