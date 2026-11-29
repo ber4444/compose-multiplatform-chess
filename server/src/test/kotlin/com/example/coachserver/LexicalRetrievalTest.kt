@@ -18,7 +18,7 @@ class LexicalRetrievalTest {
         for ((query, title) in cases) {
             for (moves in listOf(emptyList(), listOf("e4", "c5"))) {
                 val result = repository.retrieve(query, 4, moves, null)
-                assertTrue(result.passages.any { it.title.removePrefix("# ") == title }, "$query after $moves: ${result.passages.map { it.title }}")
+                assertTrue(result.passages.any { it.title == title }, "$query after $moves: ${result.passages.map { it.title }}")
                 if (moves.isNotEmpty()) {
                     assertEquals("B20", result.resolvedEco)
                     assertTrue(result.passages.first().title.startsWith("B20"))
