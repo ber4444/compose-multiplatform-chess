@@ -4,7 +4,9 @@ plugins {
     application
 }
 
-val ktorVersion = "3.4.3"
+// The catalog's Ktor, the same release :app's client and :perft-mcp use. This was a separate
+// "3.4.3" literal that sat two minors behind the catalog after the catalog moved on.
+val ktorVersion = libs.versions.ktor.get()
 
 dependencies {
     implementation(project(":coachapi"))
@@ -20,7 +22,7 @@ dependencies {
     implementation("com.zaxxer:HikariCP:7.1.0")
     implementation("org.postgresql:postgresql:42.7.15")
     implementation("com.pgvector:pgvector:0.1.6")
-    implementation("com.microsoft.onnxruntime:onnxruntime:1.32.0")
+    implementation(libs.onnxruntime)
     implementation(libs.kotlinx.serialization.json)
 
     testImplementation(kotlin("test-junit5"))
@@ -58,6 +60,9 @@ dependencies {
     // computed for one `Origin` to a request carrying another. The 4.1.x half of the same advisory
     // is handled by the root build's version rewrite; both halves must move together or the alert
     // stays open on whichever series lags.
+    //
+    // Ktor 3.6.2 asks for 4.2.20.Final itself, which already clears every advisory above; the BOM
+    // stays because it still lifts that one patch to 4.2.21.Final, the series head.
     implementation(platform("io.netty:netty-bom:4.2.21.Final"))
     // Jackson: swagger-request-validator-core (test-scoped above) pulls jackson transitively at
     // 2.19.x / 2.21.1; GHSA-rmj7-2vxq-3g9f and -j3rv-43j4-c7qm are fixed only in 2.21.4. The BOM
@@ -76,20 +81,12 @@ dependencies {
     // 2.21.7 (two databind DoS, two jackson-core: PATTERN_FLOAT ReDoS, unbounded error-token growth).
     implementation(platform("com.fasterxml.jackson:jackson-bom:2.23.0"))
 
-    // Apache HttpComponents 5.x, reached only through `ktor-server-test-host-jvm` ->
-    // `ktor-client-apache5` (test-scoped above; it is the engine the test host offers for external
-    // calls). ktor pins httpclient5 5.5.1, and still does on 3.5.2 — the current head — so there is
-    // no ktor bump that fixes this and the constraint has to come from here.
-    //   httpclient5 5.5.1  -> CVE-2026-64607, connection leak when a Content-Encoding decode fails
-    //   httpcore5   5.3.6  -> CVE-2026-54399, HTTP/1 header parsing memory-exhaustion DoS
-    //   httpcore5-h2 5.3.6 -> CVE-2026-54428, HPackDecoder unbounded header list before SETTINGS
-    // Constraining httpclient5 alone is enough: its 5.6.4 parent POM manages httpcore.version to
-    // 5.4.3, which is the patched floor for both core5 advisories. TEST-ONLY — the deployed server
-    // uses ktor-client-cio, and httpclient5 is absent from `runtimeClasspath` (verify with
-    // `./gradlew :server:dependencies --configuration runtimeClasspath`).
-    constraints {
-        testImplementation("org.apache.httpcomponents.client5:httpclient5:5.6.5")
-    }
+    // Apache HttpComponents 5.x is reached only through `ktor-server-test-host-jvm` ->
+    // `ktor-client-apache5` (test-scoped above). Ktor up to 3.5.x pinned httpclient5 5.5.1
+    // (CVE-2026-64607) with httpcore5 5.3.6 (CVE-2026-54399, -54428), so this file used to carry a
+    // `testImplementation` constraint to 5.6.5. Ktor 3.6.2 requires 5.6.5 itself, whose parent POM
+    // manages httpcore5 to the patched 5.4.x, so that constraint is gone. If Ktor is ever rolled
+    // back below 3.6, put it back.
 }
 
 kotlin {

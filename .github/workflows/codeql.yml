@@ -75,7 +75,7 @@ jobs:
           iosApp/iosApp/Filament/filament
           iosApp/iosApp/Resources/papermill_ibl.ktx
           iosApp/iosApp/Resources/papermill_skybox_blurred.ktx
-        key: filament-ios-v1.72.0-${{ hashFiles('tools/fetch_filament_ios.sh') }}
+        key: filament-ios-v1.81.0-${{ hashFiles('tools/fetch_filament_ios.sh') }}
 
     - name: Fetch iOS Filament dependencies
       if: matrix.language == 'swift' && steps.cache_ios_filament.outputs.cache-hit != 'true'
@@ -118,7 +118,7 @@ jobs:
       uses: actions/cache@v4
       with:
         path: app/src/desktopMain/filament/filament
-        key: filament-desktop-v1.72.0-${{ runner.os }}-${{ hashFiles('tools/fetch_filament_desktop.sh') }}
+        key: filament-desktop-v1.81.0-${{ runner.os }}-${{ hashFiles('tools/fetch_filament_desktop.sh') }}
 
     - name: Fetch Filament desktop dependencies
       if: (matrix.language == 'java-kotlin' || matrix.language == 'c-cpp') && steps.cache_desktop_filament.outputs.cache-hit != 'true'
