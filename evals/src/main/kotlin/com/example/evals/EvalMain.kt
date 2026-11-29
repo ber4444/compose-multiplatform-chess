@@ -930,8 +930,14 @@ object ScorecardWriter {
      *
      * **Cell count must match the header.** These rows are rendered by hand, so a new column added
      * to the automated rows above does not reach them — it silently shifts every manual value one
-     * column left. [fluencyViolation] is `—` because these runs predate the fluency scorer and were
-     * transcribed from device output, not re-scored.
+     * column left. That happened once: the three `Diag` columns landed after `Grounding violation`
+     * and every manual row published its reading grade under `Diag retrieval` and its fluency
+     * figure under `Diag terminal`. `ScorecardWriterTest` now fails on any row whose cell count
+     * differs from the header's. [fluencyViolation] is `—` because these runs predate the fluency
+     * scorer and were transcribed from device output, not re-scored.
+     *
+     * The `Diag` cells are always `—`: they score the server's `CloudDiagnostics` event, and a
+     * device run has no server to emit one.
      */
     private data class ManualRow(
         val route: String,
@@ -945,7 +951,7 @@ object ScorecardWriter {
         val readingGrade: String = "—",
     ) {
         fun render(): String =
-            "| $route | $cases | $groundingViolation | $readingGrade | $fluencyViolation | " +
+            "| $route | $cases | $groundingViolation | — | — | — | $readingGrade | $fluencyViolation | " +
                 "$retry | $fallback | $lengthViolation | manual ($note) |"
     }
 
