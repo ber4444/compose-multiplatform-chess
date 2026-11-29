@@ -13,7 +13,7 @@
 | local-template | 100 | 0.0% | 0.0% | 0.0% | 0.0% | 12.4 | 0.0% | 0.0% | 0.0% | 0.0% | automated |
 | local-template-chat | 200 | 0.0% | 0.0% | 0.0% | 0.0% | 10.7 | 0.0% | 0.0% | 0.0% | 0.0% | automated |
 | deployed-cloud | — | — | — | — | — | — | — | — | — | — | optional (COACH_DEPLOYED_URL not set) |
-| local-llm-compose | — | — | — | — | — | — | — | — | — | — | optional (COACH_LLM_API_KEY or token prices not set) |
+| local-llm-compose | 100 | 0.0% | — | — | — | 8.9 | 0.0% | 0.0% | 2.0% | 0.0% | optional (model=gemini-3.8-flash — reasoning=low — accepted 98, validator-rejected 2 — first veto: length 303 > 300 — billed output tokens n=100 p50=74 p90=601 max=762 — validator rejections: 0 uncited, 0 ended mid-citation — raw outputs in evals/build/llm-compose-attempts.txt) |
 | cactus-android | 10 | 0.0% | — | — | 0.0% | 0.0% | 0.0% | manual (Galaxy Z Fold3 + Pixel 10 Pro XL, gemma3-270m, 5 runs each, 2026-07-31 — was 60%/80% fallback until the JSON schema came out of the prompt; the model had been returning the schema's own placeholder strings as values) |
 | mlkit-aicore-full | 100 | 9.0% | — | 79.0% | 0.0% | 0.0% | 1.0% | manual (Pixel 10 Pro XL / Android 16, Gemini Nano (`nano-v3`) via ML Kit, one pass over the 100-case golden set, 2026-08-15 — init 444–734 ms, TTFT median 610 ms, complete median 4.4 s, no download. Grounding rejections: 7 × a causal clause about the engine's preferred move, which the facts never supply; 1 × unsupported claim; 1 × the player's own hanging piece credited to the opponent. Scored by `:evals:scoreDeviceRun`, which cross-checks every verdict against the device's own validator. Supersedes the n=10 `aicore-nano-fast` row, which used `preference = FAST` — the one variant this device does not provision) |
 | foundation-models-ios | 100 | 25.0% | — | 39.0% | 0.0% | 0.0% | 0.0% | manual (iPhone 17 Pro Simulator / iOS 26.5 on an Apple Silicon host, one pass over the same 100 cases with the facts assessed once on the Pixel and replayed, 2026-08-15 — complete median 650 ms, answer length median 68 chars. Grounding rejections: 19 × repeated the prompt's own baseline sentence; 3 × named a piece other than the one moved; 2 × restated without explaining; 1 × the player's own hanging piece credited to the opponent. Supersedes the n=1 row that recorded a single correct sentence about `e4`; across 100 positions that pattern does not hold) |
@@ -22,6 +22,5 @@
 > ⚠️ **Not collected in this run** — these rows are absent, not clean:
 >
 > - `deployed-cloud` — COACH_DEPLOYED_URL not set
-> - `local-llm-compose` — COACH_LLM_API_KEY or token prices not set
 
 The scorer is rule-based: move cases use `MoveCoachResponseValidator`; opening cases require all `expectedConcepts`; multi-turn chat cases require at least one expected concept per turn (the no-drift check). No judge model is used.

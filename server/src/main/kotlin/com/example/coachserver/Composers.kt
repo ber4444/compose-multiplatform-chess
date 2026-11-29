@@ -486,6 +486,7 @@ class OpenAiCompatibleLlmClient(
      */
     private val requestTimeout: java.time.Duration = java.time.Duration.ofSeconds(20),
     private val transport: LlmHttpTransport? = null,
+    private val reasoningEffort: String? = null,
 ) : LlmClient {
     override fun generate(systemPrompt: String, userPrompt: String, maxOutputTokens: Int): LlmCompletion? {
         val payload = ChatRequest(
@@ -493,6 +494,7 @@ class OpenAiCompatibleLlmClient(
             messages = listOf(ChatMessage("system", systemPrompt), ChatMessage("user", userPrompt)),
             temperature = 0.2,
             maxTokens = maxOutputTokens,
+            reasoningEffort = reasoningEffort,
         )
         val body = json.encodeToString(payload)
         val responseBody = if (transport != null) {
@@ -536,6 +538,7 @@ class OpenAiCompatibleLlmClient(
         val messages: List<ChatMessage>,
         val temperature: Double,
         @SerialName("max_tokens") val maxTokens: Int,
+        @SerialName("reasoning_effort") val reasoningEffort: String? = null,
     )
 
     @Serializable

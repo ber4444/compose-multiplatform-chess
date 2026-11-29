@@ -519,6 +519,7 @@ class OpenAiCompatibleStreamingLlmClient(
      * have waited for than an error.
      */
     private val requestTimeout: java.time.Duration = java.time.Duration.ofSeconds(20),
+    private val reasoningEffort: String? = null,
 ) : StreamingLlmClient {
     override fun streamGenerate(
         systemPrompt: String,
@@ -535,7 +536,11 @@ class OpenAiCompatibleStreamingLlmClient(
             add(ChatMessage("user", userPrompt))
         }
         val payload = json.encodeToString(
-            StreamChatRequest(model = model, messages = messages, temperature = 0.2, maxTokens = maxOutputTokens),
+            StreamChatRequest(
+                model = model, messages = messages, temperature = 0.2, maxTokens = maxOutputTokens,
+                reasoningEffort = reasoningEffort,
+                stream = true,
+            ),
         )
         val request = HttpRequest.newBuilder(endpoint)
             .timeout(requestTimeout)
@@ -613,7 +618,9 @@ class OpenAiCompatibleStreamingLlmClient(
         val messages: List<ChatMessage>,
         val temperature: Double,
         @SerialName("max_tokens") val maxTokens: Int,
-        @SerialName("stream") val stream: Boolean = true,
+        @SerialName("reasoning_effort") val reasoningEffort: String? = null,
+        // Required rather than defaulted: Json's default encodeDefaults=false must still send it.
+        @SerialName("stream") val stream: Boolean,
     )
 
     @Serializable
@@ -718,9 +725,8 @@ object PositionChatValidator {
  * reply. Validates the request (same FEN/SAN/ECO/locale rules), re-pins retrieval on every turn so
  * grounding never drops out of multi-turn context, then delegates to the [streamingChatComposer].
  *
- * The blocking retrieval runs eagerly (within [chat], on the IO dispatcher); the *generation* stream
- * the route collects afterwards is lazy and cancellable — cancelling the collecting Job aborts the
- * provider stream without orphaning the retrieval work that already completed.
+ * Retrieval runs lazily within the flow on the IO dispatcher. A retrieval failure emits a terminal
+ * error event; cancelling collection also cancels the provider stream.
  */
 class PositionChatService(
     private val dependencies: ChatServerDependencies,
@@ -731,12 +737,8 @@ class PositionChatService(
             val startedAt = System.nanoTime()
             val retrieval = try {
                 withContext(Dispatchers.IO) {
-                    val embedding = dependencies.embedder.embed(PositionChatQueryBuilder.build(request))
-                    require(embedding.size == OpeningService.EMBEDDING_DIMENSIONS) {
-                        "embedder returned ${embedding.size} values; expected ${OpeningService.EMBEDDING_DIMENSIONS}"
-                    }
                     dependencies.passageRepository.retrieve(
-                        embedding = embedding,
+                        query = PositionChatQueryBuilder.build(request),
                         limit = RETRIEVAL_LIMIT,
                         movesSan = request.movesSan,
                         eco = request.eco,
@@ -852,25 +854,20 @@ object PositionChatQueryBuilder {
     private const val MAX_OPENING_MOVES = 12
 
     fun build(request: PositionChatRequest): String = buildString {
-        request.eco?.takeIf(String::isNotBlank)?.let { append("ECO ").append(it.trim()).append(' ') }
-        append("opening after ")
-        append(request.movesSan.take(MAX_OPENING_MOVES).joinToString(" ").ifBlank { "the supplied position" })
+        append(request.movesSan.take(MAX_OPENING_MOVES).joinToString(" "))
         append(' ')
-        // Append the user's question so retrieval is anchored to both the position and the query —
-        // the same MiniLM embed step the opening route uses, now question-aware.
         append(request.userMessage.take(MAX_QUERY_CHARS).trim())
-    }
+    }.trim()
 
     private const val MAX_QUERY_CHARS = 200
 }
 
 /**
- * Server dependencies for the chat route. Shares [embedder] and [passageRepository] with the
+ * Server dependencies for the chat route. Shares [passageRepository] with the
  * opening-explainer route (same retrieval index); the chat composer is distinct.
  */
 data class ChatServerDependencies(
-    val embedder: Embedder,
-    val passageRepository: PassageRepository,
+    val passageRepository: PassageRetriever,
     val streamingChatComposer: StreamingChatComposer,
     val releaseVersion: String = "unknown",
     val corpusStatusReader: CorpusStatusReader = CorpusStatusReader { com.example.coachapi.CorpusDiagnostics(ready = false) },

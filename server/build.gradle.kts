@@ -6,6 +6,17 @@ plugins {
 
 val ktorVersion = "3.4.3"
 
+// Historical vector seeding and quality comparisons are opt-in tooling. Neither the ONNX JAR
+// nor its native libraries are on main.runtimeClasspath or in the deployed installDist.
+val retrievalTools = sourceSets.create("retrievalTools") {
+    compileClasspath += sourceSets.main.get().output
+    runtimeClasspath += sourceSets.main.get().output
+}
+configurations[retrievalTools.implementationConfigurationName].extendsFrom(configurations.implementation.get())
+dependencies {
+    add(retrievalTools.implementationConfigurationName, "com.microsoft.onnxruntime:onnxruntime:1.32.0")
+}
+
 dependencies {
     implementation(project(":coachapi"))
     implementation("io.ktor:ktor-server-core-jvm:$ktorVersion")
@@ -20,7 +31,6 @@ dependencies {
     implementation("com.zaxxer:HikariCP:7.1.0")
     implementation("org.postgresql:postgresql:42.7.15")
     implementation("com.pgvector:pgvector:0.1.6")
-    implementation("com.microsoft.onnxruntime:onnxruntime:1.32.0")
     implementation(libs.kotlinx.serialization.json)
 
     testImplementation(kotlin("test-junit5"))
@@ -104,16 +114,28 @@ tasks.test {
     useJUnitPlatform()
 }
 
+val verifyModelFreeRuntime = tasks.register("verifyModelFreeRuntime") {
+    group = "verification"
+    description = "Rejects ONNX Runtime on the deployed server's runtime classpath."
+    doLast {
+        val onnx = configurations.runtimeClasspath.get().resolvedConfiguration.resolvedArtifacts
+            .filter { it.moduleVersion.id.group == "com.microsoft.onnxruntime" }
+        check(onnx.isEmpty()) { "ONNX belongs only in retrievalTools: ${onnx.map { it.moduleVersion.id }}" }
+    }
+}
+tasks.named("check") { dependsOn(verifyModelFreeRuntime) }
+tasks.named("installDist") { dependsOn(verifyModelFreeRuntime) }
+
 tasks.register<JavaExec>("seed") {
     group = "application"
-    description = "Chunks, embeds, and upserts the opening corpus into Postgres."
-    classpath = sourceSets.main.get().runtimeClasspath
-    mainClass.set("com.example.coachserver.SeedMain")
+    description = "Legacy vector reference only: embeds and upserts the opening corpus into Postgres."
+    classpath = retrievalTools.runtimeClasspath
+    mainClass.set("com.example.coachserver.LegacySeedMain")
 }
 
 tasks.register<JavaExec>("buildCorpusIndex") {
     group = "build"
-    description = "Embeds the corpus and writes the baked retrieval index the server reads at boot."
+    description = "Packages the text corpus and exact opening keys for model-free retrieval."
     classpath = sourceSets.main.get().runtimeClasspath
     mainClass.set("com.example.coachserver.BuildCorpusIndexMain")
 }
@@ -123,4 +145,16 @@ tasks.register<JavaExec>("verifyCorpus") {
     description = "Verifies corpus_seed_state matches the current corpus without modifying the database."
     classpath = sourceSets.main.get().runtimeClasspath
     mainClass.set("com.example.coachserver.VerifyCorpusMain")
+}
+
+// Requires COACH_EMBEDDING_MODEL and COACH_EMBEDDING_VOCAB only for the optional baseline.
+tasks.register<JavaExec>("compareRetrieval") {
+    group = "verification"
+    description = "Compares production BM25 with the former MiniLM retrieval on fixed probes."
+    classpath = retrievalTools.runtimeClasspath
+    mainClass.set("com.example.coachserver.CompareRetrievalMain")
+    workingDir(rootProject.projectDir)
+    listOf("COACH_EMBEDDING_MODEL", "COACH_EMBEDDING_VOCAB", "COACH_CORPUS_DIR", "COACH_RETRIEVAL_REPORT").forEach { name ->
+        providers.environmentVariable(name).orNull?.let { environment(name, it) }
+    }
 }

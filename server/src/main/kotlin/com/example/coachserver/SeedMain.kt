@@ -7,43 +7,10 @@ import kotlin.io.path.extension
 import kotlin.io.path.nameWithoutExtension
 
 object SeedMain {
-    @JvmStatic
-    fun main(args: Array<String>) {
-        val environment = System.getenv()
-        val dataSource = createDataSource(requireEnvironment(environment, "DATABASE_URL"))
-        applySchema(dataSource)
-        val embedder = OnnxMiniLmEmbedder(
-            Path.of(requireEnvironment(environment, "COACH_EMBEDDING_MODEL")),
-            Path.of(requireEnvironment(environment, "COACH_EMBEDDING_VOCAB")),
-        )
-        val repository = PostgresPassageRepository(dataSource)
-        val corpusDirectory = Path.of(environment["COACH_CORPUS_DIR"] ?: "corpus")
-        val passages = loadCorpus(corpusDirectory)
-        val manifest = CorpusSeedManifest.from(passages)
-        embedder.use { embedding ->
-            val rows = passages.map { entry ->
-                SeededPassage(
-                    passage = entry.passage,
-                    embedding = embedding.embed("${entry.passage.title}. ${entry.passage.text}"),
-                    eco = entry.eco,
-                    moves = entry.moves,
-                )
-            }
-            repository.replaceCorpus(rows, manifest) { completed, total ->
-                println("Seeded $completed/$total passages")
-            }
-        }
-        dataSource.close()
-        println(
-            "Seed complete: version=${manifest.version} rows=${manifest.expectedRowCount} " +
-                "finalSourceId=${manifest.finalSourceId} corpus=$corpusDirectory",
-        )
-    }
-
     /**
      * A corpus row plus its structured retrieval keys. [moves] is the normalized SAN prefix that
      * makes opening identification an exact lookup; `null` for concept passages, which have no
-     * move sequence and are only ever reachable through the vector tier.
+     * move sequence and are only ever reachable through the lexical tier.
      */
     data class CorpusEntry(
         val passage: Passage,
@@ -118,6 +85,4 @@ object SeedMain {
         }
     }
 
-    private fun requireEnvironment(environment: Map<String, String>, name: String): String =
-        requireNotNull(environment[name]?.takeIf(String::isNotBlank)) { "$name must be set" }
 }

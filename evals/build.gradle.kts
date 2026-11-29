@@ -52,6 +52,7 @@ tasks.named<JavaExec>("run") {
         "COACH_LLM_API_KEY",
         "COACH_LLM_API_URL",
         "COACH_LLM_MODEL",
+        "COACH_LLM_REASONING_EFFORT",
         "COACH_LLM_INPUT_USD_PER_MILLION",
         "COACH_LLM_OUTPUT_USD_PER_MILLION",
         "COACH_LLM_MAX_USD_CENTS",
