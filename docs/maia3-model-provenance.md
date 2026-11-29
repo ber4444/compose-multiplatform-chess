@@ -3,7 +3,7 @@
 Every build runs a conversion of the released Maia-3 5M model: as the default opponent, and in the
 History screen's human-move explorer.
 
-- **LiteRT int8** (`maia3-5m-int8.tflite`) on Android (`org.tensorflow.lite.Interpreter`), iOS
+- **LiteRT int8** (`maia3-5m-int8.tflite`) on Android (`CompiledModel`, CPU), iOS
   (the TFLite C API) and web (LiteRT.js). Android and iOS bundle the same file, so Maia works with no
   network:
   - `app/src/androidMain/resources/maia/`;

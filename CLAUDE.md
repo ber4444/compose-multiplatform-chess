@@ -460,7 +460,7 @@ game is still going. The same predictor plays the Maia opponent (see *Engine arc
   - **Platforms.**
     - Android and iOS run the **bundled LiteRT** `maia3-5m-int8.tflite`; web runs the same file,
       downloaded from Hugging Face (below):
-      - Android: `org.tensorflow.lite.Interpreter`.
+      - Android: LiteRT `CompiledModel` on the CPU, owned by a dedicated `Maia-LiteRT` thread.
       - iOS: the TFLite C API through cinterop. `:app:fetchLiteRtIos` downloads TensorFlowLiteC
         2.17.0, SHA-256-checks it and caches it in the Gradle home; `iosApp/project.yml` links it next
         to the static `ChessApp` framework.
@@ -623,6 +623,44 @@ The `allowLocal = false` flag on `openingExplainer` and `positionChat` policies 
 ## Hybrid inference & AI
 
 - **App Check is skipped**: The server relies on rate limiting rather than Firebase App Check for abuse prevention.
+
+## Android runtime ownership and insets
+
+- **Maia uses LiteRT `CompiledModel`, not the legacy `Interpreter`.** Keep the bundled
+  `litert:2.4.1` CPU runtime: the model works offline on Android devices without Google Play
+  services, and changing runtime delivery must be a separate product decision. `LiteRtMaiaRuntime`
+  owns a single `Maia-LiteRT` executor; creation, warm-up, writes, run, output readback and native
+  teardown all run on it. Reuse its input/output `TensorBuffer`s and close them before the model.
+  `close()` queues teardown behind any inference and is idempotent, so Compose disposal never
+  blocks the main thread. If cancellation wins while `open()` returns, close the constructed
+  model on its owning thread before shutting the executor down. Don't replace this confinement
+  with `Dispatchers.Default` plus a mutex: serialization does not keep native work on one thread.
+- **Map a staged file, not a copied model buffer.** `BundledMaiaTflite.stage` copies the classpath
+  resource atomically into `noBackupFilesDir`, using the pinned model hash in its filename and
+  checking its size. This keeps weights out of Auto Backup and lets the runtime map the file.
+  One process-wide `Environment` serves the models. Maia stays CPU-only, with two threads;
+  no GPU dependency or GPU fallback is needed for this CPU configuration.
+- **Preserve numerical provenance during runtime changes.** `MaiaOnDeviceTest` compares every
+  logit against `androidDeviceTest/resources/golden/maia-legacy-logits.txt`, captured from the
+  pre-migration CPU interpreter on a Pixel 7a. Its fixture is 4,352 logits for the Italian-game
+  position in the test at Elo 1500, with a maximum absolute difference below `1e-3`. Keep the
+  separate PyTorch move/share checks. Build `:app:assembleAndroidDeviceTest`, install its APK,
+  then run `adb shell am instrument -w -e class com.example.myapplication.MaiaOnDeviceTest
+  com.example.myapplication.test/androidx.test.runner.AndroidJUnitRunner`.
+- **ML Kit has two ownership modes.** `VendorRouteExecutor` caches a generator per preference for
+  the process lifetime. `OnDeviceTextGenerator.release()` returns that borrowed generator and must
+  not call `GenerativeModel.close()`, or the next Rules Q&A request reuses a closed client.
+  Availability probes construct temporary clients and explicitly call the Android generator's
+  internal `close()` in `finally`. `MlKitPromptGeneratorTest` checks both lifetimes in
+  `:ondeviceai:testAndroidHostTest`; retain both regressions when changing the cache or probe.
+- **Keyboard insets need the Activity contract as well as Compose padding.** `MainActivity`
+  declares `android:windowSoftInputMode="adjustResize"` and calls `enableEdgeToEdge` before
+  `setContent`. Chat and Rules use `imePadding()` inside `SubScreenScaffold`, whose scaffold
+  padding is consumed upstream. Avoid adding IME insets to both the scaffold and its children.
+- **Audit the merged release manifest.** Dependencies contribute permissions, providers and
+  services absent from the thin wrapper manifest. Read `:androidApp:processReleaseManifest`'s
+  output before reporting permission or exported-component gaps. A disabled asset-pack service
+  is not an active unprotected service, and the launcher activity is intentionally exported.
 
 ## Build quirks (don't "clean up")
 

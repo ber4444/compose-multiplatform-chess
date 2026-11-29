@@ -5,7 +5,7 @@ package com.example.myapplication.explorer
  * Provenance, exact tool versions and the reproducible export steps are in
  * `docs/maia3-model-provenance.md`; the platform tests fail if a bundled file drifts from these values.
  *
- * - **LiteRT int8** (`.tflite`, [TFLITE_NAME]) bundled on Android (`org.tensorflow.lite.Interpreter`)
+ * - **LiteRT int8** (`.tflite`, [TFLITE_NAME]) bundled on Android (`CompiledModel`, CPU)
  *   and iOS (the TFLite C API). Weight-only int8 quantization of the float LiteRT export
  *   (`tools/maia3/quantize_litert.py`): 5.9 MB instead of 20.8 MB, still computed in float32, and
  *   within `BundledMaiaParity.INT8_SHARE_TOLERANCE` of PyTorch. Its Elo inputs are int32.

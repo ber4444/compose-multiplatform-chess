@@ -168,7 +168,10 @@ class MlKitPromptGenerator(private val routePreference: com.example.ondeviceai.M
         stopSequences = request.stopSequences,
     )
 
-    override suspend fun release() {
+    // Executor-owned clients stay usable between requests. Temporary probe clients use close().
+    override suspend fun release() = Unit
+
+    internal fun close() {
         model.close()
     }
 }
