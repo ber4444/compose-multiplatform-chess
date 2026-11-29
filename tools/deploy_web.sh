@@ -21,9 +21,18 @@ if [[ ! -f "$dist/index.html" || ! -f "$dist/app.js" ]]; then
 fi
 
 # A classic <script> cannot parse the bundle (it contains import.meta), and the page then renders
-# blank with no build-time error. Refuse to ship that.
-if ! grep -q '<script type="module" src="app.js">' "$dist/index.html"; then
-  echo "index.html does not load app.js as a module script; the deployed page would be blank." >&2
+# blank with no build-time error. index.html loads it with import(), and only on desktop browsers
+# (phones and tablets get store links from mobile-gate.js). Refuse to ship anything else.
+if ! grep -q "import('./app.js')" "$dist/index.html"; then
+  echo "index.html does not load app.js with import(); the deployed page would be blank." >&2
+  exit 1
+fi
+if grep -q '<script[^>]*src="app.js"' "$dist/index.html"; then
+  echo "index.html loads app.js from a <script> tag; phones would download the whole bundle." >&2
+  exit 1
+fi
+if [[ ! -f "$dist/mobile-gate.js" ]]; then
+  echo "No mobile-gate.js in the dist; phones and tablets would get the board." >&2
   exit 1
 fi
 

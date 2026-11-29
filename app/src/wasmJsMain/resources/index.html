@@ -4,12 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Chess</title>
-    <!--
-      Must be a module script. The bundle keeps a bare `import.meta` (kotlinx-io's Node shim,
-      reached through Ktor), which is a SyntaxError in a classic script: the whole file fails
-      to parse and the page stays blank. Module scripts are deferred by default.
-    -->
-    <script type="module" src="app.js"></script>
     <style>
         html, body {
             width: 100%;
@@ -24,9 +18,113 @@
             height: 100%;
             display: block;
         }
+
+        /* Phones and tablets: store links only (see mobile-gate.js). Colours are the app's own
+           (ui/theme/Color.kt): Paper/Ink/Teal40 light, NightSurface/NightOn/Teal80 dark. */
+        #MobileStoreLinks {
+            display: none;
+        }
+        html.mobile #ComposeTarget {
+            display: none;
+        }
+        html.mobile, html.mobile body {
+            overflow: auto;
+            background-color: #faf6ee;
+        }
+        html.mobile #MobileStoreLinks {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            box-sizing: border-box;
+            min-height: 100%;
+            padding: 32px 24px;
+            text-align: center;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            color: #1d1b17;
+        }
+        #MobileStoreLinks .glyph {
+            font-size: 64px;
+            line-height: 1;
+        }
+        #MobileStoreLinks h1 {
+            margin: 12px 0 8px;
+            font-size: 28px;
+        }
+        #MobileStoreLinks p {
+            max-width: 22em;
+            margin: 0 0 28px;
+            font-size: 17px;
+            line-height: 1.45;
+            color: #4b4739;
+        }
+        #MobileStoreLinks a {
+            display: block;
+            box-sizing: border-box;
+            width: 100%;
+            max-width: 320px;
+            margin-bottom: 12px;
+            padding: 14px 20px;
+            border-radius: 24px;
+            background-color: #1e6b5e;
+            color: #faf6ee;
+            font-size: 17px;
+            font-weight: 600;
+            text-decoration: none;
+        }
+        #MobileStoreLinks a small {
+            display: block;
+            margin-top: 2px;
+            font-size: 13px;
+            font-weight: 400;
+            opacity: 0.85;
+        }
+        @media (prefers-color-scheme: dark) {
+            html.mobile, html.mobile body {
+                background-color: #15130f;
+            }
+            html.mobile #MobileStoreLinks {
+                color: #e8e2d8;
+            }
+            #MobileStoreLinks p {
+                color: #cdc6b4;
+            }
+            #MobileStoreLinks a {
+                background-color: #7fd6c4;
+                color: #003730;
+            }
+        }
     </style>
 </head>
 <body>
     <div id="ComposeTarget"></div>
+
+    <!-- Same URLs as MobileAppLinks.kt and the README; WebMobileLandingTest keeps them in step. -->
+    <main id="MobileStoreLinks">
+        <div class="glyph" aria-hidden="true">&#9822;</div>
+        <h1>Chess</h1>
+        <p>On a phone or tablet you need the app to play. The web version is for desktop browsers.</p>
+        <a href="https://play.google.com/store/apps/details?id=io.github.ber4444.chess">
+            Get it on Google Play<small>Android</small>
+        </a>
+        <a href="https://testflight.apple.com/join/sXp1vXd5">
+            Get it on TestFlight<small>iPhone and iPad</small>
+        </a>
+    </main>
+
+    <script src="mobile-gate.js"></script>
+    <script>
+        // Decided before the bundle is fetched, so phones and tablets never download it.
+        // Without the gate script (a missing file) the page fails open to the app, as before.
+        if (window.chessMobileGate && chessMobileGate.isMobileBrowser(navigator)) {
+            document.documentElement.classList.add('mobile');
+        } else {
+            // Always import(), never a classic <script src>: the bundle keeps a bare `import.meta`
+            // (kotlinx-io's Node shim, reached through Ktor), which is a SyntaxError in a classic
+            // script, so the whole file fails to parse and the page stays blank. tools/deploy_web.sh
+            // refuses a dist whose index.html stops loading it this way.
+            import('./app.js');
+        }
+    </script>
 </body>
 </html>
