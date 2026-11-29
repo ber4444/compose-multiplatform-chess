@@ -209,6 +209,48 @@ The app persists three things via `multiplatform-settings` (russhwolf) + `kotlin
 - Two `LaunchedEffect` collectors bridge settings → VM: `AppSettings.engineDifficulty` → `viewModel.setEngineDifficulty`, and `AppSettings.aiCoachEnabled` → `viewModel.aiCoachEnabled`.
 - It `remember`s the cloud/on-device holders it owns — `OpeningExplainerStateHolder(createOpeningExplainer())`, `ChatViewModel(createPositionChat())`, and `RulesQaStateHolder(...)` over `defaultRulesQaAnswerer(createBundledRuleLookupTool())` — and closes the first two in `DisposableEffect`. It also `remember`s `HabitsManager(gameHistory)` (when `gameHistory != null`, disposed in `DisposableEffect`) and hands it to `GameHistoryScreen`, which renders its habits as the top section of the History list. Unlike the AI managers, `HabitsManager` needs no platform runtime, model, or engine — it is a pure aggregation over `gameHistory`. The move-coach and game-summary managers are *not* created here: entry points own them (they need the platform runtime + lifecycle) and pass them in, then `AppRoot` publishes them via `LocalMoveCoachManager` / `LocalGameSummaryManager` / `LocalOpeningExplainerStateHolder` so `GameScreen` can read them.
 
+### Compose adaptive state and performance patterns
+
+- `AppRoot` wraps each destination in `rememberSaveableStateHolder().SaveableStateProvider(screen.name)`.
+  Keep this boundary: it retains drafts and scroll state when switching screens and participates in
+  Activity saved-state restoration. Use `rememberSaveable` for user input, review ply/rating band,
+  Explain mode, reset confirmation and the finished-game Save guard. Keep renderer readiness,
+  transition flags and live runtime objects in plain `remember`; restoring a readiness flag for a
+  newly created renderer would skip initialization. This saves UI state, not live AI jobs or transcripts.
+  `rememberSaveable(inputs)` does **not** validate old inputs when restoring: Explain saves its armed
+  ply and checks it against the current move count, since an engine move can finish offscreen.
+- History saves only `selectedGameId`, then resolves the current `SavedGame` from the repository.
+  Never put the full PGN/move-record graph in an Android saved-state Bundle. The history grid state
+  is hoisted above the list/detail branch so Back returns to the same scroll position.
+- History uses `LazyVerticalGrid(GridCells.Adaptive(360.dp))`: compact windows have one column,
+  wider windows show cards side by side, and section headers/empty states span `maxLineSpan`.
+  Keep one scrolling container for habits and games. Card action buttons use `FlowRow` to wrap
+  with narrow windows or enlarged text. Chat remains a chronological `LazyColumn`.
+- Every lazy item has a saveable primitive key and a content type. Chat assigns monotonically
+  increasing conversation-local message ids in `ChatViewModel` (Retry keeps surviving ids);
+  habit identity is category + motif, independent of ranking. Do not key mutable lists by index
+  or by message text, since repeated messages are valid. Chat saves its last auto-scroll revision so
+  re-entering an unchanged transcript retains the reader's scroll; new content still follows the tail.
+- The 2D `Board` uses `Layout` to measure the grid first and animation overlays at one cell's size
+  in the **same measure pass**. Animated row/column values are read in placement. Do not reintroduce
+  an `onSizeChanged` → `MutableState` → composition size feedback loop or read animation ticks in
+  composition. Keep this UI work in `:app`; `:chess-core` remains Compose-free.
+- Key remembered dependencies and long-lived effects to their actual owners (for example the
+  settings collectors use `LaunchedEffect(settings, viewModel)`). In-memory `StateFlow` UI collectors
+  may keep `collectAsState`; lifecycle-aware collection is needed for flows that start external work.
+- `AdaptiveStateUiTest` covers saved UI state, offscreen position changes, transcript scroll and
+  compact/wide history layout on desktop, and writes form-factor screenshots to
+  `app/build/reports/adaptive-ui/` without updating reference images. Its
+  saved-registry recreation helper exists because CMP 1.12.2's Skiko `StateRestorationTester` throws
+  `NotImplementedError`. `ScreenRestorationTest` separately exercises Android's saved-instance-state
+  restoration for Chat/Rules drafts and History selection on a device.
+
+The adaptive skill's Navigation 3/scene migration is a separate architectural recommendation:
+this app currently uses the custom host documented above. The existing phone landscape policy and
+frozen platform renderer/engine glue remain deliberate repository constraints. Grid/FlexBox API
+migrations and new platform posture handling should be reviewed separately, rather than inferred
+from the skill's generic examples.
+
 ## No monetization (and why the paywall is gone)
 
 There are **no purchases, subscriptions, entitlements or paywall**, on any platform. RevenueCat, the

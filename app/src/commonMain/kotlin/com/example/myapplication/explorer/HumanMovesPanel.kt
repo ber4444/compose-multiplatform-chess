@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,8 +48,8 @@ fun HumanMovesPanel(
     modifier: Modifier = Modifier,
 ) {
     if (records.isEmpty()) return
-    var ply by remember(records) { mutableIntStateOf(0) }
-    var band by remember(initialBand) { mutableStateOf(initialBand) }
+    var ply by rememberSaveable(records) { mutableIntStateOf(0) }
+    var band by rememberSaveable(initialBand) { mutableStateOf(initialBand) }
     val position = remember(records, ply) { ExplorerPosition.beforePly(records, ply) }
     val answer by produceState<ExplorerAnswer?>(null, explorer, position, band) {
         value = null

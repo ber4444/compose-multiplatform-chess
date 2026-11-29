@@ -19,7 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -38,7 +38,7 @@ fun RulesQaScreen(
     onBack: () -> Unit,
 ) {
     val state by stateHolder.state.collectAsState()
-    var question by remember { mutableStateOf("") }
+    var question by rememberSaveable { mutableStateOf("") }
     val scope = rememberCoroutineScope()
 
     SubScreenScaffold(title = "Chess rules", onBack = onBack, scrollable = false) {

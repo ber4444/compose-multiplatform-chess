@@ -23,7 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,15 +54,20 @@ fun ChatScreen(
     onBack: () -> Unit,
 ) {
     val state by viewModel.state.collectAsState()
-    var input by remember { mutableStateOf("") }
+    var input by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
 
     // Keep the latest message in view as tokens stream in, and when the keyboard opens and the
-    // transcript shrinks to what is left above it.
+    // transcript shrinks to what is left above it. Re-entering an unchanged transcript preserves
+    // the reader's restored scroll position instead of jumping back to the latest turn.
     val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    LaunchedEffect(state.messages.size, state.partialText, imeOpen) {
-        val lastIndex = state.messages.size - 1
-        if (lastIndex >= 0) listState.animateScrollToItem(lastIndex)
+    val transcriptRevision = "${state.messages.lastOrNull()?.id}:${state.streaming}:${state.partialText.length}:${state.error}"
+    var lastScrollRevision by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(transcriptRevision, imeOpen) {
+        val transcriptChanged = lastScrollRevision != transcriptRevision
+        lastScrollRevision = transcriptRevision
+        val lastIndex = state.messages.size - 1 + if (state.streaming || state.error) 1 else 0
+        if (lastIndex >= 0 && (transcriptChanged || imeOpen)) listState.animateScrollToItem(lastIndex)
     }
 
     SubScreenScaffold(
@@ -89,19 +94,19 @@ fun ChatScreen(
             LazyColumn(
                 state = listState,
                 // Use weight(1f) instead of heightIn so the chat view pushes the input box to the bottom.
-                modifier = Modifier.fillMaxWidth().weight(1f),
+                modifier = Modifier.fillMaxWidth().weight(1f).testTag("chat_transcript"),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(state.messages, contentType = { it.role }) { message ->
+                items(state.messages, key = { it.id }, contentType = { it.role }) { message ->
                     MessageRow(message)
                 }
                 if (state.streaming) {
-                    item(key = "__streaming__") {
+                    item(key = "__streaming__", contentType = "streaming") {
                         StreamingRow(state.displayPartialText, state.firstTokenReceived, state.streamingRoute)
                     }
                 }
                 if (state.error && !state.streaming) {
-                    item(key = "__error__") {
+                    item(key = "__error__", contentType = "error") {
                         Text(
                             "Chat failed or was cancelled.",
                             color = MaterialTheme.colorScheme.error,

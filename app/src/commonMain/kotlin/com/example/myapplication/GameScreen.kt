@@ -62,6 +62,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -71,14 +72,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.window.Dialog
@@ -254,10 +254,10 @@ fun GameScreen(
      * every tap would be swallowed. One-shot means even a mis-tap on the toggle costs one tap, not
      * a stuck mode.
      */
-    // Keyed so a move disarms it: leaving the mode armed across a move would fire it on an unrelated
-    // later tap. A keyed remember rather than a LaunchedEffect that writes `false`, which cost a
-    // coroutine plus a second recomposition on every move.
-    var explainMode by remember(gameState.moveHistory.size) { mutableStateOf(false) }
+    // Save the ply with the flag: rememberSaveable inputs alone are not validated on restoration,
+    // and the engine can finish a move while this destination is absent.
+    var explainModePly by rememberSaveable { mutableIntStateOf(-1) }
+    val explainMode = explainModePly == gameState.moveHistory.size
 
     /**
      * Squares the coach line currently on screen names, as board coordinates.
@@ -314,7 +314,7 @@ fun GameScreen(
     }
     var isEntering3D by remember { mutableStateOf(false) }
     var isTearingDown3D by remember { mutableStateOf(false) }
-    var showResetConfirmation by remember { mutableStateOf(false) }
+    var showResetConfirmation by rememberSaveable { mutableStateOf(false) }
     val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
 
     LaunchedEffect(
@@ -368,10 +368,11 @@ fun GameScreen(
             // twice). Reset whenever a new game-over is shown (winState transitions back to NONE
             // between games, or hideWindow flips). Keyed on the result token so a genuinely new
             // finished game can be saved even if the previous popup wasn't dismissed.
-            var gameSaved by remember(gameState.winState, gameState.fullmoveNumber) { mutableStateOf(false) }
+            var gameSaved by rememberSaveable(gameState.winState, gameState.fullmoveNumber) { mutableStateOf(false) }
             // true = start over; false = just close the popup and keep looking at the final position.
             val resetGame: (Boolean) -> Unit = { reset: Boolean ->
                 if (!reset) viewModel.hideWindow() else {
+                    explainModePly = -1
                     viewModel.resetGame(show3D = board3DEnabled)
                     moveCoachManager?.hideWindow()
                 }
@@ -510,7 +511,7 @@ fun GameScreen(
                     // move — the board must never stop accepting moves because a panel is open.
                     if (explainMode && moveCoachManager != null) {
                         explainSquareAt(Pair(sq.row, sq.col), gameState, viewModel.playerSide, moveCoachManager)
-                        explainMode = false
+                        explainModePly = -1
                         return@onSquareTapped
                     }
 
@@ -591,7 +592,7 @@ fun GameScreen(
                             onResetGame = { showResetConfirmation = true },
                             transparentButtons = true,
                             explainMode = explainMode,
-                            onToggleExplainMode = moveCoachManager?.let { { explainMode = !explainMode } },
+                            onToggleExplainMode = moveCoachManager?.let { { explainModePly = if (explainMode) -1 else gameState.moveHistory.size } },
                             vertical = true,
                         )
                     },
@@ -632,7 +633,7 @@ fun GameScreen(
                         onResetGame = { showResetConfirmation = true },
                         transparentButtons = true,
                         explainMode = explainMode,
-                        onToggleExplainMode = moveCoachManager?.let { { explainMode = !explainMode } },
+                        onToggleExplainMode = moveCoachManager?.let { { explainModePly = if (explainMode) -1 else gameState.moveHistory.size } },
                     )
                     if (coachVisible) {
                         MoveCoachPanel(
@@ -690,7 +691,7 @@ fun GameScreen(
                         onSquareTapped = if (explainMode && moveCoachManager != null) {
                             { pos ->
                                 explainSquareAt(pos, gameState, viewModel.playerSide, moveCoachManager)
-                                explainMode = false
+                                explainModePly = -1
                             }
                         } else null,
                     )
@@ -712,7 +713,7 @@ fun GameScreen(
                                 onResetGame = { showResetConfirmation = true },
                                 transparentButtons = true,
                                 explainMode = explainMode,
-                                onToggleExplainMode = moveCoachManager?.let { { explainMode = !explainMode } },
+                                onToggleExplainMode = moveCoachManager?.let { { explainModePly = if (explainMode) -1 else gameState.moveHistory.size } },
                                 vertical = true,
                                 accentColor = accent,
                                 disabledAccentColor = disabledAccent,
@@ -766,7 +767,7 @@ fun GameScreen(
                         onSquareTapped = if (explainMode && moveCoachManager != null) {
                             { pos ->
                                 explainSquareAt(pos, gameState, viewModel.playerSide, moveCoachManager)
-                                explainMode = false
+                                explainModePly = -1
                             }
                         } else null,
                     )
@@ -781,7 +782,7 @@ fun GameScreen(
                         engineAttached = engineAttached,
                         onResetGame = { showResetConfirmation = true },
                         explainMode = explainMode,
-                        onToggleExplainMode = moveCoachManager?.let { { explainMode = !explainMode } },
+                        onToggleExplainMode = moveCoachManager?.let { { explainModePly = if (explainMode) -1 else gameState.moveHistory.size } },
                     )
 
                     // Move Coach panel. Unlike the 3D branch (which overlays a non-scrollable
@@ -816,6 +817,7 @@ fun GameScreen(
                         modifier = Modifier.padding(5.dp),
                         onClick = {
                             showResetConfirmation = false
+                            explainModePly = -1
                             viewModel.resetGame(show3D = board3DEnabled)
                             moveCoachManager?.hideWindow()
                         }
@@ -1120,11 +1122,6 @@ fun Board(
     highlightedSquares: List<HighlightedSquare> = emptyList(),
     onSquareTapped: ((Pair<Int, Int>) -> Unit)? = null,
 ) {
-    // One grid cell, which is what an animated piece steps by. Every cell is the same weighted 1:1
-    // square, so the grid is measured once: an onGloballyPositioned on each of the 64 squares ran
-    // on every frame the 2D layout scrolled, and the castling rook needed a fallback size because
-    // its own start square might not have been measured.
-    var squareSizePx by remember { mutableStateOf(IntSize.Zero) }
     // A set, not the list: this is tested once per square, 64 times per recomposition.
     // Last tone wins on a collision, which only happens when a hint and a coach line name the same
     // square; the coach's verdict is the more specific statement, and it is appended second.
@@ -1162,140 +1159,147 @@ fun Board(
             }
         )
 
-    Box(
-        modifier = boxModifier
-    ) {
-        Column(
-            modifier = Modifier
-                .testTag("chess_board")
-                .onSizeChanged { squareSizePx = IntSize(it.width / BOARD_SIZE, it.height / BOARD_SIZE) }
-        ) {
-            for (row in 0 until BOARD_SIZE) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                    for (column in 0 until BOARD_SIZE) {
-                        // The grid index is a *view* position; `currentSquare` is the board square
-                        // it shows. Playing Black rotates the board 180°, which is what "flip the
-                        // board" means — and because the rotation preserves (row + col) parity, the
-                        // light/dark pattern comes out right without a second case.
-                        val currentSquare = viewToBoard(row, column, playingWhite)
+    Layout(
+        modifier = boxModifier,
+        content = {
+            Column(
+                modifier = Modifier
+                    .testTag("chess_board")
+            ) {
+                for (row in 0 until BOARD_SIZE) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                        for (column in 0 until BOARD_SIZE) {
+                            // The grid index is a *view* position; `currentSquare` is the board square
+                            // it shows. Playing Black rotates the board 180°, which is what "flip the
+                            // board" means — and because the rotation preserves (row + col) parity, the
+                            // light/dark pattern comes out right without a second case.
+                            val currentSquare = viewToBoard(row, column, playingWhite)
 
-                        val squareType = if (currentSquare == gameState.selectedSquare) {
-                            // The selected square says whether the piece on it can go anywhere.
-                            if (targets.isEmpty()) SquareType.CannotMove else SquareType.CanMove
-                        } else {
-                            when {
-                                currentSquare in targets ->
-                                    if (currentSquare in enemyPositions) SquareType.PossibleCapture else SquareType.PossibleMove
-                                // These two stay literally white/black: they pick which drawable is
-                                // rendered and they name the test tag. Whether a square is *yours*
-                                // is `currentSquare in ownPositions`, asked separately below.
-                                currentSquare in gameState.positionsWhite -> SquareType.WhitePiece
-                                currentSquare in gameState.positionsBlack -> SquareType.BlackPiece
-                                else -> SquareType.Empty
+                            val squareType = if (currentSquare == gameState.selectedSquare) {
+                                // The selected square says whether the piece on it can go anywhere.
+                                if (targets.isEmpty()) SquareType.CannotMove else SquareType.CanMove
+                            } else {
+                                when {
+                                    currentSquare in targets ->
+                                        if (currentSquare in enemyPositions) SquareType.PossibleCapture else SquareType.PossibleMove
+                                    // These two stay literally white/black: they pick which drawable is
+                                    // rendered and they name the test tag. Whether a square is *yours*
+                                    // is `currentSquare in ownPositions`, asked separately below.
+                                    currentSquare in gameState.positionsWhite -> SquareType.WhitePiece
+                                    currentSquare in gameState.positionsBlack -> SquareType.BlackPiece
+                                    else -> SquareType.Empty
+                                }
                             }
-                        }
 
-                        val isOwnPiece = currentSquare in ownPositions
-                        val clickable = onSquareTapped != null || squareType == SquareType.PossibleMove ||
-                            squareType == SquareType.PossibleCapture ||
-                            isOwnPiece
+                            val isOwnPiece = currentSquare in ownPositions
+                            val clickable = onSquareTapped != null || squareType == SquareType.PossibleMove ||
+                                squareType == SquareType.PossibleCapture ||
+                                isOwnPiece
 
-                        Square(
-                            modifier = Modifier,
-                            isDarkSquare = (currentSquare.first + currentSquare.second) % 2 == 1,
-                            squareType = squareType,
-                            clickable = clickable,
-                            testTag = squareTestTag(currentSquare, squareType),
-                            coachHighlight = highlightedPositions[currentSquare],
-                            onClick = { currentSquareType ->
-                                // `onSquareTapped` is non-null only while Explain mode is armed, and
-                                // it is what made every square clickable above — so in that mode any
-                                // square is a valid target, including empty ones the move logic
-                                // would reject. `else` rather than an early return: two lambdas are
-                                // passed to Square(), so `return@Square` is ambiguous to read even
-                                // where it resolves.
-                                if (onSquareTapped != null) {
-                                    onSquareTapped(currentSquare)
-                                } else when (currentSquareType) {
-                                    SquareType.PossibleMove, SquareType.PossibleCapture -> {
-                                        // Resolve the mover before the selection is cleared.
-                                        val idx = ownPositions.indexOf(gameState.selectedSquare)
-                                        updateSelected(INVALID_POSITION)
-                                        if (idx != -1) {
-                                            playerMove(idx, currentSquare)
+                            Square(
+                                modifier = Modifier,
+                                isDarkSquare = (currentSquare.first + currentSquare.second) % 2 == 1,
+                                squareType = squareType,
+                                clickable = clickable,
+                                testTag = squareTestTag(currentSquare, squareType),
+                                coachHighlight = highlightedPositions[currentSquare],
+                                onClick = { currentSquareType ->
+                                    // `onSquareTapped` is non-null only while Explain mode is armed, and
+                                    // it is what made every square clickable above — so in that mode any
+                                    // square is a valid target, including empty ones the move logic
+                                    // would reject. `else` rather than an early return: two lambdas are
+                                    // passed to Square(), so `return@Square` is ambiguous to read even
+                                    // where it resolves.
+                                    if (onSquareTapped != null) {
+                                        onSquareTapped(currentSquare)
+                                    } else when (currentSquareType) {
+                                        SquareType.PossibleMove, SquareType.PossibleCapture -> {
+                                            // Resolve the mover before the selection is cleared.
+                                            val idx = ownPositions.indexOf(gameState.selectedSquare)
+                                            updateSelected(INVALID_POSITION)
+                                            if (idx != -1) {
+                                                playerMove(idx, currentSquare)
+                                            }
                                         }
+                                        // Both colours reach here now — `clickable` only lets a square
+                                        // through when it holds one of *your* pieces, so the branch is
+                                        // on the turn, not on the colour.
+                                        SquareType.WhitePiece, SquareType.BlackPiece ->
+                                            if (gameState.turn == playerSide) {
+                                                updateSelected(currentSquare)
+                                            }
+                                        // The selected square holds your piece, so `isOwnPiece` makes it
+                                        // clickable too, and tapping it again deselects. Since #153 widened
+                                        // `clickable` to own pieces, this case fell into an
+                                        // `else -> error("Should not be clickable")` and crashed the app.
+                                        // BoardSelectionUiTest pins it.
+                                        SquareType.CanMove, SquareType.CannotMove ->
+                                            updateSelected(INVALID_POSITION)
+                                        // Not clickable outside Explain mode; listed so this `when` stays
+                                        // exhaustive and a new SquareType is a compile error, not a crash.
+                                        SquareType.Empty -> Unit
                                     }
-                                    // Both colours reach here now — `clickable` only lets a square
-                                    // through when it holds one of *your* pieces, so the branch is
-                                    // on the turn, not on the colour.
-                                    SquareType.WhitePiece, SquareType.BlackPiece ->
-                                        if (gameState.turn == playerSide) {
-                                            updateSelected(currentSquare)
-                                        }
-                                    // The selected square holds your piece, so `isOwnPiece` makes it
-                                    // clickable too, and tapping it again deselects. Since #153 widened
-                                    // `clickable` to own pieces, this case fell into an
-                                    // `else -> error("Should not be clickable")` and crashed the app.
-                                    // BoardSelectionUiTest pins it.
-                                    SquareType.CanMove, SquareType.CannotMove ->
-                                        updateSelected(INVALID_POSITION)
-                                    // Not clickable outside Explain mode; listed so this `when` stays
-                                    // exhaustive and a new SquareType is a compile error, not a crash.
-                                    SquareType.Empty -> Unit
                                 }
-                            }
-                        ) {
-                            if (!(animState.pieceToAnimate != null &&
-                                    (animState.animatePositionStart == currentSquare ||
-                                        animState.animatePositionEnd == currentSquare)) &&
-                                !(animState.secondaryPiece != null &&
-                                    (animState.secondaryStart == currentSquare ||
-                                        animState.secondaryEnd == currentSquare))) {
-                                // Look the square up in both lists rather than deriving the colour
-                                // from `squareType`: a square can hold only one piece, and the old
-                                // form drew the white list for CanMove/CannotMove, which is the
-                                // *selected* square — so a Black player's selected piece vanished.
-                                val whiteIdx = gameState.positionsWhite.indexOf(currentSquare)
-                                if (whiteIdx != -1) {
-                                    Piece(pieceModel = gameState.piecesWhite[whiteIdx])
-                                }
-                                val blackIdx = gameState.positionsBlack.indexOf(currentSquare)
-                                if (blackIdx != -1) {
-                                    Piece(pieceModel = gameState.piecesBlack[blackIdx])
+                            ) {
+                                if (!(animState.pieceToAnimate != null &&
+                                        (animState.animatePositionStart == currentSquare ||
+                                            animState.animatePositionEnd == currentSquare)) &&
+                                    !(animState.secondaryPiece != null &&
+                                        (animState.secondaryStart == currentSquare ||
+                                            animState.secondaryEnd == currentSquare))) {
+                                    // Look the square up in both lists rather than deriving the colour
+                                    // from `squareType`: a square can hold only one piece, and the old
+                                    // form drew the white list for CanMove/CannotMove, which is the
+                                    // *selected* square — so a Black player's selected piece vanished.
+                                    val whiteIdx = gameState.positionsWhite.indexOf(currentSquare)
+                                    if (whiteIdx != -1) {
+                                        Piece(pieceModel = gameState.piecesWhite[whiteIdx])
+                                    }
+                                    val blackIdx = gameState.positionsBlack.indexOf(currentSquare)
+                                    if (blackIdx != -1) {
+                                        Piece(pieceModel = gameState.piecesBlack[blackIdx])
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
-        }
 
-        val primaryPiece = animState.pieceToAnimate
-        if (primaryPiece != null) {
-            if (animState.moveIsValid()) {
-                // The animated piece is offset in grid cells from the board's top-left corner, so
-                // it travels in *view* coordinates. Feeding it raw board squares on a flipped board
-                // sent every piece to the mirrored square and back.
-                AnimatedChessPiece(
-                    piece = primaryPiece,
-                    squareSizePx = squareSizePx,
-                    from = boardToView(animState.animatePositionStart, playingWhite),
-                    to = boardToView(animState.animatePositionEnd, playingWhite),
-                    animationEnd = animationEnd
-                )
-                val secondaryPiece = animState.secondaryPiece
-                if (secondaryPiece != null) {
+            val primaryPiece = animState.pieceToAnimate
+            if (primaryPiece != null) {
+                if (animState.moveIsValid()) {
+                    // The animated piece is offset in grid cells from the board's top-left corner, so
+                    // it travels in *view* coordinates. Feeding it raw board squares on a flipped board
+                    // sent every piece to the mirrored square and back.
                     AnimatedChessPiece(
-                        piece = secondaryPiece,
-                        squareSizePx = squareSizePx,
-                        from = boardToView(animState.secondaryStart, playingWhite),
-                        to = boardToView(animState.secondaryEnd, playingWhite),
-                        animationEnd = {}
+                        piece = primaryPiece,
+                        from = boardToView(animState.animatePositionStart, playingWhite),
+                        to = boardToView(animState.animatePositionEnd, playingWhite),
+                        animationEnd = animationEnd
                     )
+                    val secondaryPiece = animState.secondaryPiece
+                    if (secondaryPiece != null) {
+                        AnimatedChessPiece(
+                            piece = secondaryPiece,
+                            from = boardToView(animState.secondaryStart, playingWhite),
+                            to = boardToView(animState.secondaryEnd, playingWhite),
+                            animationEnd = {}
+                        )
+                    }
+                } else {
+                    error("Invalid move")
                 }
-            } else {
-                error("Invalid move")
             }
+        },
+    ) { measurables, constraints ->
+        val board = measurables.first().measure(constraints)
+        // Measure overlays from this frame's grid, without writing its size back to composition.
+        val cellConstraints = Constraints.fixed(board.width / BOARD_SIZE, board.height / BOARD_SIZE)
+        val pieces = measurables.drop(1).map { it.measure(cellConstraints) }
+        layout(board.width, board.height) {
+            board.place(0, 0)
+            pieces.forEach { it.place(0, 0) }
         }
     }
 }
@@ -1311,17 +1315,14 @@ fun Piece(pieceModel: Piece) {
 
 /**
  * A piece gliding from [from] to [to], both in *view* grid cells. Position is animated in cell
- * units and scaled by [squareSizePx] at layout time, so a resize mid-flight cannot strand it.
+ * units and measured to one cell by [Board], so a resize mid-flight cannot strand it.
  * [animationEnd] fires once both axes have arrived.
  */
 @Composable
-fun AnimatedChessPiece(piece: Piece, squareSizePx: IntSize, from: Pair<Int, Int>, to: Pair<Int, Int>, animationEnd: () -> Unit) {
+fun AnimatedChessPiece(piece: Piece, from: Pair<Int, Int>, to: Pair<Int, Int>, animationEnd: () -> Unit) {
     // Re-keyed on `from`: a new move restarts from its own origin rather than wherever the last one ended.
     val row = remember(from) { Animatable(from.first.toFloat()) }
     val col = remember(from) { Animatable(from.second.toFloat()) }
-    val cellDp = with(LocalDensity.current) {
-        DpSize(width = squareSizePx.width.toDp(), height = squareSizePx.height.toDp())
-    }
 
     // The glide outlives the composition that launched it, so it reads the latest callback rather
     // than the one captured at launch.
@@ -1338,8 +1339,15 @@ fun AnimatedChessPiece(piece: Piece, squareSizePx: IntSize, from: Pair<Int, Int>
 
     Box(
         Modifier
-            .offset { IntOffset((col.value * squareSizePx.width).roundToInt(), (row.value * squareSizePx.height).roundToInt()) }
-            .size(cellDp)
+            .layout { measurable, constraints ->
+                val piece = measurable.measure(constraints)
+                layout(piece.width, piece.height) {
+                    piece.place(
+                        (col.value * piece.width).roundToInt(),
+                        (row.value * piece.height).roundToInt(),
+                    )
+                }
+            }
             .zIndex(1f) // above the squares it passes over
     ) {
         Piece(pieceModel = piece)

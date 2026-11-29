@@ -4,25 +4,28 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -63,13 +66,15 @@ fun GameHistoryScreen(
 ) {
     val games by gameHistory.games.collectAsState()
     val habits = habitsManager?.summaries?.collectAsState()?.value
-    var selectedGame by remember { mutableStateOf<SavedGame?>(null) }
+    var selectedGameId by rememberSaveable { mutableStateOf<String?>(null) }
+    // Keep the grid's saveable scroll state alive while its detail replaces the grid.
+    val gridState = rememberLazyGridState()
 
-    val current = selectedGame
-    BackHandler(enabled = current != null) { selectedGame = null }
+    val current = games.firstOrNull { it.id == selectedGameId }
+    BackHandler(enabled = current != null) { selectedGameId = null }
     SubScreenScaffold(
         title = "Game History",
-        onBack = { if (current == null) onBack() else selectedGame = null },
+        onBack = { if (current == null) onBack() else selectedGameId = null },
         scrollable = current != null,
     ) {
         if (current == null) {
@@ -77,7 +82,8 @@ fun GameHistoryScreen(
                 games = games,
                 habits = habits,
                 pgnSharer = pgnSharer,
-                onOpen = { selectedGame = it },
+                gridState = gridState,
+                onOpen = { selectedGameId = it.id },
                 onDelete = { gameHistory.delete(it.id) },
             )
         } else {
@@ -96,6 +102,7 @@ private fun GameHistoryList(
     games: List<SavedGame>,
     habits: List<HabitSummary>?,
     pgnSharer: PgnSharer?,
+    gridState: LazyGridState,
     onOpen: (SavedGame) -> Unit,
     onDelete: (SavedGame) -> Unit,
 ) {
@@ -111,7 +118,12 @@ private fun GameHistoryList(
     }
 
     // Each row: date, result, players, move count. The whole card is selectable.
-    LazyColumn(modifier = Modifier.fillMaxWidth().testTag("history_list")) {
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(360.dp),
+        state = gridState,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxWidth().testTag("history_list"),
+    ) {
         // Null when this build has no habits manager; then the list is games only, as before.
         if (habits != null) habitsSection(habits)
         items(games, key = { it.id }, contentType = { "saved_game" }) { game ->
@@ -122,7 +134,6 @@ private fun GameHistoryList(
                 onShare = { pgnSharer?.share(game.pgn, "game-${game.result}.pgn") },
                 onDelete = { onDelete(game) },
             )
-            HorizontalDivider()
         }
     }
 }
@@ -154,7 +165,7 @@ private fun GameHistoryRow(
                 "Result: ${game.result}  •  ${game.moveCount} moves",
                 style = MaterialTheme.typography.bodySmall,
             )
-            Row(
+            FlowRow(
                 modifier = Modifier.padding(top = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
