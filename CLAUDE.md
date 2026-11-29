@@ -94,7 +94,10 @@ Ten Gradle projects. The five KMP ones carry the app; the rest are JVM-only tool
     with no cap at all on the total across IPs. `SpendLedger` (`SpendLedger.kt`) is the aggregate
     rail: `COACH_LLM_MAX_USD_CENTS_PER_DAY` (default 250c), reserved before each provider call at
     the *same* expected cost the per-request gate prices (`ProviderCostBudget.expectedUsdCents` —
-    one definition, so the two cannot drift) and settled afterwards against reported usage. Three
+    one definition, so the two cannot drift) and settled afterwards against reported usage. Chat
+    gets usage only because its streaming request sends `stream_options.include_usage`: without
+    it Gemini streams none, and every chat keeps the full expected charge (`ChatUsageSettlementTest`
+    pins this). A turn with no usage, or a stream cut before `[DONE]`, keeps its reservation. Three
     things are load-bearing: **`main` builds exactly one ledger** and passes it to both
     `defaultDependencies` and `defaultChatDependencies` — the same one-instance rule as
     `RetrievalRuntime`, for the same reason (two half-caps over one provider bill is not the cap the

@@ -47,7 +47,7 @@ class ChatStreamingChunkCountTest {
     )
 
     private fun composerOver(deltas: List<String>) = LlmChatComposer(
-        client = { _, _, _, _ -> flow { deltas.forEach { emit(it) } } },
+        client = { _, _, _, _ -> flow { deltas.forEach { emit(LlmStreamEvent.Text(it)) } } },
         fallback = TemplateChatComposer(),
         budget = ProviderCostBudget(maxUsdCents = 5.0, inputUsdPerMillionTokens = 0.0, outputUsdPerMillionTokens = 0.0),
     )

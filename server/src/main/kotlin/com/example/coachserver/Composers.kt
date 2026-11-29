@@ -50,7 +50,15 @@ class TemplateComposer : TextComposer {
  * deliberation as output tokens and returns none of it. [ProviderCostBudget]'s expected-output
  * estimate is calibrated against this number, so a run that never records it can only guess.
  */
-data class LlmCompletion(val text: String, val completionTokens: Int? = null)
+data class LlmCompletion(
+    val text: String,
+    val completionTokens: Int? = null,
+    /**
+     * The provider's own input count, when reported. The settle-up never prices input below it:
+     * chess passages tokenize denser than [ProviderCostBudget.estimatedInputTokens] assumes.
+     */
+    val promptTokens: Int? = null,
+)
 
 /**
  * The provider answered, but with no usable text — the reasoning-model shape that spends its whole
@@ -114,15 +122,36 @@ data class ProviderCostBudget(
     fun expectedUsdCents(inputChars: Int, maxOutputTokens: Int): Double =
         estimateUsdCents(inputChars, minOf(expectedOutputTokens, maxOutputTokens))
 
-    fun estimateUsdCents(inputChars: Int, outputTokens: Int): Double {
-        // Three chars/token deliberately overestimates normal English token use.
-        val inputTokens = (inputChars + 2) / 3
-        val estimatedUsd = inputTokens * inputUsdPerMillionTokens / 1_000_000.0 +
+    fun estimateUsdCents(inputChars: Int, outputTokens: Int): Double =
+        usdCents(estimatedInputTokens(inputChars), outputTokens)
+
+    /**
+     * What a call cost once the provider has reported usage, in US cents. Both routes settle their
+     * [SpendLedger] reservation with this, so the two cannot drift.
+     *
+     * Input is counted over [sentChars], everything the client sent (system prompt, history and
+     * user prompt), and is never priced below the provider's own [reportedPromptTokens]. The
+     * reservation prices the user prompt alone, which is fine for an estimate this replaces, but it
+     * is not the bill: a cap settled below the real cost overspends the day it is meant to bound.
+     */
+    fun settledUsdCents(sentChars: Int, reportedPromptTokens: Int?, billedOutputTokens: Int): Double =
+        usdCents(maxOf(estimatedInputTokens(sentChars), reportedPromptTokens ?: 0), billedOutputTokens)
+
+    /** Prices a call from token counts, in US cents: the settle-up once the provider reports them. */
+    fun usdCents(inputTokens: Int, outputTokens: Int): Double {
+        val usd = inputTokens * inputUsdPerMillionTokens / 1_000_000.0 +
             outputTokens * outputUsdPerMillionTokens / 1_000_000.0
-        return estimatedUsd * 100.0
+        return usd * 100.0
     }
 
     companion object {
+        /**
+         * Three chars/token deliberately overestimates normal English token use. Chess text is
+         * denser, so the margin there is thin: a chat prompt of 1,834 chars (passages with PGN
+         * movetext) was billed 590 prompt tokens by Gemini 3.8 on 2026-11-28, against 612 estimated.
+         */
+        fun estimatedInputTokens(inputChars: Int): Int = (inputChars + 2) / 3
+
         /**
          * Measured, not guessed: `./gradlew :evals:run` against gemini-3.6-flash on 2026-08-05,
          * 100 opening calls, billed output p50=1344 p90=2011 max=2044 (the max is the 2048 ceiling,
@@ -277,9 +306,12 @@ class LlmComposer(
             },
         )
         // Settle only on reported usage. A call that errored may still have been billed, so its
-        // reservation stands rather than being credited back on a guess.
+        // reservation stands rather than being credited back on a guess. Input counts the system
+        // prompt too, and never less than the provider reported, the same rule as the chat route.
         completion?.completionTokens?.let { billed ->
-            reservation.settle(budget.estimateUsdCents(prompt.length, billed))
+            reservation.settle(
+                budget.settledUsdCents(SYSTEM_PROMPT.length + prompt.length, completion.promptTokens, billed),
+            )
         }
         return if (valid != null) {
             ComposedText(valid, ID, completionTokens = completion.completionTokens, rawProviderOutput = completion.text)
@@ -529,7 +561,7 @@ class OpenAiCompatibleLlmClient(
                     "If finish_reason is 'length', raise COACH_LLM_MAX_OUTPUT_TOKENS.",
             )
         }
-        return LlmCompletion(content, decoded.usage?.billedOutputTokens)
+        return LlmCompletion(content, decoded.usage?.billedOutputTokens, decoded.usage?.promptTokens)
     }
 
     @Serializable

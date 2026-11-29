@@ -133,7 +133,7 @@ class PositionChatRouteTest {
         // stream end. A forbidden phrase fails validation → the composer emits a `fallback` (never
         // `done`). The route forwards whatever the composer emits, so this exercises the whole path.
         val forbiddenStreamingClient = StreamingLlmClient { _, _, _, _ ->
-            flow { listOf("I think Stockfish ", "probably depth 30 ", "likes this [lichess-c20].").forEach { emit(it) } }
+            flow { listOf("I think Stockfish ", "probably depth 30 ", "likes this [lichess-c20].").forEach { emit(LlmStreamEvent.Text(it)) } }
         }
         application {
             openingCoachModule(
@@ -189,7 +189,7 @@ class PositionChatRouteTest {
         var observedMaxTokens: Int? = null
         val client = StreamingLlmClient { _, _, _, maxTokens ->
             observedMaxTokens = maxTokens
-            flow { emit("The center is contested [lichess-c20].") }
+            flow { emit(LlmStreamEvent.Text("The center is contested [lichess-c20].")) }
         }
         val composer = LlmChatComposer(
             client = client,
