@@ -54,6 +54,7 @@ tasks.named<JavaExec>("run") {
         "COACH_LLM_MAX_OUTPUT_TOKENS",
         "COACH_LLM_TIMEOUT_MS",
         "COACH_DEPLOYED_URL",
+        "EVAL_DEPLOYED_INTERVAL_MS",
         "EVAL_CALIBRATION",
         "EVAL_PROVIDER_CONCURRENCY",
     ).forEach { name ->

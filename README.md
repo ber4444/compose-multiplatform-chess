@@ -633,8 +633,11 @@ golden set. It has no judge model — v1 is rule-based only.
   fallback, `TemplateComposer` via a local in-process server instance, and (when
   `COACH_DEPLOYED_URL` is set and reachable) the deployed cloud service. It writes
   `evals/scorecard.md` with grounding-violation, reading-grade, fluency-violation, retry, fallback,
-  and length-violation rates per route. On-device numbers (Cactus, Foundation Models) are collected
-  manually on hardware and marked as such in the scorecard.
+  and length-violation rates per route. The deployed row is grounded in the passages each response
+  returned: an expected concept is required only when one of those passages supports it, and the
+  row's note counts the concepts the live corpus did not support instead of scoring them as misses.
+  On-device numbers (Cactus, Foundation Models) are collected manually on hardware and marked as
+  such in the scorecard.
 - **CI gate** — `.github/workflows/ai-coach-evals.yml` runs `:evals:run` on every PR touching
   `:onDeviceAi`, `:coachApi`, `:server`, `:evals`, or the opening-explainer app code. A grounding
   violation in any automated route fails the build. **Grounding is currently the only gating

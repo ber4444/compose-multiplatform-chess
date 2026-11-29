@@ -1,5 +1,6 @@
 package com.example.evals
 
+import com.example.coachapi.Passage
 import com.example.ondeviceai.MoveCoachPromptBuilder
 import com.example.ondeviceai.MoveCoachRequest
 import com.example.ondeviceai.MoveCoachResponseValidator
@@ -61,8 +62,10 @@ object EvalScorer {
      *   what this position is about?
      * - **Passage anchoring**, when the caller knows which passage was retrieved — does the answer
      *   share content with its own source, so that fluent text about a *different* opening fails?
-     *   Optional because the deployed-cloud route retrieves from the live corpus and cannot know
-     *   which passage came back; that route is scored on coverage alone, and says so.
+     *
+     * The local rows retrieve the harness's own fixture passage, which states every golden concept.
+     * The deployed-cloud row retrieves from the live corpus and is scored by
+     * [scoreOpeningAgainstReturnedPassages] instead.
      */
     fun scoreOpening(case: GoldenCase, text: String, passageText: String? = null): OutputScore {
         val fluency = FluencyScorer.evaluate(text, FluencyScorer.FluencySurface.OPENING)
@@ -73,6 +76,60 @@ object EvalScorer {
             lengthViolation = text.trim().length > MoveCoachPromptBuilder.MAX_OUTPUT_CHARS,
             fluencyCompliant = fluency.isCompliant,
             readingGrade = fluency.gradeLevel,
+        )
+    }
+
+    /**
+     * Scores a deployed answer against the passages **its own response returned**.
+     *
+     * [scoreOpening]'s concept check assumes the source states every golden concept. The local
+     * fixture does. The live corpus does not. All 100 golden cases are A00 irregular openings
+     * tagged `development`, and the A00 passages `SeedMain` builds from `a.tsv` never mention
+     * development. Measured against the v42 deployment on 2026-11-28, coverage-only scoring
+     * reported 99 of 100 answers ungrounded, and 86 of those missed nothing but "development".
+     * Those answers named the right opening, cited their passages and declined to add a claim the
+     * passages do not make, which is the behaviour the column exists to reward.
+     *
+     * So the deployed row asks what the returned passages let it ask:
+     * - **Anchoring** — the answer shares content with at least one returned passage
+     *   ([sharesContentWords], the same bar as the local rows). No passages, nothing to be
+     *   grounded in, so a response without passages fails.
+     * - **Coverage of supported concepts** — an expected concept is required only when a returned
+     *   passage covers it under the same [ConceptVocabulary]. The rest are returned as
+     *   [ReturnedPassageScore.unsupportedConcepts] for the row's note to count, so a corpus gap
+     *   stays visible instead of reading as a clean row.
+     *
+     * This adds a second rule; it does not change [scoreOpening], and the local rows still require
+     * every expected concept.
+     *
+     * [ReturnedPassageScore.citedBookLines] is reported alongside and never affects the verdict: a
+     * cited sibling line is true of its source and off the position, a retrieval problem rather
+     * than a grounding one. See [BookLineRelation].
+     */
+    fun scoreOpeningAgainstReturnedPassages(
+        case: GoldenCase,
+        text: String,
+        passages: List<Passage>,
+        movesSan: List<String> = case.movesSan,
+    ): ReturnedPassageScore {
+        val fluency = FluencyScorer.evaluate(text, FluencyScorer.FluencySurface.OPENING)
+        val (required, unsupported) = case.expectedConcepts.partition { concept ->
+            passages.any { ConceptVocabulary.isCovered(concept, it.text) }
+        }
+        val uncovered = required.filterNot { ConceptVocabulary.isCovered(it, text) }
+        val anchored = passages.any { sharesContentWords(text, it.text) }
+        return ReturnedPassageScore(
+            score = OutputScore(
+                grounded = uncovered.isEmpty() && anchored,
+                lengthViolation = text.trim().length > MoveCoachPromptBuilder.MAX_OUTPUT_CHARS,
+                fluencyCompliant = fluency.isCompliant,
+                readingGrade = fluency.gradeLevel,
+            ),
+            requiredConcepts = required,
+            unsupportedConcepts = unsupported,
+            uncoveredConcepts = uncovered,
+            anchored = anchored,
+            citedBookLines = BookLines.cited(text, passages, movesSan),
         )
     }
 
