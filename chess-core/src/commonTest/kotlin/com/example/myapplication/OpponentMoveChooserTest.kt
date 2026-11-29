@@ -87,6 +87,35 @@ class OpponentMoveChooserTest {
         }
     }
 
+    /** Stands in for the JVM's `UnsatisfiedLinkError`/`NoClassDefFoundError`: an `Error`, not an `Exception`. */
+    private class NativeLoadFailure : Error("native library failed to load")
+
+    @Test
+    fun anErrorThrownByTheChooserFallsBackInsteadOfStallingTheGame() {
+        // The regression: only `Exception` was caught, so when ONNX Runtime's native library failed
+        // to load, Maia's `UnsatisfiedLinkError` killed the engine-move coroutine and the engine side
+        // never moved again. Every non-cancellation throwable must fall back like a declined move.
+        for (failure in listOf<() -> Throwable>({ NativeLoadFailure() }, { NotImplementedError("no runtime") })) {
+            val vm = GameViewModel()
+            try {
+                kotlinx.coroutines.test.runTest {
+                    withContext(Dispatchers.Default) {
+                        val engine = RecordingEngine()
+                        val chooser = Chooser { throw failure() }
+                        vm.setOpponentMoveChooser(chooser)
+                        vm.attachEngine(engine)
+                        vm.playerSide = Set.BLACK
+                        withTimeout(TIMEOUT_MS) { while (vm.gameState.value.moveHistory.isEmpty()) delay(10) }
+                        assertEquals("d2d4", vm.gameState.value.moveHistory.first().uci)
+                        assertEquals(1, chooser.histories.size, "the chooser was not asked first")
+                    }
+                }
+            } finally {
+                vm.close()
+            }
+        }
+    }
+
     @Test
     fun clearingTheChooserRestoresTheEngineAndItsName() = onRealTime {
         viewModel.setOpponentMoveChooser(Chooser { "e2e4" })

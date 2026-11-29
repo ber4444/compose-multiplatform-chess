@@ -16,7 +16,8 @@ interface OpponentMoveChooser {
     /**
      * A UCI move for the side to move in `fenHistory.last()`, or `null` to let the engine (or the
      * CPU fallback) move instead. [fenHistory] holds the most recent positions, oldest first, ending
-     * with the current one. An illegal or unparseable move, or a thrown exception, is treated like
+     * with the current one. An illegal or unparseable move, or anything thrown other than
+     * cancellation (`Error`s such as a native library failing to load included), is treated like
      * `null`.
      */
     suspend fun chooseMove(fenHistory: List<String>): String?

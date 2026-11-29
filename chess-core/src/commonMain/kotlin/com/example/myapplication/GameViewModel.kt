@@ -373,7 +373,8 @@ class GameViewModel(
     /**
      * Lets [chooser] pick the engine side's moves from the next engine turn on; `null` restores the
      * engine. The attached engine still serves hints, assessments and draw offers. A move the
-     * chooser declines or gets wrong is played by the engine instead, so the game never stalls.
+     * chooser declines, throws on or gets wrong is played by the engine instead, so the game never
+     * stalls.
      */
     fun setOpponentMoveChooser(chooser: OpponentMoveChooser?) {
         opponentChooser = chooser
