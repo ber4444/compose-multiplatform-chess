@@ -50,7 +50,15 @@ class TemplateComposer : TextComposer {
  * deliberation as output tokens and returns none of it. [ProviderCostBudget]'s expected-output
  * estimate is calibrated against this number, so a run that never records it can only guess.
  */
-data class LlmCompletion(val text: String, val completionTokens: Int? = null)
+data class LlmCompletion(
+    val text: String,
+    val completionTokens: Int? = null,
+    /**
+     * The provider's own input count, when reported. The settle-up never prices input below it:
+     * chess passages tokenize denser than [ProviderCostBudget.estimatedInputTokens] assumes.
+     */
+    val promptTokens: Int? = null,
+)
 
 /**
  * The provider answered, but with no usable text — the reasoning-model shape that spends its whole
@@ -116,6 +124,18 @@ data class ProviderCostBudget(
 
     fun estimateUsdCents(inputChars: Int, outputTokens: Int): Double =
         usdCents(estimatedInputTokens(inputChars), outputTokens)
+
+    /**
+     * What a call cost once the provider has reported usage, in US cents. Both routes settle their
+     * [SpendLedger] reservation with this, so the two cannot drift.
+     *
+     * Input is counted over [sentChars], everything the client sent (system prompt, history and
+     * user prompt), and is never priced below the provider's own [reportedPromptTokens]. The
+     * reservation prices the user prompt alone, which is fine for an estimate this replaces, but it
+     * is not the bill: a cap settled below the real cost overspends the day it is meant to bound.
+     */
+    fun settledUsdCents(sentChars: Int, reportedPromptTokens: Int?, billedOutputTokens: Int): Double =
+        usdCents(maxOf(estimatedInputTokens(sentChars), reportedPromptTokens ?: 0), billedOutputTokens)
 
     /** Prices a call from token counts, in US cents: the settle-up once the provider reports them. */
     fun usdCents(inputTokens: Int, outputTokens: Int): Double {
@@ -286,9 +306,12 @@ class LlmComposer(
             },
         )
         // Settle only on reported usage. A call that errored may still have been billed, so its
-        // reservation stands rather than being credited back on a guess.
+        // reservation stands rather than being credited back on a guess. Input counts the system
+        // prompt too, and never less than the provider reported, the same rule as the chat route.
         completion?.completionTokens?.let { billed ->
-            reservation.settle(budget.estimateUsdCents(prompt.length, billed))
+            reservation.settle(
+                budget.settledUsdCents(SYSTEM_PROMPT.length + prompt.length, completion.promptTokens, billed),
+            )
         }
         return if (valid != null) {
             ComposedText(valid, ID, completionTokens = completion.completionTokens, rawProviderOutput = completion.text)
@@ -538,7 +561,7 @@ class OpenAiCompatibleLlmClient(
                     "If finish_reason is 'length', raise COACH_LLM_MAX_OUTPUT_TOKENS.",
             )
         }
-        return LlmCompletion(content, decoded.usage?.billedOutputTokens)
+        return LlmCompletion(content, decoded.usage?.billedOutputTokens, decoded.usage?.promptTokens)
     }
 
     @Serializable

@@ -412,11 +412,12 @@ class LlmChatComposer(
      * billed 590 prompt tokens, while the user prompt alone estimates to 522. Settling on that would
      * charge less than the call cost, which this cap must not do.
      */
-    private fun settledUsdCents(request: PositionChatRequest, prompt: String, usage: LlmStreamEvent.Usage): Double {
-        val sentChars = SYSTEM_PROMPT.length + prompt.length + request.history.sumOf { it.content.length }
-        val inputTokens = maxOf(ProviderCostBudget.estimatedInputTokens(sentChars), usage.promptTokens ?: 0)
-        return budget.usdCents(inputTokens, usage.billedOutputTokens)
-    }
+    private fun settledUsdCents(request: PositionChatRequest, prompt: String, usage: LlmStreamEvent.Usage): Double =
+        budget.settledUsdCents(
+            sentChars = SYSTEM_PROMPT.length + prompt.length + request.history.sumOf { it.content.length },
+            reportedPromptTokens = usage.promptTokens,
+            billedOutputTokens = usage.billedOutputTokens,
+        )
 
     private fun userPrompt(request: PositionChatRequest, passages: List<Passage>): String = buildString {
         appendLine("ECO: ${request.eco ?: "unknown"}")
