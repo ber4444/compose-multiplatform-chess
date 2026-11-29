@@ -22,7 +22,7 @@ CHESS_ENABLE_COACH=1 ./gradlew :app:run         # desktop app WITH the on-device
 ./gradlew :app:run                              # launch desktop app (needs system stockfish installed)
 ./gradlew :app:wasmJsBrowserDevelopmentRun      # run web target
 ./gradlew :app:wasmJsBrowserDevelopmentWebpack  # build web dev bundle without dev server
-tools/deploy_web.sh                             # build the production web bundle and deploy it to Fly.io (app compose-chess-web, web/fly.toml)
+tools/deploy_web.sh                             # build the production web bundle and deploy it to Fly.io (app compose-chess-web, web/fly.toml); also run weekly by web-release.yml
 ./gradlew :app:connectedAndroidDeviceTest       # Android UI tests (needs device/emulator)
 ./gradlew :app:iosSimulatorArm64Test            # iOS Compose UI tests
 xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug -destination "platform=iOS Simulator,name=iPhone 17" CODE_SIGNING_ALLOWED=NO test # iOS Swift tests
@@ -64,6 +64,13 @@ workflow never references `:server:`, so a server change that skips this workflo
 untested. The job also fails if `OpeningRetrievalGroundingTest` *skipped* rather than ran: it is
 `@Testcontainers(disabledWithoutDocker = true)`, so a runner without Docker would otherwise go
 green with the retrieval gate never executing.
+
+**Releases are weekly, Monday 06:00 UTC** (`docs/mobile-releases.md`). Codemagic (`codemagic.yaml`)
+ships the mobile builds; `.github/workflows/web-release.yml` ships the web build (`tools/deploy_web.sh`
+with the `FLY_API_TOKEN` secret, then checks the live `app.js` matches the one it built) and the
+privacy policy. **The privacy policy's source is `docs/store/privacy-policy.html` on `main`.** The job
+copies it to `index.html` on the orphan `gh-pages` branch that GitHub Pages serves, also on every
+merge that changes it; a commit made on `gh-pages` directly is overwritten by the next run.
 
 ## Module and source-set structure
 

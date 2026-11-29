@@ -1,7 +1,7 @@
 # Google Play listing — source of truth
 
 Paste-ready text for the Play Console (`io.github.ber4444.chess`). Keep this file in step with the
-console and with the privacy policy on the `gh-pages` branch; the description is what a store
+console and with the privacy policy ([`privacy-policy.html`](privacy-policy.html)); the description is what a store
 visitor reads, and the Data safety answers are what Google holds the app to.
 
 Drafted 2026-11-13 against `main` at `7d3d2b19`. What changed from the live listing and why:
