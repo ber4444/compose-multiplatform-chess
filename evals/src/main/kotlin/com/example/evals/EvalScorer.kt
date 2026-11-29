@@ -129,9 +129,16 @@ object EvalScorer {
     const val CHAT_OUTPUT_CAP = 400
 
     fun scoreDiagnostics(expectedEco: String?, diagnostics: com.example.coachapi.CloudDiagnostics): DiagnosticScore {
-        val expectedPrefix = expectedEco?.let { "lichess-${it.lowercase()}" }
-        val retrievalCorrect = expectedPrefix == null || diagnostics.retrievedPassageIds.any { it.startsWith(expectedPrefix) }
-        val terminalCorrect = diagnostics.finishReason in listOf("completed", "budget_rejected", "provider_error", "validator_rejected", "done", "fallback")
+        // Book ids carry the ECO as one dash-separated segment: the production corpus writes
+        // `lichess-a-5-a00`, the harness fixtures `lichess-a00-opening-001`. A prefix match on
+        // `lichess-a00` only ever matched the fixtures, so every live response scored as wrong.
+        val wanted = expectedEco?.lowercase()
+        val retrievalCorrect = wanted == null || diagnostics.retrievedPassageIds.any { id ->
+            id.startsWith("lichess-") && wanted in id.split('-')
+        }
+        val terminalCorrect = diagnostics.finishReason in listOf(
+            "completed", "budget_rejected", "budget_exhausted", "provider_error", "provider_empty", "validator_rejected", "done", "fallback",
+        )
         val corpusReady = diagnostics.corpus.ready
         return DiagnosticScore(retrievalCorrect, terminalCorrect, corpusReady)
     }

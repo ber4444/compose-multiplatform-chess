@@ -74,7 +74,7 @@ class PostgresPassageRepository(
         movesSan: List<String>,
         eco: String?,
     ): RetrievalResult {
-        require(embedding.size == OpeningService.EMBEDDING_DIMENSIONS)
+        require(embedding.size == EMBEDDING_DIMENSIONS)
         val normalizedMoves = MoveSequence.normalizeSan(movesSan)
         dataSource.connection.use { connection ->
             PGvector.registerTypes(connection)
@@ -172,7 +172,7 @@ class PostgresPassageRepository(
     )
 
     override fun upsert(passage: Passage, embedding: FloatArray, eco: String?, moves: String?) {
-        require(embedding.size == OpeningService.EMBEDDING_DIMENSIONS)
+        require(embedding.size == EMBEDDING_DIMENSIONS)
         dataSource.connection.use { connection ->
             PGvector.registerTypes(connection)
             connection.prepareStatement(
@@ -215,7 +215,7 @@ class PostgresPassageRepository(
         require(rows.isNotEmpty()) { "Cannot seed an empty corpus" }
         require(batchSize > 0) { "batchSize must be positive" }
         require(rows.last().passage.sourceId == manifest.finalSourceId) { "Seed order does not match manifest" }
-        rows.forEach { require(it.embedding.size == OpeningService.EMBEDDING_DIMENSIONS) }
+        rows.forEach { require(it.embedding.size == EMBEDDING_DIMENSIONS) }
 
         dataSource.connection.use { connection ->
             PGvector.registerTypes(connection)

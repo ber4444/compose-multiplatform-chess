@@ -209,21 +209,9 @@ fun Application.openingCoachModule(
     }
 }
 
-/**
- * The retrieval half of the server: one corpus, one embedder, one repository.
- *
- * It is a shared value rather than something each surface builds for itself because it used to be
- * the latter, and that cost real memory: `main` calls both [defaultDependencies] and
- * [defaultChatDependencies], and each of them constructed its own [OnnxMiniLmEmbedder] — two
- * `OrtSession`s holding two copies of the same ~90 MB MiniLM in native memory — alongside its own
- * connection pool. Nothing needed two; the opening explainer and position chat retrieve over the
- * identical index.
- *
- * The corpus comes from the image, not a database. See [CorpusIndexFile] for why.
- */
+/** One immutable text index shared by opening explanations and position chat. */
 class RetrievalRuntime(
-    val embedder: Embedder,
-    val passageRepository: PassageRepository,
+    val passageRepository: PassageRetriever,
     val corpusStatusReader: CorpusStatusReader,
 ) {
     companion object {
@@ -231,18 +219,8 @@ class RetrievalRuntime(
             val index = CorpusIndexFile.read(
                 Path.of(environment["COACH_CORPUS_INDEX"] ?: BuildCorpusIndexMain.DEFAULT_INDEX_PATH),
             )
-            println(
-                "Corpus index loaded: rows=${index.manifest.expectedRowCount} " +
-                    "version=${index.manifest.version}",
-            )
-            return RetrievalRuntime(
-                embedder = OnnxMiniLmEmbedder(
-                    modelPath = Path.of(requireEnvironment(environment, "COACH_EMBEDDING_MODEL")),
-                    vocabPath = Path.of(requireEnvironment(environment, "COACH_EMBEDDING_VOCAB")),
-                ),
-                passageRepository = InMemoryPassageRepository(index),
-                corpusStatusReader = IndexCorpusStatusReader(index),
-            )
+            println("Corpus index loaded: rows=${index.manifest.expectedRowCount} version=${index.manifest.version} retrieval=bm25")
+            return RetrievalRuntime(InMemoryPassageRepository(index), IndexCorpusStatusReader(index))
         }
     }
 }
@@ -283,7 +261,6 @@ fun defaultDependencies(
         }
     }
     return ServerDependencies(
-        embedder = retrieval.embedder,
         passageRepository = retrieval.passageRepository,
         composer = composer,
         releaseVersion = environment["RELEASE_VERSION"] ?: environment["FLY_IMAGE_REF"] ?: "unknown",
@@ -294,7 +271,7 @@ fun defaultDependencies(
 
 /**
  * Builds the position-chat service. Takes the *same* [RetrievalRuntime] the opening explainer uses
- * — one embedder, one index — and constructs a streaming LLM composer under the same `COACH_LLM_*`
+ * — one BM25 index — and constructs a streaming LLM composer under the same `COACH_LLM_*`
  * config precedence; without a key + prices it falls back to [TemplateChatComposer].
  */
 fun defaultChatDependencies(
@@ -306,7 +283,6 @@ fun defaultChatDependencies(
     val composer = selectChatComposer(environment, TemplateChatComposer(), spendLedger)
     return PositionChatService(
         ChatServerDependencies(
-            embedder = retrieval.embedder,
             passageRepository = retrieval.passageRepository,
             streamingChatComposer = composer,
             releaseVersion = environment["RELEASE_VERSION"] ?: environment["FLY_IMAGE_REF"] ?: "unknown",
@@ -341,6 +317,7 @@ fun selectChatComposer(
             apiKey = apiKey,
             endpoint = URI(environment["COACH_LLM_API_URL"] ?: "https://api.openai.com/v1/chat/completions"),
             model = environment["COACH_LLM_MODEL"] ?: "gpt-4.1-mini",
+            reasoningEffort = environment["COACH_LLM_REASONING_EFFORT"]?.trim()?.takeIf(String::isNotBlank),
             httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofMillis(PROVIDER_TIMEOUT_MS))
                 .build(),
@@ -402,6 +379,7 @@ fun selectComposer(
             apiKey = apiKey,
             endpoint = URI(environment["COACH_LLM_API_URL"] ?: "https://api.openai.com/v1/chat/completions"),
             model = environment["COACH_LLM_MODEL"] ?: "gpt-4.1-mini",
+            reasoningEffort = environment["COACH_LLM_REASONING_EFFORT"]?.trim()?.takeIf(String::isNotBlank),
             httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofMillis(PROVIDER_TIMEOUT_MS))
                 .build(),

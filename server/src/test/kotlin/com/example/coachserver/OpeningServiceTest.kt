@@ -23,10 +23,8 @@ class OpeningServiceTest {
     }
 
     @Test
-    fun `eco is kept out of the embedding text and passed as a structured filter instead`() {
-        // One ECO token in a 384-dimension vector is outvoted, and measurably harmful: a live
-        // request carrying eco = "C00" retrieved four E00/E06 Catalan passages. ECO now reaches
-        // retrieval as an argument, so it must not also be blended into the query prose.
+    fun `eco is kept out of the query text and passed as a structured filter instead`() {
+        // ECO is a structured key, not a word that should influence text relevance.
         val query = OpeningQueryBuilder.build(
             OpeningExplainRequest(fen = "fen", movesSan = listOf("e4", "e6"), eco = "C00"),
         )
@@ -41,10 +39,9 @@ class OpeningServiceTest {
         var seenEco: String? = null
         val service = OpeningService(
             ServerDependencies(
-                embedder = { FloatArray(384) },
-                passageRepository = object : PassageRepository {
+                passageRepository = object : PassageRetriever {
                     override fun retrieve(
-                        embedding: FloatArray,
+                        query: String,
                         limit: Int,
                         movesSan: List<String>,
                         eco: String?,
@@ -55,13 +52,6 @@ class OpeningServiceTest {
                             resolvedEco = "B20",
                         )
                     }
-
-                    override fun upsert(
-                        passage: Passage,
-                        embedding: FloatArray,
-                        eco: String?,
-                        moves: String?,
-                    ) = Unit
                 },
                 composer = { request, passages ->
                     seenEco = request.eco
@@ -208,14 +198,10 @@ class OpeningServiceTest {
         val request = OpeningExplainRequest(fen = "fen", movesSan = listOf("e4", "e5"), eco = "C20")
         val service = OpeningService(
             ServerDependencies(
-                embedder = { FloatArray(384) },
-                passageRepository = object : PassageRepository {
+                passageRepository = object : PassageRetriever {
                     override fun retrieve(
-                        embedding: FloatArray, limit: Int, movesSan: List<String>, eco: String?
+                        query: String, limit: Int, movesSan: List<String>, eco: String?
                     ) = RetrievalResult(listOf(passage), eco)
-                    override fun upsert(
-                        passage: Passage, embedding: FloatArray, eco: String?, moves: String?
-                    ) = Unit
                 },
                 composer = TemplateComposer(),
             )

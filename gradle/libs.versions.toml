@@ -44,7 +44,8 @@ multiplatformSettings = "1.3.0"
 kotlinxSerialization = "1.13.0"
 mcpSdk = "0.16.0"
 ktor = "3.6.2"
-# One ONNX Runtime for both JVM consumers: :server (MiniLM embeddings) and :app desktopMain (Maia-3).
+# One ONNX Runtime for both JVM consumers: :app desktopMain (Maia-3) and :server's opt-in
+# retrievalTools source set (MiniLM seeding). Not on the deployed server's runtime classpath since #191.
 onnxRuntime = "1.32.0"
 genaiPrompt = "1.0.0-beta5"
 mockk = "1.14.12"
