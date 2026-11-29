@@ -242,7 +242,14 @@ kotlin {
             implementation(libs.sceneview)
             // Maia-3 on Android (explorer/LiteRtMaiaRuntime.android.kt). 5.9 MB uncompressed on arm64,
             // against ONNX Runtime's 18.2 MB; the AAR carries its own R8 rules.
-            implementation("com.google.ai.edge.litert:litert:2.4.1")
+            // ai-delivery is excluded: only litert-api's AiPackModelProvider uses it, to download
+            // models as Play AI packs, and Maia's model is bundled. It brought Play Asset Delivery and
+            // WorkManager with it, and with them a dataSync foreground service, WAKE_LOCK and
+            // RECEIVE_BOOT_COMPLETED. litert-api declares the two FOREGROUND_SERVICE permissions
+            // itself, so androidApp's manifest removes those (and must keep doing so).
+            implementation("com.google.ai.edge.litert:litert:2.4.1") {
+                exclude(group = "com.google.android.play", module = "ai-delivery")
+            }
         }
 
         jvmCommonMain.dependencies {

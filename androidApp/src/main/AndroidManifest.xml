@@ -5,6 +5,17 @@
     <!-- Cactus downloads the LLM model from Hugging Face on first launch -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- LiteRT (Maia-3's runtime) declares these for downloading models as Play AI packs, which
+         this app never does: the model is bundled and runs on the CPU interpreter. Kept, they make
+         Play ask for a dataSync foreground-service declaration with no use case behind it. The rest
+         of that chain (Play AI/Asset Delivery, WorkManager) is excluded in app/build.gradle.kts. -->
+    <uses-permission
+        android:name="android.permission.FOREGROUND_SERVICE"
+        tools:node="remove" />
+    <uses-permission
+        android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"
+        tools:node="remove" />
+
     <application
         android:name="com.example.myapplication.ChessApplication"
         android:allowBackup="true"

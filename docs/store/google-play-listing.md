@@ -135,3 +135,35 @@ types on their own.
 Edit the default store listing and the Data safety form, then publish them from
 **Publishing overview** (managed publishing holds changes there). A description change alone does
 not need a new release; the Data safety change takes effect on the listing when approved.
+
+## Permissions and foreground service
+
+The merged release manifest (`./gradlew :androidApp:processReleaseMainManifest`, then
+`androidApp/build/outputs/logs/manifest-merger-release-report.txt`) on 2026-11-29:
+
+| Permission | From |
+| --- | --- |
+| `INTERNET` | The app itself (opening explainer, position chat); SceneView and ML Kit's transport also declare it |
+| `ACCESS_NETWORK_STATE` | ML Kit's diagnostics transport (`com.google.android.datatransport`) |
+| `VIBRATE` | SceneView, the 3D board library |
+| `com.google.android.apps.aicore.service.BIND_SERVICE` | ML Kit GenAI, to reach Android's AICore service |
+| `io.github.ber4444.chess.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | androidx.core: a signature permission the app defines for its own receivers, not one it asks for |
+
+There is **no foreground service**, so **App content → Foreground service permissions** has
+nothing to declare. If Play asks for that form, look for a `foregroundServiceType` in the merged
+manifest before answering it.
+
+That holds because of two fences added after LiteRT 2.4.1, Maia-3's runtime, brought a dataSync
+foreground service and four permissions into the APK:
+
+- `app/build.gradle.kts` excludes `com.google.android.play:ai-delivery` from LiteRT. Only
+  `litert-api`'s `AiPackModelProvider` uses it, to download models as Play AI packs, and Maia's
+  model is bundled. It pulled in Play Asset Delivery, whose `ExtractionForegroundService` is
+  `foregroundServiceType="dataSync"`, and WorkManager, which added `WAKE_LOCK` and
+  `RECEIVE_BOOT_COMPLETED`.
+- `litert-api`'s own manifest declares `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_DATA_SYNC`, so
+  `androidApp/src/main/AndroidManifest.xml` removes both with `tools:node="remove"`.
+
+A LiteRT upgrade can undo either one, so `androidApp/build.gradle.kts` registers
+`verify<Variant>MergedManifest`, which `assemble`, `bundle` and `check` depend on. It fails the
+build if any of those four permissions, or any service with a `foregroundServiceType`, comes back.
