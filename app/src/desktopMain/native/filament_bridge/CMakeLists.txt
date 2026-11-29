@@ -8,7 +8,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(FILAMENT_DIR "${CMAKE_CURRENT_LIST_DIR}/../../filament/filament" CACHE PATH "Filament desktop release")
 
 if(NOT EXISTS "${FILAMENT_DIR}/include/filament/Engine.h")
-    message(FATAL_ERROR "Filament desktop headers not found at ${FILAMENT_DIR}. Run tools/fetch_filament_desktop.sh 1.72.0 from the repo root.")
+    message(FATAL_ERROR "Filament desktop headers not found at ${FILAMENT_DIR}. Run tools/fetch_filament_desktop.sh 1.81.0 from the repo root.")
 endif()
 
 find_package(JNI REQUIRED)
@@ -40,7 +40,7 @@ foreach(candidate IN LISTS FILAMENT_LIBRARY_DIRS)
 endforeach()
 
 if(NOT FILAMENT_LIBRARY_DIR)
-    message(FATAL_ERROR "Filament desktop libraries not found under ${FILAMENT_DIR}/lib. Run tools/fetch_filament_desktop.sh 1.72.0 from the repo root.")
+    message(FATAL_ERROR "Filament desktop libraries not found under ${FILAMENT_DIR}/lib. Run tools/fetch_filament_desktop.sh 1.81.0 from the repo root.")
 endif()
 
 target_link_directories(desktop_filament_bridge PRIVATE "${FILAMENT_LIBRARY_DIR}")

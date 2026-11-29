@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/chesskit-app/chesskit-engine",
       "state" : {
-        "revision" : "f9d3c1fb951cc4bbe46914ae5535968ec86e89eb",
-        "version" : "0.6.0"
+        "revision" : "a2b47697e5f90418623a1e06c58fd36cd3289fca",
+        "version" : "0.7.0"
       }
     }
   ],

@@ -12,7 +12,10 @@ settings:
 packages:
   ChessKitEngine:
     url: https://github.com/chesskit-app/chesskit-engine
-    exactVersion: 0.6.0   # 0.7.0 needs swift-tools 6.2 (Xcode 26+); bump deliberately
+    # 0.7.0 needs swift-tools 6.2, i.e. Xcode 26+ (CI builds with Xcode 27). Same bundled Stockfish
+    # sources as 0.6.0, so the two NNUE files in Resources still match. Behaviour change: start()
+    # with no coreCount now uses one core fewer than the device has (minimum 1).
+    exactVersion: 0.7.0
 targets:
   iosApp:
     type: application

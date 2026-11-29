@@ -4,7 +4,8 @@ plugins {
     application
 }
 
-val ktorVersion = "3.4.3"
+// The catalog's Ktor, so this harness boots :server on the same release it ships with.
+val ktorVersion = libs.versions.ktor.get()
 
 dependencies {
     implementation(project(":coachapi"))
@@ -20,14 +21,8 @@ dependencies {
 
     testImplementation(kotlin("test-junit5"))
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
-
-    // Same Apache HttpComponents constraint as :server, and for the same reason — see the long
-    // comment there. It has to be repeated because constraints are per-configuration and this
-    // module takes `ktor-server-test-host-jvm` as `implementation` (the harness boots the server
-    // in-process from main, not from a test), so :server's test-scoped constraint doesn't reach it.
-    constraints {
-        implementation("org.apache.httpcomponents.client5:httpclient5:5.6.5")
-    }
+    // No httpclient5 constraint any more: it was here for the same reason as :server's, and Ktor
+    // 3.6.2's ktor-client-apache5 requires the patched 5.6.5 itself (see server/build.gradle.kts).
 }
 
 kotlin {

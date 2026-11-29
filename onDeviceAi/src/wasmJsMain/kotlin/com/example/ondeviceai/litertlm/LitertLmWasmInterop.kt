@@ -158,7 +158,7 @@ self.onmessage = async (e) => {
       // conversation config (`preface.messages`), not a separate setSystemPrompt
       // call. A fresh conversation per generate() keeps move-coach turns independent.
       // sessionConfig.samplerParams only exposes temperature/topK/topP/seed (checked
-      // against @litert-lm/core@0.14.0's SamplerParameters — no repetition/frequency
+      // against @litert-lm/core@0.14.0's and 0.20.0's SamplerParameters — no repetition/frequency
       // penalty field exists there), so temperature is the only sampler knob this
       // request can actually carry through.
       const conversationConfig = {

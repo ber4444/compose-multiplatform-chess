@@ -14,7 +14,7 @@
 # the same download. filament.xcconfig selects the slice per SDK.
 set -euo pipefail
 
-VERSION="${1:-1.72.0}"        # pin deliberately; bump after verifying API compatibility
+VERSION="${1:-1.81.0}"        # pin deliberately; bump after verifying API compatibility
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DEST="$REPO_ROOT/iosApp/iosApp/Filament/filament"
 TARBALL="filament-v${VERSION}-ios.tgz"

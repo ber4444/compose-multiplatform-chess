@@ -26,7 +26,7 @@ brew install stockfish
 
 ### iOS Setup
 
-macOS, Xcode 16+, and a working project JDK are required.
+macOS, Xcode 26+ (ChessKitEngine 0.7.0 needs Swift tools 6.2), and a working project JDK are required.
 1. `tools/fetch_filament_ios.sh`
 2. `open iosApp/iosApp.xcodeproj`
 3. Run the `iosApp` scheme

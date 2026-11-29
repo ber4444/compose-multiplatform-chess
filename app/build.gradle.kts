@@ -36,9 +36,6 @@ configurations.all {
 }
 
 
-// One ONNX Runtime version for every JVM consumer (:server pins the same release).
-val onnxRuntimeVersion = "1.22.0"
-
 // LiteRT for Maia-3 on iOS: the TFLite C framework from the last stable iOS release (2.17.0, the
 // CocoaPods `TensorFlowLiteC` artifact). Static, so the K/N test binary links it directly and the
 // Xcode app links it next to the static ChessApp framework (iosApp/project.yml). The archive is
@@ -274,7 +271,7 @@ kotlin {
                 // Maia-3 on desktop (explorer/OrtMaiaRuntime.kt): LiteRT has no desktop JVM runtime.
                 // The jar is ~139 MB because it carries every OS's native library, the same trade
                 // the desktop build already makes for litertlm-jvm.
-                implementation("com.microsoft.onnxruntime:onnxruntime:$onnxRuntimeVersion")
+                implementation(libs.onnxruntime)
             }
         }
 
