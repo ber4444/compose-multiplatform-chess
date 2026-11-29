@@ -287,6 +287,12 @@ then ECO-scoped BM25 hits, then global BM25 hits. Only positive lexical matches 
 blank/unknown questions do not invent unrelated passages. Results are unique and capped at four.
 ECO stays a structured filter, never query prose. Book precedence and the leading claim in each
 passage must be preserved because composers quote the first passage's first sentence.
+**With moves on the board, the fill returns only book lines the game played** (the played moves or
+a prefix of them); concepts are unrestricted, and an empty board still admits any line. Without
+that rule the ECO-scoped fill ranked the ECO's other lines by SAN-token overlap: 99 of the 100
+golden explainer requests carried a continuation or an unrelated sibling (A00 holds dozens of
+irregular openings), and the model cited one for a position not on the board. `OnBoardRetrievalTest`
+pins it; don't widen the fill back to sibling lines.
 
 `InMemoryRetrievalGroundingTest` checks the eight historical opening probes without Docker.
 `LexicalRetrievalTest` checks question-sensitive concept retrieval with and without book hits.

@@ -387,8 +387,10 @@ from the routing tree, since a contract generated from the implementation cannot
 
 - **Retrieval** — exact longest SAN-prefix match identifies the opening. A pre-tokenized BM25
   index ranks additional references, preserving book passages first and reserving one available
-  slot for a relevant concept passage before ECO-scoped and then global matches. At most four
-  passages are returned; words with no matches do not manufacture unrelated references.
+  slot for a relevant concept passage before ECO-scoped and then global matches. Once moves are
+  on the board, every book passage returned is a line the game played, never a continuation or
+  a sibling line of the same ECO. At most four passages are returned; words with no matches do
+  not manufacture unrelated references.
   Both services depend on the text-only `PassageRetriever` interface. No embedding model, ONNX
   Runtime, remote embedding API, or database is needed to answer a request.
 - **Composition** — `TemplateComposer` (default, deterministic, zero model cost) stitches the

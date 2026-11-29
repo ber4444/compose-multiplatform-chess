@@ -6,6 +6,12 @@ import com.example.coachapi.Passage
 /**
  * Exact opening identification followed by BM25 over the immutable corpus baked into the image.
  * Book passages always lead: composers quote the first passage's first sentence.
+ *
+ * Once moves are on the board, every book passage returned is a line the game went through: the
+ * played moves or a prefix of them. The lexical fill used to rank the resolved ECO's other lines by
+ * SAN-token overlap, and A00 alone holds dozens of unrelated irregular openings, so 99 of the 100
+ * golden explainer requests carried a line that was never played (a continuation or a sibling).
+ * Composers and the provider prompt treat every passage as evidence about this game.
  */
 class InMemoryPassageRepository(rows: List<IndexedPassage>) : PassageRetriever {
     private val rows = rows.toList()
@@ -25,7 +31,7 @@ class InMemoryPassageRepository(rows: List<IndexedPassage>) : PassageRetriever {
         val resolvedEco = bookHits.firstOrNull()?.eco ?: eco?.uppercase()
         if (limit == 0) return RetrievalResult(emptyList(), resolvedEco)
         val scores = bm25.scores(query)
-        val ranked = rows.filter { (scores[it.passage.sourceId] ?: 0.0) > 0.0 }
+        val ranked = rows.filter { (scores[it.passage.sourceId] ?: 0.0) > 0.0 && it.isOnBoard(normalized) }
             .sortedWith(compareByDescending<IndexedPassage> { scores.getValue(it.passage.sourceId) }
                 .thenBy { it.passage.sourceId })
         val collected = LinkedHashMap<String, Passage>()
@@ -42,6 +48,16 @@ class InMemoryPassageRepository(rows: List<IndexedPassage>) : PassageRetriever {
         if (resolvedEco != null) add(ranked.filter { it.eco == resolvedEco })
         add(ranked)
         return RetrievalResult(collected.values.toList(), resolvedEco)
+    }
+
+    /**
+     * Concepts always qualify, and with no moves every line is still ahead of the game, so a
+     * question at the start position can retrieve any opening. With moves, a book line qualifies
+     * only if the game played it, the same prefix rule the exact book tier matches with.
+     */
+    private fun IndexedPassage.isOnBoard(board: String): Boolean {
+        val line = moves
+        return line.isNullOrEmpty() || board.isEmpty() || board == line || board.startsWith("$line ")
     }
 }
 
