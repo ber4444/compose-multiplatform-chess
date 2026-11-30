@@ -75,10 +75,6 @@ The project is split into focused Gradle modules:
   and falls back locally.
 - **`:evals`** — rule-based regression suite for AI coach routes: grounding, length, reading level
   and tone, plus an exhaustive routing-invariant sweep.
-- **`:litert-eval`** — a JVM-only driver that runs `LitertLmTextGenerator` (the desktop coach
-  runtime) straight from the command line, so LiteRT-LM prompt/model changes can be measured without
-  launching the desktop app. Depends on `:onDeviceAi` + `:coachApi` only — deliberately *not* on
-  `:server`, so Ktor can't drag this module's coroutines version around (see its `build.gradle.kts`).
 - **`:perft-mcp`** — a thin stdio [MCP server](docs/perft.md#the-mcp-server-perft-mcp) exposing the
   perft rig as three tools (`run_perft_gate`, `stockfish_divide`, `read_divergence`) for agent-driven
   verification loops. JVM-only; no dependency on `:app` or `:chess-core` (it shells out to gradle +
@@ -207,7 +203,7 @@ no single switch that turns "AI" on or off everywhere:
 
 | Feature | Android | iOS | Desktop | Web |
 |---|---|---|---|---|
-| **Move Coach** | Deterministic on all builds | Deterministic on all builds | Deterministic by default. Set `CHESS_ENABLE_COACH=1` to enable LiteRT-LM | Deterministic by default. Add `?coach=1` in a browser with WebGPU to enable LiteRT-LM |
+| **Move Coach** | Deterministic on all builds | Deterministic on all builds | Deterministic on all builds | Deterministic by default. Add `?coach=1` in a browser with WebGPU to enable LiteRT-LM |
 | **Rules Q&A** | Corpus retrieval on all builds, with ML Kit generation when the availability probe finds an eligible AICore model | Foundation Models on eligible iOS 26+ devices, with Apple Intelligence enabled | Unavailable: `defaultRulesQaAnswerer` returns `null`, and the **Rules** screen reports itself unavailable rather than rendering a dead input box | Unavailable, same as desktop |
 | **Opening Explainer**, **Position Chat** | A `coach.baseUrl` / `CHESS_COACH_BASE_URL` baked in at build time — identical precedence on all four targets (see [App-side wiring](#opening-explainer-service)) | ↑ | ↑ | ↑ |
 
@@ -222,7 +218,7 @@ trigger. Neither Rules Q&A nor the two cloud surfaces has a Settings switch.
 |---|---|---|
 | Android | ML Kit/AICore for Rules Q&A | The availability probe checks FAST and FULL. The Move Coach uses `DeterministicCoach`. See `docs/benchmarks/on-device-ai/android-model-latency-2026-08.md` |
 | iOS | Foundation Models, via `FoundationMoveCoachBridge` registered into `FoundationModelsBridgeRegistry` from `iOSApp.swift` | The system model. Every Foundation Models call is individually `@available(iOS 26.0, *)`-gated; the app's own deployment target is 16.0, set by ChessKitEngine |
-| Desktop | LiteRT-LM (`com.google.ai.edge.litertlm:litertlm-jvm`), native libs bundled inside the jar: linux-x86_64/aarch64, darwin-aarch64, win-x86_64 — **no Intel Mac**, which falls back | Qwen3-0.6B-int4, ~347 MB `.litertlm`, downloaded on first launch and cached under `~/.chess-coach-models/`. See `docs/benchmarks/on-device-ai/desktop-wasm-litert-lm.md` |
+| Desktop | None. Qwen3-0.6B via LiteRT-LM (`litertlm-jvm`) shipped behind `CHESS_ENABLE_COACH=1` until 2026-11 and was removed after losing to the deterministic coach on the golden set | See `docs/benchmarks/on-device-ai/desktop-qwen3-coach-2026-11.md` |
 | Web (Wasm) | `@litert-lm/core` loaded from the jsdelivr CDN at runtime, running in a module Web Worker so inference stays off the main thread | `gemma-4-E2B-it-web.litertlm`, ~2 GB — the only model `@litert-lm/core` documents for web. Without WebGPU the generator reports unavailable and the orchestrator falls back to `MoveCoachFallback` |
 | JS (`js(IR)`) | `UnsupportedTextGenerator` — the React Native port has no WebGPU or workers | — |
 
@@ -674,7 +670,6 @@ To measure performance metrics of the on-device AI integration (init times, toke
 - `./gradlew test` runs shared unit tests
 - `./gradlew :androidApp:assembleDebug :androidApp:installDebug` builds and installs the Android app
 - `./gradlew :app:run` launches the desktop app
-- `CHESS_ENABLE_COACH=1 ./gradlew :app:run` launches the desktop app **with the on-device Move Coach enabled** (downloads the Qwen3-0.6B model, ~347 MB, on first launch; cached at `~/.chess-coach-models/`). Without the env var nothing is downloaded and the coach shows its rule-based line, as on Android and iOS, which attach no model either.
 - `./gradlew :app:wasmJsBrowserDevelopmentRun` starts the web target
 - `./gradlew :app:wasmJsBrowserDevelopmentRun` then open the page with **`?coach=1`** appended to the URL to enable the on-device Move Coach (Chrome/Edge only — requires WebGPU; loads `gemma-4-E2B-it-web.litertlm` ~2 GB from Hugging Face). Without `?coach=1` nothing is downloaded and the coach shows its rule-based line.
 - `./gradlew :app:wasmJsBrowserDevelopmentRun` # run web target
@@ -686,7 +681,6 @@ To measure performance metrics of the on-device AI integration (init times, toke
 - `./gradlew :coachApi:build` builds and tests the serialization-only wire-model module
 - `./gradlew :coachApi:publishToMavenLocal :onDeviceAi:publishToMavenLocal` publishes both AI artifacts to the local Maven cache (for local cross-repo iteration with the RN port)
 - `./gradlew :server:test` runs the cloud-AI service tests — opening explainer + position chat (Testcontainers Postgres; skips without Docker)
-- `./gradlew :litert-eval:run` runs the desktop LiteRT-LM coach runtime headlessly (prompt/model iteration without launching the app)
 - `./gradlew :server:buildCorpusIndex` packages text and opening keys into the baked index without a model (the Docker build runs it for you)
 - `./gradlew :server:seed` seeds the same corpus into Postgres for the reference implementation and its tests (needs `DATABASE_URL` + embedding model paths)
 - `./gradlew :evals:run` runs the rule-based eval harness and regenerates `evals/scorecard.md` (fails on grounding regression; includes the `local-template-chat` route: 200 scored turns, 100 cases × 2 turns, 0% grounding-drift violations)

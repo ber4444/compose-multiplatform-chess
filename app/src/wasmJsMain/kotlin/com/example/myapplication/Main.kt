@@ -63,9 +63,8 @@ fun main() {
         }
 
         // On-device Move Coach model (LiteRT-LM for Web). Gated behind ?coach=1 on the URL so
-        // the default page load isn't forced into a ~2 GB model download (gemma-4-E2B-it-web),
-        // like desktop's CHESS_ENABLE_COACH. When off no orchestrator is attached and the
-        // coach renders DeterministicCoach's line.
+        // the default page load isn't forced into a ~2 GB model download (gemma-4-E2B-it-web).
+        // When off no orchestrator is attached and the coach renders DeterministicCoach's line.
         // Requires WebGPU (Chrome/Edge); on Firefox/Safari the generator's status()
         // returns Unavailable and the orchestrator falls back to MoveCoachFallback.
         val moveCoachManager = remember {

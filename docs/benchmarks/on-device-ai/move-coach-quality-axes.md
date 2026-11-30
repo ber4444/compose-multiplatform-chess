@@ -1,5 +1,11 @@
 # Move Coach quality axes (desktop LiteRT-LM, Qwen3-0.6B-int4)
 
+> [!NOTE]
+> **Superseded by [`desktop-qwen3-coach-2026-11.md`](desktop-qwen3-coach-2026-11.md)**, which ran
+> the same model over all 100 golden cases through the shipped orchestrator with engine facts in the
+> prompt. The desktop model path and `:litert-eval` were removed after it. This page is kept for the
+> history of the reason-faithfulness and piece-type axes, which the validator has since absorbed.
+
 Status: **Measured once, on one host, and no longer describing the shipped
 Android path.** This is a 10-case slice, not a statistically powered benchmark —
 treat the numbers as a demonstrated gap, not a calibrated pass rate. Re-run

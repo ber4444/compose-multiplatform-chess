@@ -149,28 +149,6 @@ kotlin {
             implementation(libs.genai.prompt)
         }
 
-        val desktopMain by getting {
-            dependencies {
-                // LiteRT-LM Kotlin API (Google AI Edge) for desktop on-device LLM
-                // inference. Native libs are bundled in-jar for linux-x86_64,
-                // linux-aarch64, darwin-aarch64, win-x86_64 (no Intel Mac — those
-                // hosts fall back to UnsupportedTextGenerator). The model
-                // (Qwen3-0.6B-int4 .litertlm, ~347 MB) is downloaded from HuggingFace
-                // on first launch by LitertLmModelStore — NOT gemma3-270m, which is
-                // the Android/Cactus model; that HF repo became license-gated (401 on
-                // the weights), see LitertLmModelStore's KDoc. Gated behind
-                // CHESS_ENABLE_COACH=1 at the desktop entry point. Mirrors how
-                // androidMain depends on Cactus — same OnDeviceTextGenerator seam.
-                //
-                // Pinned at 0.14.0, the last version this path ran on. #189 moved it to 0.20.0
-                // unexercised, and 0.20.0 cannot work here twice over: its classes are Java 25
-                // bytecode (class file 69) that the JDK 21 launchers cannot load, and on JDK 25 its
-                // chat-template step rejects Qwen3's system message on every call. See
-                // docs/benchmarks/on-device-ai/desktop-qwen3-coach-2026-11.md.
-                implementation("com.google.ai.edge.litertlm:litertlm-jvm:0.14.0")
-            }
-        }
-
         val androidDeviceTest by getting {
             dependencies {
                 implementation(libs.androidx.test.ext.junit)

@@ -1,15 +1,21 @@
 # Desktop + Wasm model-delivery decision
 
-Status: **Decided — LiteRT-LM (Google AI Edge) ships on both, opt-in.** Desktop
-uses the `litertlm-jvm` Maven artifact (native libs bundled in-jar); Wasm uses
-`@litert-lm/core` (LiteRT-LM for Web) loaded from the jsdelivr CDN inside a module
-Web Worker. Both backends plug into the existing `OnDeviceTextGenerator` seam —
-the `DefaultAiCoachOrchestrator` → `MoveCoachManager` → `MoveCoachPanel` pipeline
-is reused unchanged. Gated behind `CHESS_ENABLE_COACH=1` (desktop env var) and
-`?coach=1` (wasm URL param). Without the gate no model downloads and the coach
-shows `DeterministicCoach`'s line, as on the phones (this file first said the panel
-stayed `Hidden`; `MoveCoachManager` has rendered the deterministic line without an
-orchestrator since Android went deterministic-only).
+Status: **Wasm — LiteRT-LM for Web ships, opt-in. Desktop — removed (2026-11).**
+
+> [!IMPORTANT]
+> **The desktop half of this page is history.** The desktop model path (`litertlm-jvm`,
+> Qwen3-0.6B-int4, `CHESS_ENABLE_COACH=1`) was removed after its first golden-set run through the
+> shipped orchestrator: it did not beat `DeterministicCoach` on truthfulness, and it had not run at
+> all since #189 moved `litertlm-jvm` to 0.20.0 (Java 25 bytecode, and a chat template that rejects
+> Qwen3's system message). See [`desktop-qwen3-coach-2026-11.md`](desktop-qwen3-coach-2026-11.md).
+> Desktop now renders `DeterministicCoach` like Android and iOS. The jar's four native libraries
+> no longer ship in every desktop package. The wasm half below is unchanged.
+
+Wasm uses `@litert-lm/core` (LiteRT-LM for Web) loaded from the jsdelivr CDN inside a module Web
+Worker, plugged into the existing `OnDeviceTextGenerator` seam — the `DefaultAiCoachOrchestrator` →
+`MoveCoachManager` → `MoveCoachPanel` pipeline is reused unchanged. Gated behind `?coach=1` (wasm URL
+param); without it the panel shows `DeterministicCoach`'s line for each move, as on every other
+platform. (The desktop build was gated the same way, by `CHESS_ENABLE_COACH=1`, until its removal.)
 
 The model differs by target because the two runtimes have different supported-model
 sets:
@@ -95,16 +101,17 @@ unsupported hosts:
   `ensureInitialized()` → `status()` returns `Error` → fallback.
 - **Model download fails / corrupt cache**: `LitertLmModelStore` re-downloads if
   the cached file is `< 10 MB`; a download exception surfaces as `Error` → fallback.
-- **Gate off** (`CHESS_ENABLE_COACH` unset / `?coach` absent): no orchestrator is
-  attached and the panel shows `DeterministicCoach`'s line, with no download.
+- **Gate off** (`?coach` absent): no orchestrator is attached, and `MoveCoachManager`
+  renders `DeterministicCoach`'s line for each assessed move. (This page used to say the panel
+  "stays `Hidden`"; that was true before the manager learned to render without a model.)
 
 ## What ships today
 
-- `LitertLmTextGenerator` (`onDeviceAi` desktopMain) — `Engine` lifecycle,
+- ~~`LitertLmTextGenerator` (`onDeviceAi` desktopMain) — `Engine` lifecycle,
   single-thread dispatcher (mirrors `CactusTextGenerator`), no-op `close` to keep
-  the model warm.
-- `LitertLmModelStore` (`onDeviceAi` desktopMain) — HF download + cache with
-  progress, atomic swap, `chess.coach.modelUrl` system-property override.
+  the model warm.~~ Removed 2026-11.
+- ~~`LitertLmModelStore` (`onDeviceAi` desktopMain) — HF download + cache with
+  progress, atomic swap, `chess.coach.modelUrl` system-property override.~~ Removed 2026-11.
 - `LitertLmWasmTextGenerator` + `LitertLmWasmInterop` (`onDeviceAi` wasmJsMain) —
   module-worker spawn from Blob URL, JSON-over-`postMessage` protocol, WebGPU
   probe, tiny hand-rolled JSON builders (no kotlinx-serialization on the hot path).
@@ -136,18 +143,16 @@ unsupported hosts:
   documented web model, but it's large. If a smaller `-web.litertlm` ships later
   (or `@litert-lm/core` expands its supported set), updating is a one-line change
   to `DEFAULT_MODEL_URL`.
-- **Measured latency / throughput** not yet captured (cold start, tok/s, TTFT) on
-  either target — fill in after the manual run.
+- **Measured latency / throughput** captured for desktop in
+  `desktop-qwen3-coach-2026-11.md`; not yet captured (cold start, tok/s, TTFT) on
+  wasm — fill in after the manual run.
 - **Module worker from Blob URL**: Chrome supports this; if a CSP blocks it, fall
   back to a static `worker.js` under `app/src/wasmJsMain/resources/llm/`
   (Stockfish static-asset pattern).
 - **litertlm-jvm pulls kotlin-reflect 2.2.21** transitively; the project is on
   Kotlin 2.3.x. Gradle resolves to the project's newer version — confirmed no
   binary incompatibility at compile time, but worth a runtime smoke test.
-- **Desktop gate ergonomics**: `CHESS_ENABLE_COACH=1` is an env var. (It once
-  mirrored a debug-only gate on Android; Android now attaches no model at all,
-  behind `MainActivity.ATTACH_MOVE_COACH = false`.) A packaged or Mac App Store build
-  launched from Finder never sees the variable, so it runs deterministically. If this
-  should be a persisted setting in the Settings screen instead, that's a follow-up —
-  it would remove the env-var friction but make the download easier to trigger
-  accidentally, and the model's quality on desktop has not been measured.
+- **Desktop gate ergonomics** (moot: the desktop path was removed in 2026-11): `CHESS_ENABLE_COACH=1` is an env var (mirrors the
+  Android `FLAG_DEBUGGABLE` debug gate). If this should be a persisted setting in
+  the Settings screen instead, that's a follow-up — it would remove the env-var
+  friction but make the download easier to trigger accidentally.
