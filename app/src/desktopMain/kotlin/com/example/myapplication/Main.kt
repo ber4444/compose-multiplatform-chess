@@ -4,6 +4,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.persistence.AppSettings
@@ -27,7 +28,26 @@ import com.example.ondeviceai.DefaultAiCoachOrchestrator
 import com.example.ondeviceai.AiRoute
 import com.example.ondeviceai.VendorRouteExecutor
 
-fun main() = application {
+/**
+ * Load ONNX Runtime's dylibs from the app bundle when the build shipped them there (macOS; see
+ * `syncDesktopFilamentBridgeResources`). Its default extracts them to a temp dir first, and inside
+ * the Mac App Store sandbox that copy is quarantined and refused by dlopen. Must run before anything
+ * touches `OrtEnvironment`; with the property unset ONNX Runtime keeps its default, so other
+ * platforms and builds without the files are unaffected.
+ */
+private fun useBundledOnnxRuntime() {
+    val resources = System.getProperty("compose.application.resources.dir")?.takeIf { it.isNotBlank() } ?: return
+    if (java.io.File(resources, System.mapLibraryName("onnxruntime")).isFile) {
+        System.setProperty("onnxruntime.native.path", resources)
+    }
+}
+
+fun main() {
+    useBundledOnnxRuntime()
+    chessApplication()
+}
+
+private fun chessApplication() = application {
     // One Settings backing store shared by AppSettings and the autosave store (Phase 2). `remember`
     // so a recomposition doesn't re-read disk mid-session.
     val settings = remember { createSettings("chess") }
@@ -87,10 +107,24 @@ fun main() = application {
         }
     }
 
+    // An installed Mac app (jpackage sets jpackage.app-version in its launcher config) opens in
+    // native full screen: its own Space, menu bar hidden until hovered. Leaving it (green button,
+    // or ctrl+cmd+F) falls back to the 800x900 window, which `./gradlew :app:run` keeps for
+    // development. Not on Linux, where full screen is borderless with no standard way out.
+    val packaged = remember {
+        System.getProperty("jpackage.app-version") != null &&
+            System.getProperty("os.name").orEmpty().startsWith("Mac")
+    }
     Window(
         onCloseRequest = ::exitApplication,
         title = "Chess",
-        state = WindowState(width = 800.dp, height = 900.dp)
+        state = remember {
+            WindowState(
+                placement = if (packaged) WindowPlacement.Fullscreen else WindowPlacement.Floating,
+                width = 800.dp,
+                height = 900.dp,
+            )
+        }
     ) {
         AppRoot(
             viewModel = viewModel,
