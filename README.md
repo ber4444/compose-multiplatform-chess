@@ -674,9 +674,9 @@ To measure performance metrics of the on-device AI integration (init times, toke
 - `./gradlew test` runs shared unit tests
 - `./gradlew :androidApp:assembleDebug :androidApp:installDebug` builds and installs the Android app
 - `./gradlew :app:run` launches the desktop app
-- `CHESS_ENABLE_COACH=1 ./gradlew :app:run` launches the desktop app **with the on-device Move Coach enabled** (downloads the Qwen3-0.6B model, ~347 MB, on first launch; cached at `~/.chess-coach-models/`). Without the env var the coach panel stays hidden; Android has no equivalent gate and attaches on all builds.
+- `CHESS_ENABLE_COACH=1 ./gradlew :app:run` launches the desktop app **with the on-device Move Coach enabled** (downloads the Qwen3-0.6B model, ~347 MB, on first launch; cached at `~/.chess-coach-models/`). Without the env var nothing is downloaded and the coach shows its rule-based line, as on Android and iOS, which attach no model either.
 - `./gradlew :app:wasmJsBrowserDevelopmentRun` starts the web target
-- `./gradlew :app:wasmJsBrowserDevelopmentRun` then open the page with **`?coach=1`** appended to the URL to enable the on-device Move Coach (Chrome/Edge only — requires WebGPU; loads `gemma-4-E2B-it-web.litertlm` ~2 GB from Hugging Face). Without `?coach=1` the coach panel stays hidden.
+- `./gradlew :app:wasmJsBrowserDevelopmentRun` then open the page with **`?coach=1`** appended to the URL to enable the on-device Move Coach (Chrome/Edge only — requires WebGPU; loads `gemma-4-E2B-it-web.litertlm` ~2 GB from Hugging Face). Without `?coach=1` nothing is downloaded and the coach shows its rule-based line.
 - `./gradlew :app:wasmJsBrowserDevelopmentRun` # run web target
 - `./gradlew :app:wasmJsBrowserDevelopmentWebpack` # build web dev bundle without dev server
 - `./gradlew :app:connectedAndroidDeviceTest` # Android UI tests (needs device/emulator)

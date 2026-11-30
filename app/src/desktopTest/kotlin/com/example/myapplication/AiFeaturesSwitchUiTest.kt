@@ -14,6 +14,8 @@ import com.example.myapplication.movecoach.MoveCoachManager
 import com.example.myapplication.persistence.AppSettings
 import com.example.myapplication.persistence.LocalAppSettings
 import com.example.myapplication.persistence.MapSettings
+import com.example.ondeviceai.createBundledRuleLookupTool
+import com.example.ondeviceai.defaultRulesQaAnswerer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -57,12 +59,15 @@ class AiFeaturesSwitchUiTest {
         val viewModel = GameViewModel()
         val coach = MoveCoachManager(viewModel)
         val appSettings = AppSettings(MapSettings())
+        // Rules survives the switch exactly where something can answer from the rulebook. Asked of
+        // the platform rather than assumed, so the test holds whether or not desktop has one.
+        val rulebookAnswers = defaultRulesQaAnswerer(createBundledRuleLookupTool()) != null
         try {
             setContent { AppRoot(viewModel = viewModel, settings = appSettings, moveCoachManager = coach) }
 
             onNodeWithTag("open_chat_button").assertExists()
             onNodeWithTag("move_coach_explain_toggle").assertExists()
-            // Desktop has no rules answerer; with AI on, Rules opens to say so.
+            // With AI on, Rules is offered even without an answerer; its screen says it is unavailable.
             onNodeWithTag("open_rules_button").assertExists()
             runOnIdle { assertTrue(viewModel.aiCoachEnabled) }
 
@@ -71,8 +76,12 @@ class AiFeaturesSwitchUiTest {
 
             onNodeWithTag("open_chat_button").assertDoesNotExist()
             onNodeWithTag("move_coach_explain_toggle").assertDoesNotExist()
-            // Off leaves Rules only where the rulebook can answer, and desktop has no answerer.
-            onNodeWithTag("open_rules_button").assertDoesNotExist()
+            // Off leaves Rules only where the rulebook can answer.
+            if (rulebookAnswers) {
+                onNodeWithTag("open_rules_button").assertExists()
+            } else {
+                onNodeWithTag("open_rules_button").assertDoesNotExist()
+            }
             // Settings and History are not AI features.
             onNodeWithTag("open_settings_button").assertExists()
             onNodeWithTag("open_history_button").assertExists()

@@ -6,8 +6,10 @@ uses the `litertlm-jvm` Maven artifact (native libs bundled in-jar); Wasm uses
 Web Worker. Both backends plug into the existing `OnDeviceTextGenerator` seam —
 the `DefaultAiCoachOrchestrator` → `MoveCoachManager` → `MoveCoachPanel` pipeline
 is reused unchanged. Gated behind `CHESS_ENABLE_COACH=1` (desktop env var) and
-`?coach=1` (wasm URL param); without the gate the coach panel stays `Hidden`
-(the pre-feature default).
+`?coach=1` (wasm URL param). Without the gate no model downloads and the coach
+shows `DeterministicCoach`'s line, as on the phones (this file first said the panel
+stayed `Hidden`; `MoveCoachManager` has rendered the deterministic line without an
+orchestrator since Android went deterministic-only).
 
 The model differs by target because the two runtimes have different supported-model
 sets:
@@ -93,9 +95,8 @@ unsupported hosts:
   `ensureInitialized()` → `status()` returns `Error` → fallback.
 - **Model download fails / corrupt cache**: `LitertLmModelStore` re-downloads if
   the cached file is `< 10 MB`; a download exception surfaces as `Error` → fallback.
-- **Gate off** (`CHESS_ENABLE_COACH` unset / `?coach` absent): managers stay
-  attached to a null orchestrator, panel stays `Hidden` — identical to pre-feature
-  behavior.
+- **Gate off** (`CHESS_ENABLE_COACH` unset / `?coach` absent): no orchestrator is
+  attached and the panel shows `DeterministicCoach`'s line, with no download.
 
 ## What ships today
 
@@ -143,7 +144,10 @@ unsupported hosts:
 - **litertlm-jvm pulls kotlin-reflect 2.2.21** transitively; the project is on
   Kotlin 2.3.x. Gradle resolves to the project's newer version — confirmed no
   binary incompatibility at compile time, but worth a runtime smoke test.
-- **Desktop gate ergonomics**: `CHESS_ENABLE_COACH=1` is an env var (mirrors the
-  Android `FLAG_DEBUGGABLE` debug gate). If this should be a persisted setting in
-  the Settings screen instead, that's a follow-up — it would remove the env-var
-  friction but make the download easier to trigger accidentally.
+- **Desktop gate ergonomics**: `CHESS_ENABLE_COACH=1` is an env var. (It once
+  mirrored a debug-only gate on Android; Android now attaches no model at all,
+  behind `MainActivity.ATTACH_MOVE_COACH = false`.) A packaged or Mac App Store build
+  launched from Finder never sees the variable, so it runs deterministically. If this
+  should be a persisted setting in the Settings screen instead, that's a follow-up —
+  it would remove the env-var friction but make the download easier to trigger
+  accidentally, and the model's quality on desktop has not been measured.
