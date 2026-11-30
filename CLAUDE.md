@@ -540,6 +540,14 @@ game is still going. The same predictor plays the Maia opponent (see *Engine arc
     `docs/maia3-model-provenance.md` and `MaiaGolden.kt` together. The platform tests fail on a hash
     drift.
   - **R8.** The LiteRT AAR ships its own consumer rules.
+  - **No foreground service, on purpose.** LiteRT 2.4.1 pulls in Play AI Delivery (for
+    `AiPackModelProvider`, which downloads models as Play AI packs), and with it Play Asset Delivery
+    and WorkManager: a `dataSync` foreground service plus `FOREGROUND_SERVICE`,
+    `FOREGROUND_SERVICE_DATA_SYNC`, `WAKE_LOCK` and `RECEIVE_BOOT_COMPLETED`. Play then wants a
+    foreground-service declaration the app has no use case for. `app/build.gradle.kts` excludes
+    `com.google.android.play:ai-delivery`. `litert-api` declares the two `FOREGROUND_SERVICE`
+    permissions itself, so `androidApp`'s manifest removes them with `tools:node="remove"`.
+    `verify<Variant>MergedManifest` fails `assemble`/`bundle`/`check` if any of them comes back.
 - **Availability.** The panel renders only when `HumanMoveExplorer.canAnswer()`, meaning a Maia
   runtime exists. A game saved without `moveRecords` shows no panel.
 
