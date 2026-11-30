@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -113,8 +114,8 @@ fun AppRoot(
     // "this build cannot answer rules questions": desktop and JS return null. Wasm answers from the
     // bundled rulebook alone.
     val ruleLookupTool = remember { createBundledRuleLookupTool() }
-    val rulesQaAnswerer = remember { defaultRulesQaAnswerer(ruleLookupTool) }
-    val rulesQaStateHolder = remember {
+    val rulesQaAnswerer = remember(ruleLookupTool) { defaultRulesQaAnswerer(ruleLookupTool) }
+    val rulesQaStateHolder = remember(rulesQaAnswerer, ruleLookupTool) {
         RulesQaStateHolder(
             rulesQaAnswerer?.let {
                 DefaultRulesQaOrchestrator(
@@ -175,6 +176,7 @@ fun AppRoot(
     ) {
         MyApplicationTheme(darkTheme = isSystemInDarkTheme()) {
             var screen by rememberSaveable { mutableStateOf(Screen.GAME) }
+            val screenStateHolder = rememberSaveableStateHolder()
             // Licences is the one screen nested under another (Settings), so back returns there.
             BackHandler(enabled = screen != Screen.GAME) {
                 screen = if (screen == Screen.LICENSES) Screen.SETTINGS else Screen.GAME
@@ -185,7 +187,7 @@ fun AppRoot(
             // SettingsScreen, applying them to the attached engine via setEngineDifficulty.
             // One effect, three collectors: the bridges share a lifetime, so they need not each
             // pay for an effect node and a coroutine launch.
-            LaunchedEffect(Unit) {
+            LaunchedEffect(settings, viewModel) {
                 launch { settings.engineDifficulty.collect { viewModel.setEngineDifficulty(it) } }
                 launch { settings.aiCoachEnabled.collect { viewModel.aiCoachEnabled = it } }
                 launch {
@@ -196,64 +198,66 @@ fun AppRoot(
                 }
             }
 
-            when (screen) {
-                Screen.GAME -> ChessApp(
-                    viewModel = viewModel,
-                    board3D = board3D,
-                    gameHistory = gameHistory,
-                    pgnSharer = pgnSharer,
-                    switchTopPadding = switchTopPadding,
-                    onOpenHistory = { screen = Screen.HISTORY },
-                    onOpenSettings = { screen = Screen.SETTINGS },
-                    // Rules costs nothing anywhere, so on the web it is hidden only when nothing can answer.
-                    onOpenRules = if (aiAssistantsEnabled || rulesQaAnswerer != null) { { screen = Screen.RULES } } else null,
-                    onOpenChat = if (aiAssistantsEnabled) { { screen = Screen.CHAT } } else null,
-                    belowBoard = belowBoard,
-                )
-                Screen.HISTORY -> if (gameHistory != null) {
-                    GameHistoryScreen(
+            screenStateHolder.SaveableStateProvider(screen.name) {
+                when (screen) {
+                    Screen.GAME -> ChessApp(
+                        viewModel = viewModel,
+                        board3D = board3D,
                         gameHistory = gameHistory,
                         pgnSharer = pgnSharer,
-                        habitsManager = habitsManager,
-                        onBack = { screen = Screen.GAME },
-                        humanMoves = humanMoveExplorer.forReview(),
-                        humanMovesBand = RatingBand.forDifficulty(opponentDifficulty),
+                        switchTopPadding = switchTopPadding,
+                        onOpenHistory = { screen = Screen.HISTORY },
+                        onOpenSettings = { screen = Screen.SETTINGS },
+                        // Rules costs nothing anywhere, so on the web it is hidden only when nothing can answer.
+                        onOpenRules = if (aiAssistantsEnabled || rulesQaAnswerer != null) { { screen = Screen.RULES } } else null,
+                        onOpenChat = if (aiAssistantsEnabled) { { screen = Screen.CHAT } } else null,
+                        belowBoard = belowBoard,
                     )
-                } else {
-                    SubScreenScaffold(title = "Game History", onBack = { screen = Screen.GAME }) {
-                        Text("Game history is unavailable.")
-                    }
-                }
-                Screen.SETTINGS -> SettingsScreen(
-                    onBack = { screen = Screen.GAME },
-                    board3D = board3D,
-                    maiaAvailable = maiaPredictor != null,
-                    onOpenLicenses = { screen = Screen.LICENSES },
-                )
-                Screen.LICENSES -> LicensesScreen(onBack = { screen = Screen.SETTINGS })
-                // RulesQaScreen reports itself unavailable when there is no answerer, so it is
-                // routed to unconditionally.
-                Screen.RULES -> RulesQaScreen(
-                    stateHolder = rulesQaStateHolder,
-                    onBack = { screen = Screen.GAME },
-                )
-                // Chat is cloud-only, so without a base URL it could only ever emit its fixed offline
-                // sentence. Say that instead of pretending the input box works.
-                Screen.CHAT -> if (cloudCoachConfigured && chatViewModel != null) {
-                    // Collected here, not at the top of AppRoot: only Chat reads the position, and a
-                    // top-level collector re-ran this whole host on every move and selection tap.
-                    val gameState by viewModel.gameState.collectAsState()
-                    ChatScreen(
-                        viewModel = chatViewModel,
-                        gameState = gameState,
-                        onBack = { screen = Screen.GAME },
-                    )
-                } else {
-                    SubScreenScaffold(title = "Position Chat", onBack = { screen = Screen.GAME }) {
-                        Text(
-                            "Position Chat needs a coach server, and this build has none configured.",
-                            modifier = Modifier.padding(16.dp),
+                    Screen.HISTORY -> if (gameHistory != null) {
+                        GameHistoryScreen(
+                            gameHistory = gameHistory,
+                            pgnSharer = pgnSharer,
+                            habitsManager = habitsManager,
+                            onBack = { screen = Screen.GAME },
+                            humanMoves = humanMoveExplorer.forReview(),
+                            humanMovesBand = RatingBand.forDifficulty(opponentDifficulty),
                         )
+                    } else {
+                        SubScreenScaffold(title = "Game History", onBack = { screen = Screen.GAME }) {
+                            Text("Game history is unavailable.")
+                        }
+                    }
+                    Screen.SETTINGS -> SettingsScreen(
+                        onBack = { screen = Screen.GAME },
+                        board3D = board3D,
+                        maiaAvailable = maiaPredictor != null,
+                        onOpenLicenses = { screen = Screen.LICENSES },
+                    )
+                    Screen.LICENSES -> LicensesScreen(onBack = { screen = Screen.SETTINGS })
+                    // RulesQaScreen reports itself unavailable when there is no answerer, so it is
+                    // routed to unconditionally.
+                    Screen.RULES -> RulesQaScreen(
+                        stateHolder = rulesQaStateHolder,
+                        onBack = { screen = Screen.GAME },
+                    )
+                    // Chat is cloud-only, so without a base URL it could only ever emit its fixed offline
+                    // sentence. Say that instead of pretending the input box works.
+                    Screen.CHAT -> if (cloudCoachConfigured && chatViewModel != null) {
+                        // Collected here, not at the top of AppRoot: only Chat reads the position, and a
+                        // top-level collector re-ran this whole host on every move and selection tap.
+                        val gameState by viewModel.gameState.collectAsState()
+                        ChatScreen(
+                            viewModel = chatViewModel,
+                            gameState = gameState,
+                            onBack = { screen = Screen.GAME },
+                        )
+                    } else {
+                        SubScreenScaffold(title = "Position Chat", onBack = { screen = Screen.GAME }) {
+                            Text(
+                                "Position Chat needs a coach server, and this build has none configured.",
+                                modifier = Modifier.padding(16.dp),
+                            )
+                        }
                     }
                 }
             }
