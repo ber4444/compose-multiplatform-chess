@@ -24,8 +24,12 @@ import androidx.compose.ui.unit.dp
 internal const val GOOGLE_PLAY_URL = "https://play.google.com/store/apps/details?id=io.github.ber4444.chess"
 internal const val TESTFLIGHT_URL = "https://testflight.apple.com/join/sXp1vXd5"
 
+/** Served by GitHub Pages from `docs/store/privacy-policy.html` on `main` (see `web-release.yml`). */
+internal const val PRIVACY_POLICY_URL = "https://ber4444.github.io/compose-multiplatform-chess/"
+
 /**
- * The web build's pointer to the mobile apps, shown under the board (`AppRoot(belowBoard = …)`).
+ * The web build's pointer to the mobile apps, shown under the board (`AppRoot(belowBoard = …)`),
+ * followed by the privacy policy, which covers the web version as well as the apps.
  *
  * The web build hides the AI assistants (`aiAssistantsEnabled = false`), so this line says where
  * they are instead of leaving them silently missing. Links open through the platform
@@ -41,11 +45,15 @@ fun MobileAppLinks(modifier: Modifier = Modifier) {
             textDecoration = TextDecoration.Underline,
         ),
     )
+    // Each link's words are joined by no-break spaces, so a narrow window wraps the line between
+    // links rather than inside one ("Privacy" at the end of a line, "policy" on the next).
     val text = buildAnnotatedString {
         append("AI coaching features are in the mobile apps: ")
-        withLink(LinkAnnotation.Url(GOOGLE_PLAY_URL, linkStyles)) { append("Google Play") }
+        withLink(LinkAnnotation.Url(GOOGLE_PLAY_URL, linkStyles)) { append(noBreak("Google Play")) }
         append(" · ")
-        withLink(LinkAnnotation.Url(TESTFLIGHT_URL, linkStyles)) { append("iOS (TestFlight)") }
+        withLink(LinkAnnotation.Url(TESTFLIGHT_URL, linkStyles)) { append(noBreak("iOS (TestFlight)")) }
+        append(" · ")
+        withLink(LinkAnnotation.Url(PRIVACY_POLICY_URL, linkStyles)) { append(noBreak("Privacy policy")) }
     }
     Text(
         text = text,
@@ -57,3 +65,5 @@ fun MobileAppLinks(modifier: Modifier = Modifier) {
             .testTag("mobile_app_links"),
     )
 }
+
+private fun noBreak(label: String): String = label.replace(' ', '\u00A0')

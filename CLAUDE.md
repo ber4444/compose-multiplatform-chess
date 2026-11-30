@@ -280,13 +280,15 @@ The **web build** goes one step further and hides the *paid* AI assistants outri
 `onOpenChat`) and builds no Opening Explainer or Chat holder. Chat and the explainer are billed per
 request on the coach server (a Gemini call each; the deployed server has `COACH_LLM_*` set), and the
 public web page is the easiest place to run that up. In their place, `belowBoard = { MobileAppLinks() }`
-puts the Google Play and TestFlight links under the board.
+puts the Google Play and TestFlight links under the board, followed by the privacy policy
+(`PRIVACY_POLICY_URL`, the GitHub Pages copy), which covers the web version too.
 
 **Phones and tablets never get the board on the web.** `index.html` runs `mobile-gate.js` before it
-fetches anything else and, on a mobile browser, shows only a static HTML page with the two store links.
-`app.js` is loaded with `import('./app.js')` on desktop browsers only, so a phone never downloads the
-~12 MB of wasm. Three details are load-bearing. The landing is plain HTML because no Kotlin runs there,
-so its URLs are copies of `GOOGLE_PLAY_URL`/`TESTFLIGHT_URL`, and `WebMobileLandingTest` keeps them in
+fetches anything else and, on a mobile browser, shows only a static HTML page with the two store
+links and the privacy policy. `app.js` is loaded with `import('./app.js')` on desktop browsers only,
+so a phone never downloads the ~12 MB of wasm. Three details are load-bearing. The landing is plain
+HTML because no Kotlin runs there, so its URLs are copies of
+`GOOGLE_PLAY_URL`/`TESTFLIGHT_URL`/`PRIVACY_POLICY_URL`, and `WebMobileLandingTest` keeps them in
 step. iPadOS Safari reports a Mac user agent, so `maxTouchPoints` is what tells an iPad from a Mac.
 And `tools/deploy_web.sh` refuses a dist that loads `app.js` from a `<script>` tag. `MobileGateTest`
 drives the real gate script in karma (`karma.config.d/mobile-gate.js`).
