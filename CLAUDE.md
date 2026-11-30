@@ -64,8 +64,12 @@ untested. The job also fails if `OpeningRetrievalGroundingTest` *skipped* rather
 `@Testcontainers(disabledWithoutDocker = true)`, so a runner without Docker would otherwise go
 green with the retrieval gate never executing.
 
-**Releases are weekly, Monday morning UTC** (`docs/mobile-releases.md`): Codemagic at 06:00, the GitHub Actions workflows at 06:23, off the hour because GitHub delays and drops top-of-hour schedules. Codemagic (`codemagic.yaml`)
-ships the mobile builds; `.github/workflows/web-release.yml` ships the web build (`tools/deploy_web.sh`
+**Releases are weekly, Monday morning UTC** (`docs/mobile-releases.md`): Codemagic at 06:00, the GitHub Actions workflows at 06:23, off the hour because GitHub delays and drops top-of-hour schedules. The mobile builds are moving
+from Codemagic (`codemagic.yaml`) to `ios-testflight.yml` and `android-play-internal.yml`, ports that
+run the same `codemagic-cli-tools` steps; Codemagic's schedules go once each port has a green upload
+(the doc's "Retiring Codemagic"). `macos-testflight.yml` ships the Mac App Store build. A PR that
+changes either of the two mobile workflow files gets a build-only run of it, since
+`workflow_dispatch` only reaches workflows already on `main`. `.github/workflows/web-release.yml` ships the web build (`tools/deploy_web.sh`
 with the `FLY_API_TOKEN` secret, then checks the live `app.js` matches the one it built) and the
 privacy policy. **The privacy policy's source is `docs/store/privacy-policy.html` on `main`.** The job
 copies it to `index.html` on the orphan `gh-pages` branch that GitHub Pages serves, also on every

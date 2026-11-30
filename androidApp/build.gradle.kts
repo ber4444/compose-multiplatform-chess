@@ -19,7 +19,8 @@ val sharedComposeAssetsDir = project(":app").layout.buildDirectory
 
 val goldenBenchAssetsDir = layout.buildDirectory.dir("generated/benchAssets").get().asFile
 
-// Codemagic injects the Play upload key. Local release builds can use
+// Release CI injects the Play upload key through the CM_* variables (Codemagic's names, kept for
+// .github/workflows/android-play-internal.yml). Local release builds can use
 // ~/key.properties or fall back to the debug key for local installs.
 val uploadKeyProperties = Properties().apply {
     val f = File(System.getProperty("user.home"), "key.properties")
@@ -32,7 +33,7 @@ val uploadKeyProperties = Properties().apply {
     if (signingVariables.values.any { providers.environmentVariable(it).isPresent }) {
         signingVariables.forEach { (property, variable) ->
             val value = providers.environmentVariable(variable).orNull
-            require(!value.isNullOrBlank()) { "$variable is required for Codemagic signing" }
+            require(!value.isNullOrBlank()) { "$variable is required for upload-key signing" }
             setProperty(property, value)
         }
     } else if (f.exists()) {
