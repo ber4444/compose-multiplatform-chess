@@ -24,7 +24,14 @@ androidx-testExtJunit = "1.3.0"
 # `com.squareup.wire:wire-runtime` to decode Perfetto trace protos, and 1.4.x pins it
 # `strictly 5.2.1`, which a constraint on our side cannot lift. 1.5.0 moves that to a plain
 # `requires 6.4.0`; the root build.gradle.kts lifts it further to a 6.4.x carrying the follow-up fix.
-benchmarkMacroJunit4 = "1.5.0"
+#
+# On 1.6.0-alpha02 rather than 1.5.0 because 1.5.0's on-device trace processor (Perfetto v56.0,
+# bundled in benchmark-common) cannot load traces from an Android 17 beta Pixel 7a: it aborts with
+# "Field state is re-introduced with different type", and StartupTimingMetric then fails with
+# "no such table: slice". Perfetto v56.1 fails the same way; v57.2+ loads the same traces, and
+# 1.6.0-alpha02 bundles v58.2. Its wire request is a plain `requires 7.0.3`. Go back to a stable
+# release once one bundles Perfetto v57 or later.
+benchmarkMacroJunit4 = "1.6.0-alpha02"
 uiautomator = "2.4.1"
 espressoDevice = "1.1.0"
 junit = "4.13.2"

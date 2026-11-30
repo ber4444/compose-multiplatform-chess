@@ -107,11 +107,10 @@ allprojects {
                     useVersion("4.5.14")
                     because("GHSA-7r82-7xv7-xcpj, XSS in Apache HttpClient")
                 }
-                // Only :macrobenchmark resolves wire, via benchmark-traceprocessor 1.5.0's plain
-                // `requires 6.4.0` (no longer the `strictly` pin 1.4.x carried, so this can lift it).
-                // The overflow left by CVE-2026-45799's incomplete fix is patched from 6.4.5; this
-                // now sits on the 7.x head, two majors above what benchmark-traceprocessor asks for.
-                // If trace parsing breaks, 6.4.7 is the last version inside the requested major.
+                // Only :macrobenchmark resolves wire, via benchmark-traceprocessor's plain `requires`
+                // (7.0.3 as of 1.6.0-alpha02; no longer the `strictly` pin 1.4.x carried, so this can
+                // lift it). The overflow left by CVE-2026-45799's incomplete fix is patched from
+                // 6.4.5; this sits on the 7.x head, inside the major benchmark-traceprocessor asks for.
                 "com.squareup.wire" -> if (requested.name.startsWith("wire-runtime")) {
                     useVersion("7.2.2")
                     because("GHSA for ByteArrayProtoReader32 length overflow, fixed in 6.4.5")
