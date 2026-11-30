@@ -5,7 +5,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Privacy policy for AI Chess Coach 3D, an Android chess app by Gabor Berenyi. No accounts, no analytics, no ads.">
+<meta name="description" content="Privacy policy for AI Chess Coach 3D, a chess app for Android, iOS, macOS and the web, by Gabor Berenyi. No accounts, no analytics, no ads.">
 <meta name="color-scheme" content="light dark">
 <title>AI Chess Coach 3D Privacy Policy</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -324,7 +324,7 @@
       </div>
       <div>
         <dt>Platform</dt>
-        <dd>Android, via Google Play<br>iOS, via TestFlight beta<br>Web, in a desktop browser</dd>
+        <dd>Android, via Google Play<br>iOS, via TestFlight beta<br>macOS, via TestFlight beta<br>Web, in a desktop browser</dd>
       </div>
       <div>
         <dt>Developer</dt>
@@ -362,13 +362,13 @@
     <p class="num">01</p>
     <h2 class="head">Information stored on your device</h2>
     <div class="body">
-      <p>The app saves the following locally, in the platform's own app storage — SharedPreferences on Android, UserDefaults on iOS, and the browser's local storage for the site on the web:</p>
+      <p>The app saves the following locally, in the platform's own app storage — SharedPreferences on Android, UserDefaults on iOS, the app's preferences inside its sandbox container on a Mac, and the browser's local storage for the site on the web:</p>
       <ul>
         <li><strong>The game in progress</strong>, so you can resume after closing the app.</li>
         <li><strong>Your game history</strong> — finished games as PGN, including result, move count, and date, the engine's assessment of each of your moves, and whether you used a hint on it, capped at the 200 most recent games. The habits on the History screen are worked out from these on your device.</li>
         <li><strong>Your settings</strong> — preferred side, opponent (Maia-3 or Stockfish), engine difficulty, 3D board on or off, AI features on or off, AI coach on or off.</li>
       </ul>
-      <p>This data is never sent to us. It is removed when you delete the app, on Android when you clear the app's data in Settings, and on the web when you clear the site's data in your browser; on iOS, <em>Offload App</em> keeps it, and only deleting the app removes it. If device backup is turned on — Android's backup to your Google account, or iCloud or computer backup on iPhone — this data is included in <strong>your own</strong> backup, which Google or Apple store under your account; we have no access to it. If you use <strong>Share PGN</strong>, the game text is handed to the app you pick — mail, messaging, a file — and that destination's own privacy terms then apply.</p>
+      <p>This data is never sent to us. It is removed when you delete the app, on Android when you clear the app's data in Settings, and on the web when you clear the site's data in your browser; on iOS, <em>Offload App</em> keeps it, and only deleting the app removes it. On a Mac, deleting the app can leave its container behind; delete the folder <code>~/Library/Containers/io.github.ber4444.chess.ios</code> as well to remove the data. If device backup is turned on — Android's backup to your Google account, iCloud or computer backup on iPhone, or Time Machine on a Mac — this data is included in <strong>your own</strong> backup, which Google or Apple store under your account; we have no access to it. If you use <strong>Share PGN</strong>, the game text is handed to the app you pick — mail, messaging, a file — and that destination's own privacy terms then apply.</p>
     </div>
   </section>
 
@@ -400,8 +400,8 @@
     <h2 class="head">On-device AI</h2>
     <div class="body">
       <p>The <strong>Move Coach</strong>, <strong>Rules Q&amp;A</strong>, and the <strong>Maia-3</strong> opponent run entirely on your device.</p>
-      <p>The <strong>Move Coach</strong> does not use an AI model on either platform: its text is computed deterministically from the chess engine's own analysis of your game. So are the habits on the History screen.</p>
-      <p><strong>Maia-3</strong>, the default opponent, is a neural network trained to play like people at a given rating. It ships inside the Android and iOS apps and runs on your device, and the History screen uses the same model to show what players at your level play in a position. It sends nothing anywhere.</p>
+      <p>The <strong>Move Coach</strong> does not use an AI model on any platform: its text is computed deterministically from the chess engine's own analysis of your game. So are the habits on the History screen.</p>
+      <p><strong>Maia-3</strong>, the default opponent, is a neural network trained to play like people at a given rating. It ships inside the Android, iOS and Mac apps and runs on your device, and the History screen uses the same model to show what players at your level play in a position. It sends nothing anywhere.</p>
       <ul>
         <li><strong>On Android</strong>, <strong>Rules Q&amp;A</strong> uses Google's <strong>ML Kit</strong> library to run Gemini Nano, Google's on-device model, through Android's AICore service on devices that support it. Your question and the answer are processed on the device and are not sent anywhere. Where the model is unavailable, Rules Q&amp;A answers directly from its bundled rulebook. Two things do involve Google:
           <ul>
@@ -410,6 +410,7 @@
           </ul>
         </li>
         <li><strong>On iOS</strong>, <strong>Rules Q&amp;A</strong> uses Apple's on-device foundation model, part of Apple Intelligence, where your iPhone supports it and Apple Intelligence is turned on (iOS 26 or later). The app uses only the model that runs on your device — not Apple's Private Cloud Compute — so these requests do not leave your iPhone. Where Apple Intelligence is unavailable, Rules Q&amp;A answers directly from its bundled rulebook.</li>
+        <li><strong>On a Mac</strong>, <strong>Rules Q&amp;A</strong> answers straight from its bundled rulebook and uses no model.</li>
       </ul>
       <p>With <strong>Use AI features</strong> switched off in Settings, Rules Q&amp;A answers from its bundled rulebook on every platform and uses no model: on Android it does not call ML Kit, so none of the diagnostics below are sent and no model download is prompted, and on iOS it does not call Apple's model. The move coach is switched off with it.</p>
       <h3>Google ML Kit diagnostics (Android only)</h3>
@@ -421,7 +422,7 @@
         <li>Identifiers: per-installation identifiers that Google says are not meant to uniquely identify a user or device, and — as Google describes its GenAI features — user, device or other identifiers.</li>
       </ul>
       <p>This goes directly from the library to Google over HTTPS; <strong>we never receive it</strong>. Google states that it does not transfer this data to third parties. It is governed by <a href="https://policies.google.com/privacy">Google's privacy policy</a>. In this app, ML Kit runs only when you use Rules Q&amp;A on Android with AI features on, so not using Rules Q&amp;A, or switching AI features off, means none of this is sent. The iOS app and the web version do not include ML Kit.</p>
-      <p>The Android and iOS apps download no AI model of their own: Maia-3 ships inside the app. Apart from the ML Kit diagnostics above, none of these on-device features sends anything anywhere.</p>
+      <p>The Android, iOS and Mac apps download no AI model of their own: Maia-3 ships inside the app. Apart from the ML Kit diagnostics above, none of these on-device features sends anything anywhere.</p>
       <p><strong>Nothing about your games is uploaded for these features</strong>, and they work with no network connection.</p>
     </div>
   </section>
@@ -459,7 +460,7 @@
           </tbody>
         </table>
       </div>
-      <p>The app never shows a permission prompt. On Android it declares only permissions that Android grants automatically at install: internet access, viewing network connections, vibration (declared by the 3D board library), and access to Android's own on-device AI service; on iOS it declares none. It does not ask for contacts, location, camera, microphone, photos, or storage access on either platform, and it has no access to them. Apart from the two Android-only rows, the connections above are the same on Android and iOS.</p>
+      <p>The app never shows a permission prompt. On Android it declares only permissions that Android grants automatically at install: internet access, viewing network connections, vibration (declared by the 3D board library), and access to Android's own on-device AI service; on iOS it declares none. It does not ask for contacts, location, camera, microphone, photos, or storage access on either platform, and it has no access to them. Apart from the two Android-only rows, the connections above are the same on Android and iOS. The Mac app makes the same connections as the iOS app and asks for no permissions either; it runs in Apple's App Sandbox, which limits it to outgoing network connections and to a file you choose yourself in a Save dialog (Share PGN).</p>
     </div>
   </section>
 
@@ -504,9 +505,9 @@
 
   <section>
     <p class="num">06</p>
-    <h2 class="head">Beta testing on iOS (TestFlight)</h2>
+    <h2 class="head">Beta testing on iOS and macOS (TestFlight)</h2>
     <div class="body">
-      <p>The iOS app is currently distributed as a beta through Apple's <a href="https://testflight.apple.com/">TestFlight</a>. Apple runs TestFlight under its own terms and <a href="https://www.apple.com/legal/privacy/">privacy policy</a>, and may make some information about your use of the beta available to us in App Store Connect:</p>
+      <p>The iOS and Mac apps are currently distributed as betas through Apple's <a href="https://testflight.apple.com/">TestFlight</a>. Apple runs TestFlight under its own terms and <a href="https://www.apple.com/legal/privacy/">privacy policy</a>, and may make some information about your use of the beta available to us in App Store Connect:</p>
       <ul>
         <li><strong>Feedback and screenshots</strong> you choose to send from TestFlight, with any comments you add.</li>
         <li><strong>Crash reports</strong>, if your device allows sharing crash data with app developers.</li>
@@ -531,7 +532,7 @@
     <div class="body">
       <p>Depending on where you live — for example under the GDPR in the EU and UK, or the CCPA/CPRA in California — you may have rights to access, correct, delete, or port your personal data, and to object to its processing. <strong>We do not hold data that identifies you</strong>, so in most cases:</p>
       <ul>
-        <li><strong>To delete everything the app stores about you</strong>, delete the app, on Android clear its data, or on the web clear the site's data in your browser. This removes your games, history, and settings permanently — we hold no copy.</li>
+        <li><strong>To delete everything the app stores about you</strong>, delete the app, on Android clear its data, on a Mac also delete its container (see section 01), or on the web clear the site's data in your browser. This removes your games, history, and settings permanently — we hold no copy.</li>
         <li><strong>To stop sending anything to our AI service or to ML Kit</strong>, switch off <em>Use AI features</em> in Settings.</li>
         <li><strong>For TestFlight feedback and crash data</strong>, contact Apple, or ask us to delete what reached App Store Connect.</li>
         <li><strong>For ML Kit diagnostics</strong> (Android), contact Google, which holds them; we never receive them.</li>

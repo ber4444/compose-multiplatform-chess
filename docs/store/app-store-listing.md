@@ -149,8 +149,8 @@ and in the generated `Info.plist`, so neither App Review nor the weekly TestFlig
 | Privacy Policy URL | `https://ber4444.github.io/compose-multiplatform-chess/` |
 | User Privacy Choices URL | leave empty |
 
-**Data collection questionnaire.** The iOS app includes no ML Kit, so the only thing that leaves
-the device is what the two cloud features send. Apple's four-part test for *optional* disclosure
+**Data collection questionnaire.** The iOS and Mac apps include no ML Kit, so the only thing that
+leaves the device is what the two cloud features send. Apple's four-part test for *optional* disclosure
 (not used for tracking, app-functionality only, infrequent and optional, typed by the user with no
 name attached) is arguably met, but the privacy policy already discloses it, so declare it and
 keep the two documents saying the same thing:
@@ -194,7 +194,7 @@ is sent. A Settings default does not count as asking.
 ```
 Weekly test build of AI Chess Coach 3D, built automatically from the main branch every Monday.
 
-Please try: a full game against the default Maia-3 opponent and one against Stockfish (Settings > Opponent), on the 3D board (orbit, zoom, tap to move) in landscape; the coach panel after your own moves; Hint; the game-over dialog (Save game, Share PGN, the Opening Explainer); History, with its habits and "what players at this level play"; the Chat and Rules screens; and in Settings, the 2D board and Use AI features switched off.
+Please try: a full game against the default Maia-3 opponent and one against Stockfish (Settings > Opponent), on the 3D board (orbit, zoom, tap or click to move); the coach panel after your own moves; Hint; the game-over dialog (Save game, Share PGN, the Opening Explainer); History, with its habits and "what players at this level play"; the Chat and Rules screens; and in Settings, the 2D board and Use AI features switched off.
 
 What to report: wrong or missing pieces on the 3D board, a tap that moves the wrong piece, a coach line that contradicts the board, an AI feature still showing with AI features off, any crash, and anything that hangs with no message. Use TestFlight's Send Feedback with a screenshot where you can.
 
@@ -206,10 +206,30 @@ there. Internal groups need no Beta App Review, so the first weekly build is vis
 soon as it finishes processing. The external group `Public` (also in `codemagic.yaml`
 `beta_groups`) goes through Beta App Review.
 
+## macOS (same record, universal purchase)
+
+Since #204, `macos-testflight.yml` uploads a Mac build every Monday as the macOS platform of this
+record, to the `Internal Testing` group only. It is the desktop app, packaged for the App Sandbox
+([`docs/mobile-releases.md`](../mobile-releases.md#macos-testflight-github-actions)).
+
+- **Shared with iOS, nothing to add:** App Information (name, subtitle, categories, content
+  rights), age rating, pricing, the privacy policy URL, and **App Privacy**. Its answers do not
+  change: the Mac app sends the same two cloud requests as the iPhone, has no ML Kit, and collects
+  nothing else. The privacy policy lists macOS and its sandbox container.
+- **TestFlight test information is shared too**, which is why the text above says "tap or click".
+- **The macOS version page has its own** promotional text, description, keywords and screenshots,
+  needed only when a Mac version is submitted for review. Use the iOS text with two changes, both
+  because the Mac app has no on-device model: in the Rules Q&A bullet, replace the Apple
+  Intelligence sentence with "The app answers straight from its bundled rulebook", and make the
+  privacy bullet "Maia-3 and rules Q&A run on your Mac, with no AI model download".
+- **How the Mac app differs**, for review notes: Stockfish ships inside the bundle (the sandbox
+  only runs binaries there), the app opens in full screen, Share PGN is a Save dialog, and the
+  move coach is rule-based, as on the phones.
+
 ## When the app goes to the App Store
 
-Two places still say TestFlight: the privacy policy's platform line ("iOS, via TestFlight beta")
-and its §06 beta section. Update [`privacy-policy.html`](privacy-policy.html) the same day the version is released,
+Two places still say TestFlight: the privacy policy's platform lines ("iOS, via TestFlight beta",
+and "macOS, via TestFlight beta" for the Mac) and its §06 beta section. Update [`privacy-policy.html`](privacy-policy.html) the same day the version is released,
 and set `submit_to_app_store` in `codemagic.yaml` deliberately rather than by default — a weekly
 build should keep landing in TestFlight, not in review.
 
