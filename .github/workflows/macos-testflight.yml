@@ -15,7 +15,11 @@ name: macOS TestFlight
 #     an RSA private key; the Mac certificates are created for it on the first run and reused after
 on:
   schedule:
-    - cron: '0 6 * * 1' # Mondays 06:00 UTC, the same slot as the Codemagic mobile releases
+    # Mondays 06:23 UTC, just after the Codemagic mobile releases. Off the hour on purpose: GitHub
+    # delays scheduled runs under load and drops some, and the top of the hour is its busiest
+    # time. The first Monday at 06:00 never ran, and this repository's 07:00 nightly starts
+    # 8-12 hours late.
+    - cron: '23 6 * * 1'
   workflow_dispatch:
     inputs:
       upload:
@@ -128,17 +132,23 @@ jobs:
           installer_identity="$(identity '3rd Party Mac Developer Installer')"
           [[ -n "$app_identity" && -n "$installer_identity" ]] || { security find-identity -v "$KEYCHAIN"; echo "::error::Mac signing identities missing"; exit 1; }
 
+          # fetch-signing-files saves profiles where Xcode 16+ keeps them; older tool versions used
+          # the MobileDevice directory. Look in both.
+          profile_dirs=("$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" "$HOME/Library/MobileDevice/Provisioning Profiles")
           profile_for() { # the downloaded Mac App Store profile whose app ID is TEAMID.<bundle id>
-            for p in "$HOME/Library/MobileDevice/Provisioning Profiles/"*.provisionprofile; do
-              security cms -D -i "$p" > "$RUNNER_TEMP/profile.plist"
-              id="$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.application-identifier' "$RUNNER_TEMP/profile.plist" 2>/dev/null || true)"
-              # Exact match after the team prefix: the runtime's ID ends in the app's ID too.
-              if [[ "${id#*.}" == "$1" ]]; then echo "$p"; return; fi
+            shopt -s nullglob
+            for dir in "${profile_dirs[@]}"; do
+              for p in "$dir"/*.provisionprofile; do
+                security cms -D -i "$p" > "$RUNNER_TEMP/profile.plist"
+                id="$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.application-identifier' "$RUNNER_TEMP/profile.plist" 2>/dev/null || true)"
+                # Exact match after the team prefix: the runtime's ID ends in the app's ID too.
+                if [[ "${id#*.}" == "$1" ]]; then echo "$p"; return; fi
+              done
             done
           }
           found_app_profile="$(profile_for "$BUNDLE_ID")"
           found_runtime_profile="$(profile_for "$RUNTIME_BUNDLE_ID")"
-          [[ -n "$found_app_profile" && -n "$found_runtime_profile" ]] || { ls -la "$HOME/Library/MobileDevice/Provisioning Profiles/"; echo "::error::Mac App Store profiles missing"; exit 1; }
+          [[ -n "$found_app_profile" && -n "$found_runtime_profile" ]] || { ls -la "${profile_dirs[@]}" || true; echo "::error::Mac App Store profiles missing"; exit 1; }
           # jpackage embeds the app's profile under its own file name, and codesign only accepts it
           # in Contents/ as embedded.provisionprofile.
           mkdir -p "$RUNNER_TEMP/profiles"

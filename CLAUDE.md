@@ -65,7 +65,7 @@ untested. The job also fails if `OpeningRetrievalGroundingTest` *skipped* rather
 `@Testcontainers(disabledWithoutDocker = true)`, so a runner without Docker would otherwise go
 green with the retrieval gate never executing.
 
-**Releases are weekly, Monday 06:00 UTC** (`docs/mobile-releases.md`). Codemagic (`codemagic.yaml`)
+**Releases are weekly, Monday morning UTC** (`docs/mobile-releases.md`): Codemagic at 06:00, the GitHub Actions workflows at 06:23, off the hour because GitHub delays and drops top-of-hour schedules. Codemagic (`codemagic.yaml`)
 ships the mobile builds; `.github/workflows/web-release.yml` ships the web build (`tools/deploy_web.sh`
 with the `FLY_API_TOKEN` secret, then checks the live `app.js` matches the one it built) and the
 privacy policy. **The privacy policy's source is `docs/store/privacy-policy.html` on `main`.** The job
