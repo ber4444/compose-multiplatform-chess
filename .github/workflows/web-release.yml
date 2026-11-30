@@ -8,8 +8,9 @@ name: Weekly web release
 #                     both store listings point at).
 on:
   schedule:
-    # Monday 06:00 UTC, the same time as the Codemagic android-release and ios-release schedules.
-    - cron: '0 6 * * 1'
+    # Monday 06:23 UTC, just after the Codemagic android-release and ios-release schedules. Off
+    # the hour for the reason in macos-testflight.yml: GitHub delays and drops top-of-hour runs.
+    - cron: '23 6 * * 1'
   workflow_dispatch:
   # A policy edit goes live when it merges, as it did when gh-pages was edited by hand. A push
   # runs only the privacy-policy job; the web bundle ships weekly or on demand.
