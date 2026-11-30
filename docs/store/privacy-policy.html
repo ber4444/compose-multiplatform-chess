@@ -324,7 +324,7 @@
       </div>
       <div>
         <dt>Platform</dt>
-        <dd>Android, via Google Play<br>iOS, via TestFlight beta</dd>
+        <dd>Android, via Google Play<br>iOS, via TestFlight beta<br>Web, in a desktop browser</dd>
       </div>
       <div>
         <dt>Developer</dt>
@@ -340,7 +340,7 @@
       </div>
       <div>
         <dt>Effective &middot; last updated</dt>
-        <dd>13 November 2026</dd>
+        <dd>29 November 2026</dd>
       </div>
     </dl>
   </header>
@@ -350,10 +350,11 @@
     <p class="lede">AI Chess Coach 3D is free. It has no purchases, no accounts, no sign-in, no advertising, and we have added no analytics or crash-reporting SDKs. Your games, settings, and history are stored on your device and are never uploaded.</p>
     <p>Two things leave your device, and only in the situations described below:</p>
     <ol class="exceptions">
-      <li><strong>The two cloud AI features</strong> — Opening Explainer and Position Chat. These send the chess position you are looking at and, for chat, the question you type.</li>
+      <li><strong>The two cloud AI features</strong> — Opening Explainer and Position Chat. These send the chess position and, for chat, the question you type.</li>
       <li><strong>Google ML Kit diagnostics, on Android only.</strong> When you use Rules Q&amp;A on Android, Google's on-device AI library reports diagnostics about its own operation to Google. Your question and the answer are not part of it.</li>
     </ol>
-    <p>Everything else — the chess engine, the 3D board, the move coach, the game summary, and the answering itself in rules Q&amp;A — runs on your device.</p>
+    <p>Everything else — the chess engine, the Maia-3 opponent, the 3D board, the move coach, and the answering itself in rules Q&amp;A — runs on your device. The web version has neither of the two exceptions, but it loads its 3D renderer and the Maia-3 model from public file hosts; <a href="#web">section 05</a> lists them.</p>
+    <p><strong>You can turn the AI features off.</strong> Switch off <em>Use AI features</em> in Settings and the app removes the Opening Explainer, Position Chat and the move coach, and answers rules questions straight from its bundled rulebook. With it off the app sends nothing to our AI service, and Rules Q&amp;A no longer uses ML Kit. Playing, hints, your history and your opponent are not affected.</p>
     <p>The app is open source. If you would rather read the code than take our word for any of this, it is all <a href="https://github.com/ber4444/compose-multiplatform-chess">on GitHub</a>.</p>
   </div>
 
@@ -361,13 +362,13 @@
     <p class="num">01</p>
     <h2 class="head">Information stored on your device</h2>
     <div class="body">
-      <p>The app saves the following locally, in the platform's own app storage — SharedPreferences on Android, UserDefaults on iOS:</p>
+      <p>The app saves the following locally, in the platform's own app storage — SharedPreferences on Android, UserDefaults on iOS, and the browser's local storage for the site on the web:</p>
       <ul>
         <li><strong>The game in progress</strong>, so you can resume after closing the app.</li>
-        <li><strong>Your game history</strong> — finished games as PGN, including result, move count, and date, capped at the 200 most recent games.</li>
-        <li><strong>Your settings</strong> — preferred side, engine difficulty, 3D board on or off, AI coach on or off.</li>
+        <li><strong>Your game history</strong> — finished games as PGN, including result, move count, and date, the engine's assessment of each of your moves, and whether you used a hint on it, capped at the 200 most recent games. The habits on the History screen are worked out from these on your device.</li>
+        <li><strong>Your settings</strong> — preferred side, opponent (Maia-3 or Stockfish), engine difficulty, 3D board on or off, AI features on or off, AI coach on or off.</li>
       </ul>
-      <p>This data is never sent to us. It is removed when you delete the app, or on Android when you clear the app's data in Settings; on iOS, <em>Offload App</em> keeps it, and only deleting the app removes it. If device backup is turned on — Android's backup to your Google account, or iCloud or computer backup on iPhone — this data is included in <strong>your own</strong> backup, which Google or Apple store under your account; we have no access to it. If you use <strong>Share PGN</strong>, the game text is handed to the app you pick — mail, messaging, a file — and that destination's own privacy terms then apply.</p>
+      <p>This data is never sent to us. It is removed when you delete the app, on Android when you clear the app's data in Settings, and on the web when you clear the site's data in your browser; on iOS, <em>Offload App</em> keeps it, and only deleting the app removes it. If device backup is turned on — Android's backup to your Google account, or iCloud or computer backup on iPhone — this data is included in <strong>your own</strong> backup, which Google or Apple store under your account; we have no access to it. If you use <strong>Share PGN</strong>, the game text is handed to the app you pick — mail, messaging, a file — and that destination's own privacy terms then apply.</p>
     </div>
   </section>
 
@@ -375,21 +376,22 @@
     <p class="num">02</p>
     <h2 class="head">Cloud AI features</h2>
     <div class="body">
-      <p>Two features send data to our AI service, which runs on <a href="https://fly.io/legal/privacy-policy/">Fly.io</a>.</p>
-      <p><strong>Opening Explainer</strong> — after a game ends, sends the board position (FEN), the first 20 moves in standard notation, and the opening's ECO code.</p>
-      <p><strong>Position Chat</strong> — sends the same position data, your recent messages in that conversation (bounded to the last several turns), and the message you type, which is limited to 500 characters.</p>
+      <p>Two features send data to our AI service, which runs on <a href="https://fly.io/legal/privacy-policy/">Fly.io</a>. Neither is part of the web version.</p>
+      <p><strong>Opening Explainer</strong> — runs <strong>automatically when a game ends</strong>, without a tap, and sends the final board position (FEN) and the game's first 20 moves in standard notation.</p>
+      <p><strong>Position Chat</strong> — runs when you send a message on the Chat screen. It sends the board position, your recent messages in that conversation (bounded to the last several turns), and the message you type, which is limited to 500 characters.</p>
       <h3>What this means in practice</h3>
       <ul>
         <li>These requests carry <strong>chess data and your typed question only</strong>. The app does not attach a user ID, account data, device identifier, advertising ID, or location to them.</li>
-        <li>Your <strong>IP address</strong> reaches our server as an unavoidable part of any internet request. We use it only for short-term rate limiting — held in memory for a rolling 60-second window, never written to a database, never used to build a profile.</li>
-        <li>The service has no database: the chess opening reference corpus the answers are drawn from is built into the server itself. <strong>No user request is stored.</strong> Server logs record errors for reliability purposes; they are not used to profile users and are retained only briefly.</li>
+        <li>Your <strong>IP address</strong> reaches our server as an unavoidable part of any internet request. We use it only for rate limiting — a per-address count over a 60-second window, held in memory, never written to disk or a database, never used to build a profile, and gone when the server restarts.</li>
+        <li>The service has no database: the chess opening reference corpus the answers are drawn from is built into the server itself. <strong>Requests are not stored.</strong> Server logs record errors for reliability purposes. When the model's answer fails our validation, the log line includes up to the first 400 characters of the rejected answer, which can repeat part of your question. Logs are not used to profile users and are retained only briefly.</li>
       </ul>
       <p class="note"><strong>Please do not type personal information into the chat box.</strong> It is a free-text field, so anything you write there is sent to our service and on to the model provider named below. Keep it to chess.</p>
       <h3>Third-party language model</h3>
       <p>To compose the wording of an answer, our service forwards the position and your question to <strong>Google's Gemini API</strong>, which generates the response text. We use the API's <strong>paid tier</strong>, through a Cloud project with active billing. Under the <a href="https://ai.google.dev/gemini-api/terms">Gemini API terms</a> for paid services, Google <strong>does not use prompts or responses to improve or train its models</strong>, and processes them as a data processor under its Data Processing Addendum. The human review Google applies to its free tier does not apply to paid requests, and we do not use the free tier.</p>
       <p>Google does, however, <strong>log prompts and responses for a limited period</strong> — solely to detect and prevent abuse of its usage policy, and for any legally required disclosure. That logging happens on Google's systems; it is not visible to us and we never receive it. Google states this data may be stored or cached in any country where it maintains facilities. See also <a href="https://policies.google.com/privacy">Google's privacy policy</a>.</p>
       <p>If the model is unavailable or its answer fails our validation, the app falls back to text composed from our own reference corpus, and nothing further is sent.</p>
-      <p>These features are optional: they only run when you open the Chat screen or ask for an opening explanation.</p>
+      <h3>Turning them off</h3>
+      <p>Both features are optional. Switch off <strong>Use AI features</strong> in Settings and the Opening Explainer no longer runs when a game ends, the Chat screen is removed, and the app sends nothing to our service. A request already on its way when you switch it off is not recalled.</p>
     </div>
   </section>
 
@@ -397,17 +399,19 @@
     <p class="num">03</p>
     <h2 class="head">On-device AI</h2>
     <div class="body">
-      <p>The <strong>Move Coach</strong>, <strong>Game Summary</strong>, and <strong>Rules Q&amp;A</strong> features run entirely on your device.</p>
-      <p>The <strong>Move Coach</strong> does not use an AI model on either platform: its text is computed deterministically from the chess engine's own analysis of your game.</p>
+      <p>The <strong>Move Coach</strong>, <strong>Rules Q&amp;A</strong>, and the <strong>Maia-3</strong> opponent run entirely on your device.</p>
+      <p>The <strong>Move Coach</strong> does not use an AI model on either platform: its text is computed deterministically from the chess engine's own analysis of your game. So are the habits on the History screen.</p>
+      <p><strong>Maia-3</strong>, the default opponent, is a neural network trained to play like people at a given rating. It ships inside the Android and iOS apps and runs on your device, and the History screen uses the same model to show what players at your level play in a position. It sends nothing anywhere.</p>
       <ul>
-        <li><strong>On Android</strong>, <strong>Game Summary</strong> is computed the same deterministic way. <strong>Rules Q&amp;A</strong> uses Google's <strong>ML Kit</strong> library to run Gemini Nano, Google's on-device model, through Android's AICore service on devices that support it. Your question and the answer are processed on the device and are not sent anywhere. Where the model is unavailable, Rules Q&amp;A answers directly from its bundled rulebook. Two things do involve Google:
+        <li><strong>On Android</strong>, <strong>Rules Q&amp;A</strong> uses Google's <strong>ML Kit</strong> library to run Gemini Nano, Google's on-device model, through Android's AICore service on devices that support it. Your question and the answer are processed on the device and are not sent anywhere. Where the model is unavailable, Rules Q&amp;A answers directly from its bundled rulebook. Two things do involve Google:
           <ul>
             <li>Each time Rules Q&amp;A runs, ML Kit checks whether the model is available — and, where it is, generates the answer — and reports <strong>diagnostics</strong> about those calls to Google, as described below.</li>
             <li>On a supported device that does not have the model yet, a Rules Q&amp;A question can prompt Android's AICore service to <strong>download Gemini Nano</strong> from Google. That download is made by Android itself, under Google's terms.</li>
           </ul>
         </li>
-        <li><strong>On iOS</strong>, <strong>Game Summary</strong> and <strong>Rules Q&amp;A</strong> use Apple's on-device foundation model, part of Apple Intelligence, where your iPhone supports it and Apple Intelligence is turned on (iOS 26 or later). The app uses only the model that runs on your device — not Apple's Private Cloud Compute — so these requests do not leave your iPhone. Where Apple Intelligence is unavailable, Game Summary is not offered and Rules Q&amp;A answers directly from its bundled rulebook.</li>
+        <li><strong>On iOS</strong>, <strong>Rules Q&amp;A</strong> uses Apple's on-device foundation model, part of Apple Intelligence, where your iPhone supports it and Apple Intelligence is turned on (iOS 26 or later). The app uses only the model that runs on your device — not Apple's Private Cloud Compute — so these requests do not leave your iPhone. Where Apple Intelligence is unavailable, Rules Q&amp;A answers directly from its bundled rulebook.</li>
       </ul>
+      <p>With <strong>Use AI features</strong> switched off in Settings, Rules Q&amp;A answers from its bundled rulebook on every platform and uses no model: on Android it does not call ML Kit, so none of the diagnostics below are sent and no model download is prompted, and on iOS it does not call Apple's model. The move coach is switched off with it.</p>
       <h3>Google ML Kit diagnostics (Android only)</h3>
       <p>ML Kit is a Google library built into the Android app, and Google collects the following from it for its own diagnostics and usage analytics of ML Kit, as Google describes in its <a href="https://developers.google.com/ml-kit/android-data-disclosure">ML Kit data disclosure</a>:</p>
       <ul>
@@ -416,8 +420,8 @@
         <li>The configured languages.</li>
         <li>Identifiers: per-installation identifiers that Google says are not meant to uniquely identify a user or device, and — as Google describes its GenAI features — user, device or other identifiers.</li>
       </ul>
-      <p>This goes directly from the library to Google over HTTPS; <strong>we never receive it</strong>. Google states that it does not transfer this data to third parties. It is governed by <a href="https://policies.google.com/privacy">Google's privacy policy</a>. In this app, ML Kit runs only when you use Rules Q&amp;A on Android, so not using Rules Q&amp;A means none of this is sent. The iOS app does not include ML Kit.</p>
-      <p>The app downloads no AI model of its own. Apart from the ML Kit diagnostics above, none of these on-device features sends anything anywhere.</p>
+      <p>This goes directly from the library to Google over HTTPS; <strong>we never receive it</strong>. Google states that it does not transfer this data to third parties. It is governed by <a href="https://policies.google.com/privacy">Google's privacy policy</a>. In this app, ML Kit runs only when you use Rules Q&amp;A on Android with AI features on, so not using Rules Q&amp;A, or switching AI features off, means none of this is sent. The iOS app and the web version do not include ML Kit.</p>
+      <p>The Android and iOS apps download no AI model of their own: Maia-3 ships inside the app. Apart from the ML Kit diagnostics above, none of these on-device features sends anything anywhere.</p>
       <p><strong>Nothing about your games is uploaded for these features</strong>, and they work with no network connection.</p>
     </div>
   </section>
@@ -434,7 +438,7 @@
           <tbody>
             <tr>
               <td>Our AI service on Fly.io</td>
-              <td>You use Opening Explainer or Position Chat</td>
+              <td>A game ends (Opening Explainer), or you send a chat message. Never with AI features off</td>
               <td>Position and your typed message; IP address</td>
             </tr>
             <tr>
@@ -444,12 +448,12 @@
             </tr>
             <tr>
               <td>Google ML Kit (Android only)</td>
-              <td>You use Rules Q&amp;A</td>
+              <td>You use Rules Q&amp;A with AI features on</td>
               <td>The diagnostics and identifiers listed in section 03; not your question or the answer</td>
             </tr>
             <tr>
               <td>Android's AICore service (Google), Android only</td>
-              <td>A Rules Q&amp;A question on a supported device that lacks the model</td>
+              <td>A Rules Q&amp;A question, with AI features on, on a supported device that lacks the model</td>
               <td>A model download made by Android itself, under Google's terms</td>
             </tr>
           </tbody>
@@ -459,8 +463,47 @@
     </div>
   </section>
 
-  <section>
+  <section id="web">
     <p class="num">05</p>
+    <h2 class="head">The web version</h2>
+    <div class="body">
+      <p>A version of the app runs in desktop web browsers at <a href="https://compose-chess-web.fly.dev/">compose-chess-web.fly.dev</a>. A phone or tablet that opens the page is shown links to the store apps instead and downloads nothing else.</p>
+      <p>The web version has no Opening Explainer or Position Chat, and its Rules Q&amp;A answers from the bundled rulebook with no model, so it sends nothing to our AI service, to Google's Gemini API, or to ML Kit. It stores your game, history and settings in your browser, as section 01 describes. The page does load the following files from public hosts:</p>
+      <div class="scroller">
+        <table>
+          <thead>
+            <tr><th scope="col">Host</th><th scope="col">When</th><th scope="col">What it serves</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>compose-chess-web.fly.dev (Fly.io)</td>
+              <td>You open the page</td>
+              <td>The page itself. Its web server keeps no access log</td>
+            </tr>
+            <tr>
+              <td>unpkg.com</td>
+              <td>The 3D board is shown (the default)</td>
+              <td>The 3D renderer, Filament</td>
+            </tr>
+            <tr>
+              <td>cdn.jsdelivr.net</td>
+              <td>Maia-3 first plays a move, or the History screen first asks it</td>
+              <td>The model runtime, LiteRT.js</td>
+            </tr>
+            <tr>
+              <td>huggingface.co</td>
+              <td>The same moment</td>
+              <td>The Maia-3 model file, about 6 MB</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>These are ordinary file downloads. Like any website, each host sees your IP address and your browser's standard request headers, and handles them under its own privacy policy. Nothing about your games is sent to them. A developer-only option, which nothing on the page links to, also downloads an on-device language model from huggingface.co and its runtime from cdn.jsdelivr.net.</p>
+    </div>
+  </section>
+
+  <section>
+    <p class="num">06</p>
     <h2 class="head">Beta testing on iOS (TestFlight)</h2>
     <div class="body">
       <p>The iOS app is currently distributed as a beta through Apple's <a href="https://testflight.apple.com/">TestFlight</a>. Apple runs TestFlight under its own terms and <a href="https://www.apple.com/legal/privacy/">privacy policy</a>, and may make some information about your use of the beta available to us in App Store Connect:</p>
@@ -475,7 +518,7 @@
   </section>
 
   <section>
-    <p class="num">06</p>
+    <p class="num">07</p>
     <h2 class="head">Children</h2>
     <div class="body">
       <p>AI Chess Coach 3D is not directed at children under 13, or the equivalent minimum age in your country, and we do not knowingly collect personal information from children. Since we receive no identifying information at all, there is nothing for us to delete on request.</p>
@@ -483,12 +526,13 @@
   </section>
 
   <section>
-    <p class="num">07</p>
+    <p class="num">08</p>
     <h2 class="head">Your rights</h2>
     <div class="body">
       <p>Depending on where you live — for example under the GDPR in the EU and UK, or the CCPA/CPRA in California — you may have rights to access, correct, delete, or port your personal data, and to object to its processing. <strong>We do not hold data that identifies you</strong>, so in most cases:</p>
       <ul>
-        <li><strong>To delete everything the app stores about you</strong>, delete the app, or on Android clear its data. This removes your games, history, and settings permanently — we hold no copy.</li>
+        <li><strong>To delete everything the app stores about you</strong>, delete the app, on Android clear its data, or on the web clear the site's data in your browser. This removes your games, history, and settings permanently — we hold no copy.</li>
+        <li><strong>To stop sending anything to our AI service or to ML Kit</strong>, switch off <em>Use AI features</em> in Settings.</li>
         <li><strong>For TestFlight feedback and crash data</strong>, contact Apple, or ask us to delete what reached App Store Connect.</li>
         <li><strong>For ML Kit diagnostics</strong> (Android), contact Google, which holds them; we never receive them.</li>
         <li><strong>For anything else</strong>, <a href="https://github.com/ber4444/compose-multiplatform-chess/issues">open an issue</a> and we will respond within the period your local law requires. The issue tracker is <strong>public</strong> — please do not post personal details in it.</li>
@@ -499,7 +543,7 @@
   </section>
 
   <section>
-    <p class="num">08</p>
+    <p class="num">09</p>
     <h2 class="head">Retention</h2>
     <div class="body">
       <div class="scroller">
@@ -508,13 +552,13 @@
             <tr><th scope="col">Data</th><th scope="col">Kept for</th></tr>
           </thead>
           <tbody>
-            <tr><td>Games, history, settings</td><td>Until you delete them or uninstall the app — stored only on your device</td></tr>
+            <tr><td>Games, history, settings</td><td>Until you delete them or uninstall the app — stored only on your device, or on the web only in your browser</td></tr>
             <tr><td>ML Kit diagnostics (Android)</td><td>Held by Google under its own policies; never received by us</td></tr>
             <tr><td>TestFlight feedback, crash reports and usage data</td><td>Held by Apple in App Store Connect under Apple's own retention rules</td></tr>
             <tr><td>Cloud AI requests</td><td>Not stored. Processed in memory to produce the answer, then discarded</td></tr>
             <tr><td>Abuse-detection logs at Google</td><td>A limited period set by Google, for enforcing its usage policy and legal disclosure only — see section 02</td></tr>
-            <tr><td>Rate-limiting IP counters</td><td>A rolling 60-second window, in memory only</td></tr>
-            <tr><td>Server error logs</td><td>A short operational period, then rotated out</td></tr>
+            <tr><td>Rate-limiting IP counters</td><td>Counted over a 60-second window, in memory only; gone when the server restarts</td></tr>
+            <tr><td>Server error logs</td><td>A short operational period, then rotated out. A line about a rejected answer includes up to 400 characters of it — see section 02</td></tr>
           </tbody>
         </table>
       </div>
@@ -522,15 +566,15 @@
   </section>
 
   <section>
-    <p class="num">09</p>
+    <p class="num">10</p>
     <h2 class="head">Security</h2>
     <div class="body">
-      <p>Traffic to our AI service and to the Gemini API, and ML Kit's diagnostics to Google, use HTTPS. Requests to the AI service are size-limited and rate-limited. Because the app stores no credentials and holds no account, there is no login to compromise. No system is perfectly secure, but the amount of data at risk here is deliberately kept near zero.</p>
+      <p>Traffic to our AI service and to the Gemini API, ML Kit's diagnostics to Google, and every file the web version loads use HTTPS. Requests to the AI service are size-limited and rate-limited. Because the app stores no credentials and holds no account, there is no login to compromise. No system is perfectly secure, but the amount of data at risk here is deliberately kept near zero.</p>
     </div>
   </section>
 
   <section>
-    <p class="num">10</p>
+    <p class="num">11</p>
     <h2 class="head">Changes to this policy</h2>
     <div class="body">
       <p>If we change how the app handles data, we will update this page and the "last updated" date above. Material changes will be noted in the app's release notes. Continuing to use the app after a change means you accept the revised policy.</p>
@@ -538,7 +582,7 @@
   </section>
 
   <section>
-    <p class="num">11</p>
+    <p class="num">12</p>
     <h2 class="head">Contact</h2>
     <div class="body">
       <p>Questions about this policy or about your data: <a href="https://github.com/ber4444/compose-multiplatform-chess/issues">open an issue on GitHub</a>. The tracker is public, so please do not include personal details.</p>

@@ -1,25 +1,39 @@
 # App Store Connect — source of truth
 
-Paste-ready text for App Store Connect app 6834273668 (`io.github.ber4444.chess.ios`). Drafted
-2026-11-13 against `main` at `7d3d2b19`. The record today has version 1.0 in *Prepare for
-Submission* with no description, keywords, support URL, screenshots, category, age rating, content
-rights, privacy policy URL or privacy labels, and TestFlight has no builds and empty test
-information. The weekly Codemagic workflow only uploads a build; everything below is filled in by
-hand, once.
+Paste-ready text for App Store Connect app 6834273668 (`io.github.ber4444.chess.ios`). First drafted
+2026-11-13 against `main` at `7d3d2b19`, when the record had version 1.0 in *Prepare for
+Submission* with every field below empty; those fields were filled in by hand that day. The weekly
+Codemagic workflow only uploads a build, so a change here has to be pasted into the console by hand.
+
+Reviewed again 2026-11-29 against `30ed4521` plus the Settings → *Use AI features* switch. Re-paste
+the promotional text, description, keywords, review notes and TestFlight description. What changed
+since the 13 November text, and why:
+
+- **Game Summary is gone** — from the description, the App Review notes and the TestFlight text.
+  Its button was removed from the game-over dialog on 2026-11-06 (#168), before the first draft, so
+  review was being told to look for a button that does not exist.
+- **Maia-3 is named, as the default opponent** (#181), with the History screen's habits (#136) and
+  "what players at this level play" (#181). Content rights now list Maia-3, which is AGPL-3.0.
+- **The AI features switch** is in the description, the review notes and the TestFlight text.
+- **The opening explainer says when it runs** — on its own when a game ends.
+- **`puzzle` left the keywords.** The app has no puzzles (habits list practice positions as text, with
+  no board to solve them on), and guideline 2.3.7 asks keywords to describe the app. `maia` took its
+  place.
+- **Export compliance is done** — see that paragraph below.
 
 Differences from the [Play listing](google-play-listing.md), all because the iOS build is a
-different app: there is no ML Kit, Game Summary and Rules Q&A use Apple's on-device model where
-Apple Intelligence is available, and the hint/coach/engine are otherwise identical.
+different app: there is no ML Kit, Rules Q&A uses Apple's on-device model where Apple Intelligence
+is available, and the hint/coach/engine/Maia are otherwise identical.
 
 ## App Information
 
 | Field | Value |
 | --- | --- |
 | Name (30) | `AI Chess Coach 3D` (unchanged) |
-| Subtitle (30) | `Play Stockfish. Learn why.` |
+| Subtitle (30) | `Play Stockfish. Learn why.` (unchanged; Stockfish is still one tap away in Settings) |
 | Primary category | Games → Board |
 | Secondary category | Education |
-| Content rights | *Yes, it contains third-party content and I have the rights.* The opening reference is Lichess's CC0 `chess-openings`, the rules corpus is adapted from Wikibooks (CC BY-SA), Stockfish is GPL; all are attributed in Settings → Open-source licences. |
+| Content rights | *Yes, it contains third-party content and I have the rights.* The opening reference is Lichess's CC0 `chess-openings`, the rules corpus is adapted from Wikibooks (CC BY-SA), Stockfish is GPL, and the Maia-3 model (University of Toronto CSSLab) is AGPL-3.0; all are attributed in Settings → Open-source licences. |
 | License agreement | Apple's standard EULA (already set) |
 | Pricing and Availability | Free, all territories |
 
@@ -39,7 +53,7 @@ Expected result: 4+ everywhere.
 **Promotional text** (170) — can be changed without a new build:
 
 ```
-Free and open source. Play Stockfish on a 3D board and get a plain-language explanation of every move you make — computed from the engine's own analysis.
+Free and open source. Play a human-like AI or Stockfish on a 3D board, with a plain-language explanation of every move you make, from the engine's own analysis.
 ```
 
 **Description** (4,000):
@@ -47,10 +61,10 @@ Free and open source. Play Stockfish on a 3D board and get a plain-language expl
 ```
 Play chess on a real 3D board — and find out why each of your moves worked, or didn't.
 
-AI Chess Coach 3D pairs a full-strength chess engine with coaching that explains your own play, move by move. Free and open source: no account, no ads, no purchases.
+AI Chess Coach 3D pairs an opponent that plays like a person with coaching that explains your own play, move by move. Free and open source: no account, no ads, no purchases.
 
 THE GAME
-• Play as White or Black against Stockfish, the strongest open-source chess engine
+• Play as White or Black against Maia-3, a neural network that plays like a human at the level you pick, or against Stockfish, the strongest open-source chess engine
 • Four difficulty levels, from a gentle Easy to full-strength Max
 • Every rule handled properly: castling, en passant, promotion, threefold repetition, the fifty-move rule and insufficient material — and an engine that offers you a draw when the position has genuinely run dry
 • A hint whenever you want one
@@ -66,19 +80,21 @@ THE COACH
 After each of your moves, the coach tells you what the engine saw: whether the move was best, good, an inaccuracy or a blunder, how much it cost you, the tactics involved, and which move would have been stronger. It is computed from the engine's own analysis of the position in front of you, so it is about your game and nothing else.
 
 MORE COACHING
-• Game summary — the turning points of a finished game, ranked by what each one cost, written on your iPhone by Apple Intelligence (iOS 26 and a supported device)
-• Opening explainer — the opening you actually played, identified from your moves and explained from an opening reference
+• Your habits — the History screen picks out the mistakes you keep making from game to game, such as leaving a piece hanging
+• What people play — step through a saved game and see which moves players at your level choose in each position
+• Opening explainer — when a game ends, the opening you actually played, identified from your moves and explained from an opening reference
 • Position chat — ask questions about the position on the board and get answers grounded in that same reference
 • Rules Q&A — ask a chess-rules question in plain language and get an answer cited to the rule it came from. With Apple Intelligence on, the on-device model phrases the answer; otherwise the app answers straight from its bundled rulebook
 
-Everything above is free. There is nothing to unlock.
+Everything above is free. There is nothing to unlock. Would rather play without AI? One switch in Settings turns off the coach, the opening explainer, chat and the rules model.
 
 PRIVACY
 • No account, no sign-in, no ads, and no analytics or crash-reporting SDKs
 • Your games, history and settings stay on your device — deleting the app removes them
 • The app asks for no permissions and never shows a permission prompt
 • The opening explainer and position chat send the chess position and your typed question to our service, which composes the answer with Google's Gemini API. Nothing that identifies you is attached
-• Game summary and rules Q&A use only the model that runs on your device, never Apple's Private Cloud Compute
+• Maia-3 and rules Q&A run on your iPhone, using only the model on the device, never Apple's Private Cloud Compute
+• Switch off AI features in Settings and the app sends nothing to our service
 Full policy: https://ber4444.github.io/compose-multiplatform-chess/
 
 OPEN SOURCE
@@ -90,7 +106,7 @@ Questions, bugs and feature requests: https://github.com/ber4444/compose-multipl
 **Keywords** (100, comma-separated, no spaces after commas, don't repeat words from the name):
 
 ```
-stockfish,board,trainer,openings,rules,engine,learn,analysis,blunder,tactics,puzzle,study
+stockfish,maia,board,trainer,openings,rules,engine,learn,analysis,blunder,tactics,study
 ```
 
 | Field | Value |
@@ -106,25 +122,25 @@ stockfish,board,trainer,openings,rules,engine,learn,analysis,blunder,tactics,puz
 
 | Field | Value |
 | --- | --- |
-| Sign-in required | **No** — the app has no accounts (the checkbox currently reads as set; clear it) |
+| Sign-in required | **No** — the app has no accounts |
 | Contact | your name, phone and email |
 | Notes | see below |
 
 ```
-No sign-in, purchases or accounts. Stockfish is bundled; the game works fully offline.
+No sign-in, purchases or accounts. Stockfish and the Maia-3 opponent are bundled; the game works fully offline.
 
-Two features use our own server (https://compose-chess-opening-coach.fly.dev): the Opening Explainer, shown after a game ends, and the Chat screen. Both send only the board position and the typed question. If the server is unreachable they show a deterministic offline message instead of an error.
+Two features use our own server (https://compose-chess-opening-coach.fly.dev): the Opening Explainer, which runs by itself when a game ends and appears in the game-over dialog, and the Chat screen. Both send only the board position and the typed question. If the server is unreachable they show a deterministic offline message instead of an error.
 
-Game Summary (button in the game-over dialog) and the model-phrased Rules Q&A need iOS 26 with Apple Intelligence enabled; on other devices Game Summary is not shown and Rules Q&A answers from its bundled rulebook. The Move Coach panel under the board needs no model and works on every device.
+Settings > Use AI features turns every AI feature off at once: the move coach, the Opening Explainer, Chat and the model-written Rules answers. With it off, nothing is sent to our server and Rules answers come from the bundled rulebook.
+
+The model-phrased Rules Q&A needs iOS 26 with Apple Intelligence enabled; on other devices it answers from its bundled rulebook. The Move Coach panel under the board needs no model and works on every device.
 
 Source code: https://github.com/ber4444/compose-multiplatform-chess (GPL-3.0).
 ```
 
-**Export compliance.** The app uses only HTTPS through the system's TLS, which is exempt. Add
-`ITSAppUsesNonExemptEncryption: false` to the `info.properties` block in `iosApp/project.yml`
-(and regenerate) so neither App Review nor every weekly TestFlight upload asks the question.
-Until it is in the plist, answer the TestFlight prompt once with *No* for the standard-encryption
-exemption.
+**Export compliance.** The app uses only HTTPS through the system's TLS, which is exempt.
+`ITSAppUsesNonExemptEncryption: false` is in the `info.properties` block of `iosApp/project.yml`
+and in the generated `Info.plist`, so neither App Review nor the weekly TestFlight upload asks.
 
 ## App Privacy
 
@@ -148,11 +164,20 @@ Data types, both under **User Content**:
 | Data type | Linked to the user? | Used for tracking? | Purposes |
 | --- | --- | --- | --- |
 | Other User Content (the Chat question) | No | No | App Functionality |
-| Gameplay Content (board position and moves sent with each request) | No | No | App Functionality |
+| Gameplay Content (board position and moves sent with each request, including the Opening Explainer's at the end of a game) | No | No | App Functionality |
 
 Resulting label: **Data Not Linked to You — User Content**. Do not declare Diagnostics (no crash
 SDK; TestFlight's crash reports are Apple's), Identifiers (none sent), or Location (IP is used for
-a 60-second in-memory rate limit, which Apple does not require declaring).
+a 60-second in-memory rate limit, which Apple does not require declaring). The AI features switch
+changes no answer here.
+
+**Guideline 5.1.2(i) — third-party AI.** Apple asks apps to say clearly when personal data goes to
+a third party, *including third-party AI*, and to get explicit permission first. The position is
+not personal data; the Chat question can be. Today the Chat screen says replies are
+"cloud-streamed" but does not name Google or Gemini, and Chat is on by default. The policy and this
+listing both name Gemini, and the AI features switch is the off control. If review asks for more,
+the fix is in the Chat screen: name Gemini in its intro line, and ask once before the first message
+is sent. A Settings default does not count as asking.
 
 ## TestFlight → Test Information
 
@@ -169,20 +194,24 @@ a 60-second in-memory rate limit, which Apple does not require declaring).
 ```
 Weekly test build of AI Chess Coach 3D, built automatically from the main branch every Monday.
 
-Please try: a full game against Stockfish on the 3D board (orbit, zoom, tap to move), the coach panel after your own moves, Hint, the game-over dialog (Save game, Share PGN, Get Coach Summary on iOS 26 with Apple Intelligence), the Opening Explainer, the Chat and Rules screens, and switching to the 2D board in Settings.
+Please try: a full game against the default Maia-3 opponent and one against Stockfish (Settings > Opponent), on the 3D board (orbit, zoom, tap to move) in landscape; the coach panel after your own moves; Hint; the game-over dialog (Save game, Share PGN, the Opening Explainer); History, with its habits and "what players at this level play"; the Chat and Rules screens; and in Settings, the 2D board and Use AI features switched off.
 
-What to report: wrong or missing pieces on the 3D board, a tap that moves the wrong piece, a coach line that contradicts the board, any crash, and anything that hangs with no message. Use TestFlight's Send Feedback with a screenshot where you can.
+What to report: wrong or missing pieces on the 3D board, a tap that moves the wrong piece, a coach line that contradicts the board, an AI feature still showing with AI features off, any crash, and anything that hangs with no message. Use TestFlight's Send Feedback with a screenshot where you can.
 
-Only the board position and your typed question ever leave the device, and only on the Opening Explainer and Chat screens. Privacy policy: https://ber4444.github.io/compose-multiplatform-chess/
+Only the board position and your typed question ever leave the device: for the Opening Explainer when a game ends, and on the Chat screen. Settings > Use AI features turns both off. Privacy policy: https://ber4444.github.io/compose-multiplatform-chess/
 ```
 
 The TestFlight group `Internal Testing` exists and the workflow targets it by name; add testers
 there. Internal groups need no Beta App Review, so the first weekly build is visible to them as
-soon as it finishes processing.
+soon as it finishes processing. The external group `Public` (also in `codemagic.yaml`
+`beta_groups`) goes through Beta App Review.
 
 ## When the app goes to the App Store
 
 Two places still say TestFlight: the privacy policy's platform line ("iOS, via TestFlight beta")
-and its §05 beta section. Update [`privacy-policy.html`](privacy-policy.html) the same day the version is released,
+and its §06 beta section. Update [`privacy-policy.html`](privacy-policy.html) the same day the version is released,
 and set `submit_to_app_store` in `codemagic.yaml` deliberately rather than by default — a weekly
 build should keep landing in TestFlight, not in review.
+
+The description and review notes mention Settings → *Use AI features*. Paste them once a build
+that has it has been uploaded, since review reads the notes against the build it is given.
