@@ -454,6 +454,17 @@ fun macProperty(name: String): String? = providers.gradleProperty("mac.$name").o
 fun requiredMacProperty(name: String): String =
     macProperty(name) ?: error("-Pmac.appStore=true also needs -Pmac.$name")
 
+// The store build leaves out LiteRT-LM (litertlm-jvm, the desktop Move Coach model's runtime: a
+// ~114 MB jar with native libraries for four platforms). The model is opt-in through
+// CHESS_ENABLE_COACH=1, an environment variable an app opened from Finder never sees, so the store
+// build could never load it; Main.kt also checks for the runtime before attaching the coach.
+// Runtime classpath only: :onDeviceAi still compiles against it, and `./gradlew :app:run` keeps it.
+if (macAppStore) {
+    desktopRuntimeClasspath.configure {
+        exclude(group = "com.google.ai.edge.litertlm", module = "litertlm-jvm")
+    }
+}
+
 
 
 // Forward the 3D smoke-test + benchmark toggles to the forked test JVM. Gradle's `-Dchess3d.smoke=true`
