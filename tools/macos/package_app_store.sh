@@ -42,6 +42,18 @@ else
 fi
 sign "$root/app/macos/entitlements.plist" "$app"
 
+# App Store Connect rejects a package that installs a file only root can read (ITMS-90255). The
+# installer makes root the owner of everything in the payload, so any file or directory without
+# other-read is closed to the user who runs the app. The app's embedded.provisionprofile arrives
+# 0600 (the downloaded profile's mode, which jpackage keeps). List what is affected, then open it up.
+# A file's mode is not part of its code signature; the verify below runs after the change.
+unreadable="$(find "$app" ! -perm -o=r -exec ls -ld {} +)"
+if [[ -n "$unreadable" ]]; then
+  echo "Without other-read before chmod go+rX:"
+  sed 's/^/  /' <<<"$unreadable"
+fi
+chmod -R go+rX "$app"
+
 codesign --verify --strict --deep --verbose=2 "$app"
 # The helpers must hold exactly sandbox + inherit; anything else is killed when the app starts it.
 for helper in "$stockfish" "$app/Contents/runtime/Contents/Home/lib/jspawnhelper"; do
@@ -61,4 +73,16 @@ productbuild --component "$app" /Applications "$unsigned"
 productsign --sign "$MAC_INSTALLER_IDENTITY" ${keychain[@]+"${keychain[@]}"} "$unsigned" "$out"
 rm -rf "$(dirname "$unsigned")"
 pkgutil --check-signature "$out"
+
+# The ITMS-90255 check again, on what the installer will lay down. pkgutil keeps the archive's
+# modes whatever the umask, so this reads the package, not this machine.
+expanded="$(mktemp -d)"
+pkgutil --expand-full "$out" "$expanded/pkg"
+unreadable="$(find "$expanded"/pkg/*.pkg/Payload -mindepth 1 ! -perm -o=r -exec ls -ld {} +)"
+rm -rf "$expanded"
+if [[ -n "$unreadable" ]]; then
+  echo "error: the package installs files only root can read; App Store Connect rejects it (ITMS-90255):" >&2
+  sed 's/^/  /' <<<"$unreadable" >&2
+  exit 1
+fi
 echo "Wrote $out"
