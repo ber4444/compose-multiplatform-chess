@@ -184,6 +184,9 @@ jobs:
             -Pmac.stockfishBinary="$STOCKFISH_BINARY"
 
       - name: Package for the Mac App Store
+        # Takes seconds. A signing tool waiting on a keychain dialog hangs instead of failing, and
+        # without this the first such hang ran the job into its 90-minute limit.
+        timeout-minutes: 15
         run: tools/macos/package_app_store.sh "build/macos/AI-Chess-Coach-3D-$MAC_BUILD_NUMBER.pkg"
 
       - name: Upload to TestFlight
