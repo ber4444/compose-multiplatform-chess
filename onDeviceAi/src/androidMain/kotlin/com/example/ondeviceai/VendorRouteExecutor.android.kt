@@ -25,8 +25,9 @@ package com.example.ondeviceai
  * `Unavailable` and fall through to deterministic text.
  *
  * **Available is not the same as attached.** `MainActivity.attachOnDeviceAi()` holds the whole
- * wiring — probe, executor, both orchestrators — behind one `ATTACH_ON_DEVICE_AI` constant that is
- * `false`, so the coach and summary run deterministically on every device. The constant is inside
+ * wiring — probe, executor, the Move Coach orchestrator — behind one `ATTACH_MOVE_COACH` constant
+ * that is `false`, so the coach runs deterministically on every device (Game Summary has had no
+ * app UI since #168). The constant is inside
  * the probe call rather than outside it on purpose: on a device reporting `DOWNLOADABLE`,
  * [probeAvailableLocalVendors] awaits an AICore feature fetch, and "inactive" has to mean no
  * network, not merely no visible model.

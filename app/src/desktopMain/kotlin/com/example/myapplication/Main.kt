@@ -72,10 +72,10 @@ private fun chessApplication() = application {
     }
     val board3D = remember { desktopBoard3DSupport() }
 
-    // On-device Move Coach (LiteRT-LM). Gated behind CHESS_ENABLE_COACH=1 so the default
-    // `./gradlew :app:run` workflow isn't forced into a ~347 MB model download — mirrors
-    // Android's FLAG_DEBUGGABLE gate. When off the managers stay attached to a null
-    // orchestrator and the coach panel stays Hidden (no behavior change vs. before).
+    // On-device Move Coach model (LiteRT-LM). Gated behind CHESS_ENABLE_COACH=1 so that neither
+    // `./gradlew :app:run` nor a packaged app downloads the ~347 MB model. When off no orchestrator
+    // is attached and MoveCoachManager renders DeterministicCoach's line, as on the phones, which
+    // attach no model either.
     val moveCoachManager = remember {
         MoveCoachManager(viewModel, appSettings.engineDifficulty.value.name)
     }

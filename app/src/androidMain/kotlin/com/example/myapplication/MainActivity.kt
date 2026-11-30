@@ -284,7 +284,7 @@ class AndroidGameViewModel : ViewModel() {
             initialShow3D = appSettings.board3DEnabled.value,
             initialEngineDifficulty = appSettings.engineDifficulty.value,
         ).apply {
-            aiCoachEnabled = appSettings.aiCoachEnabled.value
+            aiCoachEnabled = appSettings.moveCoachActive
         }
     }
 

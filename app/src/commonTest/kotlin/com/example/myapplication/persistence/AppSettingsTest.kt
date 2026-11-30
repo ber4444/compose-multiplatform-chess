@@ -90,6 +90,39 @@ class AppSettingsTest {
         assertEquals(Opponent.STOCKFISH, AppSettings(backing).opponent.value)
     }
 
+    // --- AI features switch ---
+
+    @Test
+    fun `aiFeaturesEnabled defaults to true and writes nothing until changed`() {
+        val backing = MapSettings()
+        val settings = AppSettings(backing)
+        assertEquals(true, settings.aiFeaturesEnabled.value)
+        assertEquals(false, backing.hasKey(AppSettings.KEY_AI_FEATURES))
+    }
+
+    @Test
+    fun `setAiFeaturesEnabled round-trips through Settings`() {
+        val backing = MapSettings()
+        AppSettings(backing).setAiFeaturesEnabled(false)
+        assertEquals(false, backing.getBoolean(AppSettings.KEY_AI_FEATURES, true))
+        assertEquals(false, AppSettings(backing).aiFeaturesEnabled.value)
+    }
+
+    @Test
+    fun `the move coach runs only when both switches are on`() {
+        val settings = AppSettings(MapSettings())
+        assertEquals(true, settings.moveCoachActive)
+
+        settings.setAiFeaturesEnabled(false)
+        assertEquals(false, settings.moveCoachActive)
+        // The coach keeps its own value under the master switch, for when AI features come back.
+        assertEquals(true, settings.aiCoachEnabled.value)
+
+        settings.setAiFeaturesEnabled(true)
+        settings.setAiCoachEnabled(false)
+        assertEquals(false, settings.moveCoachActive)
+    }
+
     @Test
     fun `an unknown persisted opponent falls back to Maia`() {
         val backing = MapSettings()

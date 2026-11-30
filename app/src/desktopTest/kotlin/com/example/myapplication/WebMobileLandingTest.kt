@@ -7,9 +7,10 @@ import kotlin.test.assertTrue
 
 /**
  * The web page's phone-and-tablet landing (`wasmJsMain/resources/index.html`) is plain HTML,
- * because on a phone the Kotlin bundle is never loaded, so it cannot read [GOOGLE_PLAY_URL] or
- * [TESTFLIGHT_URL]. This keeps its copies in step with the constants `MobileAppLinks` uses, and pins
- * that the bundle stays behind the gate. Which browsers count as mobile is `MobileGateTest`'s job.
+ * because on a phone the Kotlin bundle is never loaded, so it cannot read [GOOGLE_PLAY_URL],
+ * [TESTFLIGHT_URL] or [PRIVACY_POLICY_URL]. This keeps its copies in step with the constants
+ * `MobileAppLinks` uses, and pins that the bundle stays behind the gate. Which browsers count as
+ * mobile is `MobileGateTest`'s job.
  */
 class WebMobileLandingTest {
 
@@ -20,6 +21,7 @@ class WebMobileLandingTest {
     fun `the landing links to the same store pages as the app`() {
         assertTrue("href=\"$GOOGLE_PLAY_URL\"" in indexHtml, "index.html lost or changed the Google Play link")
         assertTrue("href=\"$TESTFLIGHT_URL\"" in indexHtml, "index.html lost or changed the TestFlight link")
+        assertTrue("href=\"$PRIVACY_POLICY_URL\"" in indexHtml, "index.html lost or changed the privacy policy link")
     }
 
     @Test

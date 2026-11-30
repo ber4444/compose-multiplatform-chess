@@ -11,8 +11,9 @@ import kotlinx.coroutines.flow.StateFlow
  * platform entry point and threaded into `AppRoot`. Holds [MutableStateFlow]s seeded from settings
  * and writes through on every setter.
  *
- * Surface: the 3D-board toggle, engine difficulty, the AI Move Coach toggle and the player side —
- * all observable. Theme is not persisted: it always follows the system dark-mode setting.
+ * Surface: the 3D-board toggle, engine difficulty, the AI features switch and the AI Move Coach
+ * toggle under it, the player side and the opponent — all observable. Theme is not persisted: it
+ * always follows the system dark-mode setting.
  */
 class AppSettings(private val settings: Settings) {
 
@@ -63,6 +64,34 @@ class AppSettings(private val settings: Settings) {
 
     private fun readAiCoachEnabled(): Boolean = settings.getBoolean(KEY_AI_COACH, true)
 
+    /**
+     * The one switch over every AI surface. Defaults to `true`. Off means:
+     *
+     * - no Move Coach panel and no Explain button, and [moveCoachActive] is false whatever
+     *   [aiCoachEnabled] says (that switch keeps its own value, for when this one comes back on);
+     * - no Opening Explainer and no Position Chat, so nothing is sent to the coach server or to
+     *   the Gemini API behind it;
+     * - Rules Q&A answers from the bundled rulebook with no model, so Android never calls ML Kit
+     *   (and so sends it no diagnostics) and iOS never calls Apple's foundation model.
+     *
+     * Deliberately **not** covered: the opponent (Maia-3 or Stockfish), Hint, per-move assessments
+     * and the History screen. Those are the game and its analysis, and all of it runs on the device.
+     * `AppRoot` applies this flag; the privacy policy and store listings describe it.
+     */
+    private val _aiFeaturesEnabled: MutableStateFlow<Boolean> =
+        MutableStateFlow(readAiFeaturesEnabled())
+    val aiFeaturesEnabled: StateFlow<Boolean> get() = _aiFeaturesEnabled
+
+    fun setAiFeaturesEnabled(enabled: Boolean) {
+        settings.putBoolean(KEY_AI_FEATURES, enabled)
+        _aiFeaturesEnabled.value = enabled
+    }
+
+    private fun readAiFeaturesEnabled(): Boolean = settings.getBoolean(KEY_AI_FEATURES, true)
+
+    /** Whether the Move Coach runs: its own switch, under the [aiFeaturesEnabled] switch. */
+    val moveCoachActive: Boolean get() = aiFeaturesEnabled.value && aiCoachEnabled.value
+
     private val _playerSide: MutableStateFlow<String> =
         MutableStateFlow(readPlayerSide())
     val playerSide: StateFlow<String> get() = _playerSide
@@ -98,6 +127,7 @@ class AppSettings(private val settings: Settings) {
         const val KEY_BOARD_3D = "settings.board_3d_enabled"
         const val KEY_ENGINE_DIFFICULTY = "settings.engine_difficulty"
         const val KEY_AI_COACH = "settings.ai_coach_enabled"
+        const val KEY_AI_FEATURES = "settings.ai_features_enabled"
         const val KEY_PLAYER_SIDE = "settings.player_side"
     }
 }

@@ -58,7 +58,7 @@
             line-height: 1.45;
             color: #4b4739;
         }
-        #MobileStoreLinks a {
+        #MobileStoreLinks a.store {
             display: block;
             box-sizing: border-box;
             width: 100%;
@@ -72,12 +72,19 @@
             font-weight: 600;
             text-decoration: none;
         }
-        #MobileStoreLinks a small {
+        #MobileStoreLinks a.store small {
             display: block;
             margin-top: 2px;
             font-size: 13px;
             font-weight: 400;
             opacity: 0.85;
+        }
+        #MobileStoreLinks .policy {
+            margin: 16px 0 0;
+            font-size: 15px;
+        }
+        #MobileStoreLinks .policy a {
+            color: #1e6b5e;
         }
         @media (prefers-color-scheme: dark) {
             html.mobile, html.mobile body {
@@ -89,9 +96,12 @@
             #MobileStoreLinks p {
                 color: #cdc6b4;
             }
-            #MobileStoreLinks a {
+            #MobileStoreLinks a.store {
                 background-color: #7fd6c4;
                 color: #003730;
+            }
+            #MobileStoreLinks .policy a {
+                color: #7fd6c4;
             }
         }
     </style>
@@ -99,17 +109,19 @@
 <body>
     <div id="ComposeTarget"></div>
 
-    <!-- Same URLs as MobileAppLinks.kt and the README; WebMobileLandingTest keeps them in step. -->
+    <!-- Same URLs as MobileAppLinks.kt (the store links are also in the README);
+         WebMobileLandingTest keeps them in step. -->
     <main id="MobileStoreLinks">
         <div class="glyph" aria-hidden="true">&#9822;</div>
         <h1>Chess</h1>
         <p>On a phone or tablet you need the app to play. The web version is for desktop browsers.</p>
-        <a href="https://play.google.com/store/apps/details?id=io.github.ber4444.chess">
+        <a class="store" href="https://play.google.com/store/apps/details?id=io.github.ber4444.chess">
             Get it on Google Play<small>Android</small>
         </a>
-        <a href="https://testflight.apple.com/join/sXp1vXd5">
+        <a class="store" href="https://testflight.apple.com/join/sXp1vXd5">
             Get it on TestFlight<small>iPhone and iPad</small>
         </a>
+        <p class="policy"><a href="https://ber4444.github.io/compose-multiplatform-chess/">Privacy policy</a></p>
     </main>
 
     <script src="mobile-gate.js"></script>

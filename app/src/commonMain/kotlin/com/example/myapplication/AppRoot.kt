@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -56,6 +57,7 @@ import com.example.myapplication.opening.OpeningExplainerStateHolder
 import com.example.myapplication.opening.createOpeningExplainer
 import com.example.myapplication.opening.cloudCoachConfigured
 import androidx.compose.runtime.staticCompositionLocalOf
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import com.example.myapplication.rules.RulesQaScreen
 import com.example.myapplication.rules.RulesQaStateHolder
@@ -126,7 +128,14 @@ fun AppRoot(
                         // A retrieval-only answerer has no model behind it, whatever the platform
                         // probe reports (wasm offers LiteRT-LM unconditionally). Offering a vendor
                         // here would route on-device and badge rulebook text "Written by a model".
-                        availableLocalVendors = if (it is RetrievalOnlyRulesQaAnswerer) {
+                        //
+                        // AI features off offers none either, read per question so the switch
+                        // applies at once. The probe is skipped, not just ignored: on Android it is
+                        // what calls ML Kit (diagnostics to Google, and on some devices an AICore
+                        // model download). With no vendor the orchestrator answers from the rulebook.
+                        availableLocalVendors = if (
+                            it is RetrievalOnlyRulesQaAnswerer || !settings.aiFeaturesEnabled.value
+                        ) {
                             emptyList()
                         } else {
                             com.example.ondeviceai.probeAvailableLocalVendors()
@@ -168,10 +177,23 @@ fun AppRoot(
     DisposableEffect(habitsManager) {
         onDispose { habitsManager?.close() }
     }
+    // Settings → AI features. Off withholds the coach and the explainer from GameScreen, which then
+    // renders neither the panel, the Explain button nor the post-game explanation (a null holder is
+    // how GameScreen already reads "this surface does not exist"), and removes the Chat button below.
+    // Withholding the explainer also cancels a request in flight: GameScreen's LaunchedEffect is
+    // keyed on the holder. Rules Q&A stays, minus its model; see the context provider above.
+    val aiFeaturesEnabled by settings.aiFeaturesEnabled.collectAsState()
+    // Chat (and, through LocalOpeningExplainerStateHolder, the explainer): the cloud-routed pair.
+    val cloudAssistants = aiAssistantsEnabled && aiFeaturesEnabled
+    // Clear the last coach line when the switch goes off, so turning it back on later does not
+    // resurrect a line about a move from before.
+    LaunchedEffect(settings, moveCoachManager) {
+        settings.aiFeaturesEnabled.collect { enabled -> if (!enabled) moveCoachManager?.hideWindow() }
+    }
     CompositionLocalProvider(
         LocalAppSettings provides settings,
-        LocalMoveCoachManager provides moveCoachManager,
-        LocalOpeningExplainerStateHolder provides openingExplainerStateHolder,
+        LocalMoveCoachManager provides moveCoachManager.takeIf { aiFeaturesEnabled },
+        LocalOpeningExplainerStateHolder provides openingExplainerStateHolder.takeIf { aiFeaturesEnabled },
         LocalIsDebug provides isDebug,
     ) {
         MyApplicationTheme(darkTheme = isSystemInDarkTheme()) {
@@ -189,7 +211,12 @@ fun AppRoot(
             // pay for an effect node and a coroutine launch.
             LaunchedEffect(settings, viewModel) {
                 launch { settings.engineDifficulty.collect { viewModel.setEngineDifficulty(it) } }
-                launch { settings.aiCoachEnabled.collect { viewModel.aiCoachEnabled = it } }
+                // The coach's own switch sits under the AI features switch, and either one off
+                // stops it. Each keeps its own stored value.
+                launch {
+                    combine(settings.aiFeaturesEnabled, settings.aiCoachEnabled) { features, coach -> features && coach }
+                        .collect { viewModel.aiCoachEnabled = it }
+                }
                 launch {
                     settings.playerSide.collect { sideStr ->
                         val side = if (sideStr == "BLACK") Set.BLACK else Set.WHITE
@@ -208,9 +235,10 @@ fun AppRoot(
                         switchTopPadding = switchTopPadding,
                         onOpenHistory = { screen = Screen.HISTORY },
                         onOpenSettings = { screen = Screen.SETTINGS },
-                        // Rules costs nothing anywhere, so on the web it is hidden only when nothing can answer.
-                        onOpenRules = if (aiAssistantsEnabled || rulesQaAnswerer != null) { { screen = Screen.RULES } } else null,
-                        onOpenChat = if (aiAssistantsEnabled) { { screen = Screen.CHAT } } else null,
+                        // Rules costs nothing anywhere, so on the web it is hidden only when nothing can
+                        // answer. With AI features off it answers from the rulebook, so the same rule holds.
+                        onOpenRules = if (cloudAssistants || rulesQaAnswerer != null) { { screen = Screen.RULES } } else null,
+                        onOpenChat = if (cloudAssistants) { { screen = Screen.CHAT } } else null,
                         belowBoard = belowBoard,
                     )
                     Screen.HISTORY -> if (gameHistory != null) {
@@ -232,6 +260,11 @@ fun AppRoot(
                         board3D = board3D,
                         maiaAvailable = maiaPredictor != null,
                         onOpenLicenses = { screen = Screen.LICENSES },
+                        // What the AI features switch covers on this build, so its note claims nothing
+                        // the build does not have (the web build has no Chat or explainer; desktop has
+                        // no Rules model).
+                        cloudAiFeatures = aiAssistantsEnabled && cloudCoachConfigured,
+                        rulesModel = rulesQaAnswerer != null && rulesQaAnswerer !is RetrievalOnlyRulesQaAnswerer,
                     )
                     Screen.LICENSES -> LicensesScreen(onBack = { screen = Screen.SETTINGS })
                     // RulesQaScreen reports itself unavailable when there is no answerer, so it is
@@ -242,7 +275,16 @@ fun AppRoot(
                     )
                     // Chat is cloud-only, so without a base URL it could only ever emit its fixed offline
                     // sentence. Say that instead of pretending the input box works.
-                    Screen.CHAT -> if (cloudCoachConfigured && chatViewModel != null) {
+                    // The Chat button is gone while AI features are off, but a screen restored from
+                    // saved state can still land here.
+                    Screen.CHAT -> if (!aiFeaturesEnabled) {
+                        SubScreenScaffold(title = "Position Chat", onBack = { screen = Screen.GAME }) {
+                            Text(
+                                "AI features are off. Turn them on in Settings to chat about the position.",
+                                modifier = Modifier.padding(16.dp).testTag("chat_ai_off"),
+                            )
+                        }
+                    } else if (cloudCoachConfigured && chatViewModel != null) {
                         // Collected here, not at the top of AppRoot: only Chat reads the position, and a
                         // top-level collector re-ran this whole host on every move and selection tap.
                         val gameState by viewModel.gameState.collectAsState()
