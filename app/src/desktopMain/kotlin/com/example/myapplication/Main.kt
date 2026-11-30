@@ -97,7 +97,13 @@ private fun chessApplication() = application {
             }
         }
         if (System.getenv("CHESS_ENABLE_COACH") == "1") {
-            attachMoveCoach(moveCoachManager)
+            if (litertLmOnClasspath()) {
+                attachMoveCoach(moveCoachManager)
+            } else {
+                // The Mac App Store build leaves LiteRT-LM out (app/build.gradle.kts), so the
+                // variable can only reach it by mistake; the coach stays deterministic.
+                Logger.w("Main") { "CHESS_ENABLE_COACH=1, but this build has no LiteRT-LM runtime." }
+            }
         }
         onDispose {
             engine.close()
@@ -157,6 +163,11 @@ private fun chessApplication() = application {
  * after load instead of hiding it; by default a successful load collapses the
  * panel back to Hidden so it doesn't sit empty until the first coached move.
  */
+/** False in the Mac App Store build, which ships without LiteRT-LM (see app/build.gradle.kts). */
+private fun litertLmOnClasspath(): Boolean =
+    runCatching { Class.forName("com.google.ai.edge.litertlm.Engine", false, MoveCoachManager::class.java.classLoader) }
+        .isSuccess
+
 private fun attachMoveCoach(moveCoachManager: MoveCoachManager) {
     val debug = System.getenv("CHESS_COACH_DEBUG") == "1"
 
