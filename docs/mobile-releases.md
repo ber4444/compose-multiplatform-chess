@@ -149,7 +149,25 @@ was changed:
   `productsign` use its keys, and `productbuild` then waits on a permission dialog until the job
   times out.
 
+### What the store build leaves out
+
+The store build ships only what an Apple Silicon Mac in the sandbox can load. That brings the
+installer from 250 MB to 184 MB (unsigned `productbuild` of the same bundle, Homebrew Stockfish 19):
+
+- **ONNX Runtime's in-jar natives** (55 MB of the jar: Linux, Windows, macOS and a macOS dSYM). The
+  app loads the macOS pair it bundles, never the jar's.
+- **Skiko's other-architecture library** (9 MB). The `macos-arm64` runtime jar also carries the x64
+  one, and the bundled JVM is arm64 only.
+
+`app/build.gradle.kts` does this on the runtime classpath, so `./gradlew :app:run` and CI's
+`packageDistributionForCurrentOS` keep every jar whole.
+
 To check a change against the sandbox locally, build with `./gradlew :app:createDistributable
--Pmac.stockfishBinary=$(which stockfish)`. Ad-hoc sign the copy with the three entitlement files,
-dropping the two identifier keys from `entitlements.plist`, which need a provisioning profile.
-Then launch `Contents/MacOS/game` and watch its output.
+-Pmac.appStoreContents=true -Pmac.stockfishBinary=$(which stockfish)`. `mac.appStoreContents`
+gives the bundle the store build's contents without its identity or signing, so it needs no
+certificates. Ad-hoc sign a copy with the three entitlement files, dropping the two identifier keys
+from `entitlements.plist`, which need a provisioning profile. Then launch `Contents/MacOS/game` and
+watch its output. The packaged app opens in native full screen. To keep it in a window, delete the
+`-Djpackage.app-version` line from the copy's `Contents/app/game.cfg` before signing. Maia loads
+ONNX Runtime only when it first predicts a move, so play one move, or play as Black, before checking
+that `libonnxruntime.dylib` loaded from `Contents/app/resources`.
