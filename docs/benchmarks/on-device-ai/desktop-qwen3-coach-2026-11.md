@@ -193,7 +193,8 @@ on 47 moves. Of the 53 answers it does show, 23 contradict the facts.
 ## Reproducing
 
 The driver lived in `:litert-eval`, which the removal deletes, so check out this PR's first commit
-(`775ac64b`, *Bench the desktop Qwen3 Move Coach on the golden set*):
+(`775ac64b`, *Bench the desktop Qwen3 Move Coach on the golden set*; after a squash merge it is
+reachable with `git fetch origin pull/208/head`):
 
 ```bash
 ./gradlew :litert-eval:installDist
