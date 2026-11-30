@@ -174,9 +174,11 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ios-app-store-ipa
+          # build-ipa gives the archive a random suffix (iosApp_<random>.xcarchive), so
+          # codemagic.yaml's literal iosApp.xcarchive path matches nothing.
           path: |
             build/ios/ipa/*.ipa
-            build/ios/iosApp.xcarchive/dSYMs/*.dSYM
+            build/ios/*.xcarchive/dSYMs/*.dSYM
           retention-days: 7
 
       - name: Remove the signing keychain
