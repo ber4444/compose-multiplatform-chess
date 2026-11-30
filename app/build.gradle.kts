@@ -10,6 +10,9 @@ import java.io.File
 import java.net.URI
 import java.security.MessageDigest
 import java.util.Properties
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
@@ -276,8 +279,8 @@ kotlin {
             dependencies {
                 implementation(compose.desktop.currentOs)
                 // Maia-3 on desktop (explorer/OrtMaiaRuntime.kt): LiteRT has no desktop JVM runtime.
-                // The jar is ~139 MB because it carries every OS's native library, the same trade
-                // the desktop build already makes for litertlm-jvm.
+                // The jar is ~56 MB because it carries every OS's native library; the Mac App Store
+                // build strips them (DropJarEntries) and ships the macOS pair in the bundle.
                 implementation(libs.onnxruntime)
             }
         }
@@ -402,6 +405,103 @@ val buildDesktopFilamentBridge by tasks.registering(Exec::class) {
 
 val desktopRuntimeClasspath = configurations.named("desktopRuntimeClasspath")
 
+// Mac App Store / TestFlight packaging, enabled with -Pmac.appStore=true by
+// .github/workflows/macos-testflight.yml (which also supplies the mac.* signing properties below).
+// Off by default, so local builds and CI's packageDistributionForCurrentOS stay unsigned and
+// unsandboxed.
+val macAppStore = providers.gradleProperty("mac.appStore").map(String::toBoolean).getOrElse(false)
+fun macProperty(name: String): String? = providers.gradleProperty("mac.$name").orNull?.takeIf { it.isNotBlank() }
+fun requiredMacProperty(name: String): String =
+    macProperty(name) ?: error("-Pmac.appStore=true also needs -Pmac.$name")
+// What the store build leaves out of the bundle (the two blocks below). -Pmac.appStoreContents=true
+// does the same without the store build's identity and signing, so it needs no certificates: a
+// plain `game.app` holding the store build's jars, for the local sandbox check that
+// docs/mobile-releases.md describes.
+val macAppStoreContents =
+    macAppStore || providers.gradleProperty("mac.appStoreContents").map(String::toBoolean).getOrElse(false)
+
+// The store build leaves out LiteRT-LM (litertlm-jvm, the desktop Move Coach model's runtime: a
+// ~114 MB jar with native libraries for four platforms). The model is opt-in through
+// CHESS_ENABLE_COACH=1, an environment variable an app opened from Finder never sees, so the store
+// build could never load it; Main.kt also checks for the runtime before attaching the coach.
+// Runtime classpath only: :onDeviceAi still compiles against it, and `./gradlew :app:run` keeps it.
+if (macAppStoreContents) {
+    desktopRuntimeClasspath.configure {
+        exclude(group = "com.google.ai.edge.litertlm", module = "litertlm-jvm")
+    }
+}
+
+/**
+ * Copies a jar without the entries whose paths start with one of the prefixes listed for it in
+ * [Parameters.droppedEntries], which is keyed by jar file-name prefix. Other jars pass through.
+ */
+abstract class DropJarEntries : TransformAction<DropJarEntries.Parameters> {
+    interface Parameters : TransformParameters {
+        @get:Input
+        val droppedEntries: MapProperty<String, List<String>>
+    }
+
+    @get:InputArtifact
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val jar: Provider<FileSystemLocation>
+
+    override fun transform(outputs: TransformOutputs) {
+        val source = jar.get().asFile
+        val dropped = parameters.droppedEntries.get()
+            .filterKeys { source.name.startsWith(it) }.values.flatten()
+        if (dropped.isEmpty()) {
+            outputs.file(jar)
+            return
+        }
+        ZipFile(source).use { zip ->
+            ZipOutputStream(outputs.file(source.name).outputStream().buffered()).use { out ->
+                for (entry in zip.entries()) {
+                    if (dropped.any { entry.name.startsWith(it) }) continue
+                    out.putNextEntry(ZipEntry(entry.name).apply { time = entry.time })
+                    zip.getInputStream(entry).use { it.copyTo(out) }
+                    out.closeEntry()
+                }
+            }
+        }
+    }
+}
+
+// The store build also strips native libraries it can never load from two jars it does need:
+//  * ONNX Runtime (Maia on desktop): ai/onnxruntime/native holds the libraries for Linux x64/arm64,
+//    Windows and macOS plus a 58 MB macOS dSYM, 55 MB of the jar. The app loads the macOS pair
+//    from the bundle instead (syncDesktopFilamentBridgeResources below, which reads the unstripped
+//    jar; Main.kt points onnxruntime.native.path at them), so none of the jar's copies is used.
+//  * Skiko: the macos-arm64 runtime jar also carries the x64 library (9 MB of the jar). Compose
+//    unpacks the host architecture's library next to the jars and leaves the other in the jar, and
+//    the bundled JVM runtime is the host's architecture only.
+val jarEntriesStripped = Attribute.of("io.github.ber4444.chess.jarEntriesStripped", Boolean::class.javaObjectType)
+if (macAppStoreContents) {
+    val otherMacArch = if (System.getProperty("os.arch") == "aarch64") "x64" else "arm64"
+    dependencies {
+        attributesSchema { attribute(jarEntriesStripped) }
+        artifactTypes.getByName("jar").attributes.attribute(jarEntriesStripped, false)
+        registerTransform(DropJarEntries::class) {
+            from.attribute(jarEntriesStripped, false).attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, "jar")
+            to.attribute(jarEntriesStripped, true).attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, "jar")
+            parameters.droppedEntries.putAll(
+                mapOf(
+                    "onnxruntime-" to listOf("ai/onnxruntime/native/"),
+                    "skiko-awt-runtime-macos-" to listOf("libskiko-macos-$otherMacArch.dylib"),
+                )
+            )
+        }
+    }
+    desktopRuntimeClasspath.configure { attributes.attribute(jarEntriesStripped, true) }
+}
+// The runtime jars as published, before the stripping above.
+val desktopRuntimeJarsAsPublished: Provider<FileCollection> = desktopRuntimeClasspath.map { classpath ->
+    if (macAppStoreContents) {
+        classpath.incoming.artifactView { attributes.attribute(jarEntriesStripped, false) }.files
+    } else {
+        classpath
+    }
+}
+
 val syncDesktopFilamentBridgeResources by tasks.registering(Sync::class) {
     dependsOn(buildDesktopFilamentBridge)
     // Compose's appResourcesRootDir only packages files that live under a platform subdir
@@ -423,7 +523,7 @@ val syncDesktopFilamentBridgeResources by tasks.registering(Sync::class) {
     // is quarantined and macOS refuses to load it ("library load disallowed by system policy"), so
     // Maia never loaded. Shipped in the bundle instead; Main.kt points onnxruntime.native.path at
     // them. The jar's dSYM folders are deliberately left out.
-    from(providers.provider { desktopRuntimeClasspath.get().filter { it.name.startsWith("onnxruntime-") }.map { zipTree(it) } }) {
+    from(providers.provider { desktopRuntimeJarsAsPublished.get().filter { it.name.startsWith("onnxruntime-") }.map { zipTree(it) } }) {
         include("ai/onnxruntime/native/osx-aarch64/*.dylib", "ai/onnxruntime/native/osx-x64/*.dylib")
         eachFile {
             val composeArch = if (relativePath.segments[3] == "osx-aarch64") "macos-arm64" else "macos-x64"
@@ -443,26 +543,6 @@ val syncDesktopFilamentBridgeResources by tasks.registering(Sync::class) {
         }
     }
     into(desktopFilamentPackageResources)
-}
-
-// Mac App Store / TestFlight packaging, enabled with -Pmac.appStore=true by
-// .github/workflows/macos-testflight.yml (which also supplies the mac.* signing properties below).
-// Off by default, so local builds and CI's packageDistributionForCurrentOS stay unsigned and
-// unsandboxed.
-val macAppStore = providers.gradleProperty("mac.appStore").map(String::toBoolean).getOrElse(false)
-fun macProperty(name: String): String? = providers.gradleProperty("mac.$name").orNull?.takeIf { it.isNotBlank() }
-fun requiredMacProperty(name: String): String =
-    macProperty(name) ?: error("-Pmac.appStore=true also needs -Pmac.$name")
-
-// The store build leaves out LiteRT-LM (litertlm-jvm, the desktop Move Coach model's runtime: a
-// ~114 MB jar with native libraries for four platforms). The model is opt-in through
-// CHESS_ENABLE_COACH=1, an environment variable an app opened from Finder never sees, so the store
-// build could never load it; Main.kt also checks for the runtime before attaching the coach.
-// Runtime classpath only: :onDeviceAi still compiles against it, and `./gradlew :app:run` keeps it.
-if (macAppStore) {
-    desktopRuntimeClasspath.configure {
-        exclude(group = "com.google.ai.edge.litertlm", module = "litertlm-jvm")
-    }
 }
 
 
