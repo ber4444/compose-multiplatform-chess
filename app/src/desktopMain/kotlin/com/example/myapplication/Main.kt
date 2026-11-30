@@ -20,13 +20,6 @@ import kotlinx.coroutines.launch
 import com.example.myapplication.board3d.desktopBoard3DSupport
 import com.example.myapplication.share.desktopPgnSharer
 import com.example.myapplication.movecoach.MoveCoachManager
-import com.example.myapplication.movecoach.MoveCoachUiState
-import com.example.ondeviceai.AiAvailability
-import com.example.ondeviceai.AiContextSnapshot
-import com.example.ondeviceai.AiUserSetting
-import com.example.ondeviceai.DefaultAiCoachOrchestrator
-import com.example.ondeviceai.AiRoute
-import com.example.ondeviceai.VendorRouteExecutor
 
 /**
  * Load ONNX Runtime's dylibs from the app bundle when the build shipped them there (macOS; see
@@ -72,10 +65,11 @@ private fun chessApplication() = application {
     }
     val board3D = remember { desktopBoard3DSupport() }
 
-    // On-device Move Coach model (LiteRT-LM). Gated behind CHESS_ENABLE_COACH=1 so that neither
-    // `./gradlew :app:run` nor a packaged app downloads the ~347 MB model. When off no orchestrator
-    // is attached and MoveCoachManager renders DeterministicCoach's line, as on the phones, which
-    // attach no model either.
+    // Move Coach with no orchestrator attached: MoveCoachManager renders DeterministicCoach's line
+    // for each assessed player move, the same text the Android and iOS apps show. Desktop used to
+    // offer Qwen3-0.6B through LiteRT-LM behind CHESS_ENABLE_COACH=1; it was removed after losing to
+    // that deterministic line on the golden set
+    // (docs/benchmarks/on-device-ai/desktop-qwen3-coach-2026-11.md).
     val moveCoachManager = remember {
         MoveCoachManager(viewModel, appSettings.engineDifficulty.value.name)
     }
@@ -94,15 +88,6 @@ private fun chessApplication() = application {
                 // this runs the VM holds off starting it (see `engineAttachSettled`), which would
                 // strand a game played as Black on White's move.
                 viewModel.attachEngine(null)
-            }
-        }
-        if (System.getenv("CHESS_ENABLE_COACH") == "1") {
-            if (litertLmOnClasspath()) {
-                attachMoveCoach(moveCoachManager)
-            } else {
-                // The Mac App Store build leaves LiteRT-LM out (app/build.gradle.kts), so the
-                // variable can only reach it by mistake; the coach stays deterministic.
-                Logger.w("Main") { "CHESS_ENABLE_COACH=1, but this build has no LiteRT-LM runtime." }
             }
         }
         onDispose {
@@ -140,101 +125,5 @@ private fun chessApplication() = application {
             pgnSharer = pgnSharer,
             moveCoachManager = moveCoachManager,
         )
-    }
-}
-
-/**
- * Attach the on-device Move Coach orchestrator backed by LiteRT-LM
- * (`litertlm-jvm`). Mirrors `MainActivity.attachMoveCoach` on Android: builds the
- * default factory, warms it up (which downloads + loads the model on first launch),
- * then attaches [DefaultAiCoachOrchestrator] over
- * the same shared factory. The orchestrator is reused unchanged — only the
- * platform generator differs (see `:onDeviceAi` desktopMain).
- *
- * Failures (no native lib on Intel Mac, download error, model corruption, or the
- * litertlm-jvm 0.14.0 coroutines-bridge mismatch) are captured inside the
- * generator's `ensureInitialized` and surfaced via `status()`. Without the
- * `status()` check below, an init failure left the panel pinned on
- * `LoadingModel("Starting LiteRT-LM engine…")` forever — the orchestrator still
- * attached and would fall back to [com.example.ondeviceai.MoveCoachFallback] on the
- * first coached move, but the user saw an infinite spinner until then.
- *
- * Set `CHESS_COACH_DEBUG=1` to keep the panel showing the outcome (Ready/Error)
- * after load instead of hiding it; by default a successful load collapses the
- * panel back to Hidden so it doesn't sit empty until the first coached move.
- */
-/** False in the Mac App Store build, which ships without LiteRT-LM (see app/build.gradle.kts). */
-private fun litertLmOnClasspath(): Boolean =
-    runCatching { Class.forName("com.google.ai.edge.litertlm.Engine", false, MoveCoachManager::class.java.classLoader) }
-        .isSuccess
-
-private fun attachMoveCoach(moveCoachManager: MoveCoachManager) {
-    val debug = System.getenv("CHESS_COACH_DEBUG") == "1"
-
-    moveCoachManager.setCoachModelState(
-        MoveCoachUiState.LoadingModel(
-            message = "Downloading Qwen3 0.6B model (first launch only, ~347 MB)…"
-        )
-    )
-
-    CoroutineScope(Dispatchers.IO).launch {
-        val executor = VendorRouteExecutor()
-        val policy = com.example.ondeviceai.AiRoutePolicies.moveCoachOffline
-        val context = com.example.ondeviceai.AiContextSnapshot(
-            availableLocalVendors = com.example.ondeviceai.probeAvailableLocalVendors(),
-            isAppForegrounded = true,
-            userSetting = com.example.ondeviceai.AiUserSetting.OFFLINE_ONLY
-        )
-        val decision = com.example.ondeviceai.AiRoutePolicyDecider.decide(policy, context)
-        val generator = (decision as? com.example.ondeviceai.AiRoutePolicyDecider.Decision.RunOnDevice)
-            ?.let { executor.execute(it.route) }
-        // awaitWarmup(), not warmup(): warmup() now returns as soon as the download *starts* (B18),
-        // so status() immediately after would report Downloading and the Error branch below would
-        // never run — leaving an init failure invisible behind a spinner. status() no longer
-        // re-runs ensureInitialized(), so joining here is what surfaces initializationFailed.
-        runCatching {
-            (generator as? com.example.ondeviceai.litertlm.LitertLmTextGenerator)?.awaitWarmup()
-                ?: generator?.warmup()
-        }.onFailure { Logger.w("Main") { "LiteRT-LM warmup failed: ${it.message}" } }
-
-        val status = generator?.status()
-        Logger.i("Main") { "LiteRT-LM status after warmup: $status" }
-        when (status) {
-            is AiAvailability.Error -> {
-                moveCoachManager.setCoachModelState(
-                    MoveCoachUiState.Error("LiteRT-LM failed to load: ${status.message}")
-                )
-                return@launch
-            }
-            AiAvailability.Unavailable, AiAvailability.Busy, null -> {
-                moveCoachManager.setCoachModelState(MoveCoachUiState.Unavailable())
-                return@launch
-            }
-            AiAvailability.Available, is AiAvailability.Downloadable, is AiAvailability.Downloading -> {
-                if (debug) {
-                    moveCoachManager.setCoachModelState(
-                        MoveCoachUiState.LoadingModel(message = "LiteRT-LM ready.")
-                    )
-                } else {
-                    moveCoachManager.hideWindow()
-                }
-            }
-        }
-
-        val contextProvider: suspend () -> AiContextSnapshot = {
-            AiContextSnapshot(
-                availableLocalVendors = com.example.ondeviceai.probeAvailableLocalVendors(),
-                isAppForegrounded = true,
-                userSetting = AiUserSetting.OFFLINE_ONLY,
-            )
-        }
-
-        moveCoachManager.attachCoachOrchestrator(
-            DefaultAiCoachOrchestrator(
-                executor = executor,
-                contextProvider = contextProvider,
-            )
-        )
-        moveCoachManager.hideWindow()
     }
 }

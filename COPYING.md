@@ -75,8 +75,7 @@ The app talks to these services when the relevant feature is used:
 
 * The cloud coach server in [`server/`](server/) (Opening Explainer, Position Chat), when a base URL
   is configured at build time.
-* Hugging Face, to download on-device language models (desktop with `CHESS_ENABLE_COACH=1`, web
-  with `?coach=1`).
+* Hugging Face, to download the web build's on-device language model (with `?coach=1`).
 * unpkg and jsDelivr, which serve `filament.js`, `@litert-lm/core` and `@litertjs/core` (LiteRT.js,
   for Maia) to the web build.
 * Hugging Face ([`ber4444/maia3-5m-litert`](https://huggingface.co/ber4444/maia3-5m-litert)), from which the web build downloads the Maia-3
