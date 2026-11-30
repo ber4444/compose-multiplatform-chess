@@ -1,258 +1,262 @@
 package com.example.literteval
 
-import com.example.myapplication.MoveAssessment
-import com.example.myapplication.MoveClass
-import com.example.myapplication.MoveRecord
-import com.example.myapplication.movecoach.DeterministicCoach
 import com.example.ondeviceai.AiAvailability
-import com.example.ondeviceai.AiTokenOrFinal
-import com.example.ondeviceai.MoveCoachPromptBuilder
+import com.example.ondeviceai.AiContextSnapshot
+import com.example.ondeviceai.AiRoutePolicyDecider
+import com.example.ondeviceai.AiUserSetting
+import com.example.ondeviceai.DefaultAiCoachOrchestrator
+import com.example.ondeviceai.MoveCoachEvent
+import com.example.ondeviceai.MoveCoachResult
 import com.example.ondeviceai.MoveCoachRequest
-import com.example.ondeviceai.MoveCoachResponseValidator
+import com.example.ondeviceai.VendorRoute
+import com.example.ondeviceai.VendorRouteExecutor
+import com.example.ondeviceai.bench.BenchProbe
 import com.example.ondeviceai.litertlm.LitertLmModelStore
 import com.example.ondeviceai.litertlm.LitertLmTextGenerator
-import kotlinx.coroutines.flow.toList
+import com.example.ondeviceai.probeAvailableLocalVendors
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
-import java.nio.file.Files
-import java.nio.file.Path
+import java.io.File
 import kotlin.system.exitProcess
 
 /**
- * Standalone driver that runs the LiteRT-LM on-device generator over the golden
- * set and emits raw outputs as JSON, for scoring by ferryman's
- * `score_reason_faithfulness` scorer.
+ * The desktop Move Coach bench: the shipped LiteRT-LM generator, driven through the shipped
+ * [DefaultAiCoachOrchestrator], over the golden set's pre-assessed facts.
  *
- * Lives in its own Gradle module (`:litert-eval`) deliberately: this module
- * depends on `:onDeviceAi` + `:coachapi` only — **not** `:server` — so its
- * dependency graph stays free of Ktor, and the kotlinx-coroutines version here
- * is controlled solely by the `resolutionStrategy.force` in
- * `litert-eval/build.gradle.kts`. That force is the actual reason this module
- * exists: litertlm-jvm 0.14.0 is an internally-inconsistent artifact whose
- * bytecode calls `SendChannel.close$default` (a static bridge that only exists
- * in coroutines 1.11.0+) while its POM declares 1.9.0. The rest of the app
- * resolves to 1.10.2 (via Ktor 3.4.3) or 1.9.0 (catalog) — neither provides
- * the method, so litertlm crashes the moment a generation completes. Forcing
- * 1.11.0 here is the only version that satisfies litertlm's bytecode.
+ * ```
+ * ./gradlew :litert-eval:run --args="<facts.json> <results.jsonl> [modelUrl] [limit]"
+ * ./gradlew :evals:scoreDeviceRun -Pfile=<results.jsonl>
+ * ```
  *
- * Why a separate driver (not a route in EvalMain): [EvalMain] drives
- * `FakeTextGenerator` + the opening-explainer HTTP routes, scored by the chess
- * app's own EvalScorer (grounding + length only — the weak check). This
- * driver's purpose is different: produce the 0.6B model's *actual* paraphrases
- * under the Move Coach prompt contract, so an external scorer (ferryman's
- * reason-faithfulness check) can measure whether those paraphrases stay faithful
- * to the supplied deterministic tags. Generation and scoring are deliberately
- * decoupled — two repos, two languages, one JSON contract between them.
+ * **Why the facts come from a file.** The Android and iOS bench runners compare models by replaying
+ * one pre-assessed facts file (`GoldenFixtures` detects the shape), so no model sees a fact another
+ * did not. This driver reads the same shape, so a desktop row and a phone row for one case were
+ * built from the same prompt. It cannot call `GoldenFixtures` itself: that lives in `:app`, and
+ * this module exists to keep its own dependency graph (see `build.gradle.kts`).
  *
- * Usage:
- *   ./gradlew :litert-eval:run --args="[caseCount] [outputPath]"
- *   # defaults: 10 cases, writes ./litert-outputs.json
+ * **Why the orchestrator and not the generator.** The previous version of this driver called
+ * `LitertLmTextGenerator.generate` directly with a request it built itself, every case graded BEST
+ * with no facts, and scored the result with an external script. That measured a prompt the app
+ * never sends. Here the request is the app's, and the path is the app's: decide → execute → status
+ * → generate → strip → validate, with the orchestrator's own timeout. What the bench adds is a
+ * [BenchProbe], the same hook the phone runners use.
  *
- * The driver downloads the ~347MB Qwen3-0.6B-int4 model on first run
- * ([LitertLmModelStore]); subsequent runs load from disk (~1-2s). On unsupported
- * hosts (Intel Mac — no darwin-x86_64 native lib) it exits with a clear message
- * rather than emitting empty outputs.
+ * **Output** is one JSONL row per case with the columns `GoldenFixtures.jsonLine` writes, so
+ * `:evals:scoreDeviceRun` scores it with no desktop-specific code and cross-checks every verdict
+ * against the validator result recorded here.
  *
- * Run from the repository root so `golden/candidates.json` resolves (the
- * `application` plugin's `run` task sets the working dir to this module's dir,
- * so the default path below points one level up).
+ * Run from anywhere; the `run` task's working directory is this module, so pass absolute paths.
  */
 fun main(args: Array<String>) {
-    val caseCount = args.getOrNull(0)?.toIntOrNull() ?: 10
-    val outputPath = Path.of(args.getOrNull(1) ?: "litert-outputs.json")
+    val factsPath = args.getOrNull(0) ?: usage()
+    val outPath = args.getOrNull(1) ?: usage()
+    args.getOrNull(2)?.takeIf { it.isNotBlank() && it != "-" }?.let {
+        // Read once by LitertLmModelStore's initializer, so it must be set before first use.
+        System.setProperty("chess.coach.modelUrl", it)
+    }
+    val limit = args.getOrNull(3)?.toIntOrNull()
 
-    // Load cases directly from the golden set (mirrors GoldenCase's shape) —
-    // depending on :evals would pull Ktor via :server, defeating the isolation.
-    val cases = loadCandidates(Path.of("../evals/golden/candidates.json")).take(caseCount)
-    println("LiteRT-LM faithfulness driver: ${cases.size} cases → $outputPath")
+    val fixtures = loadFacts(File(factsPath)).let { if (limit != null) it.take(limit) else it }
+    val out = File(outPath).apply { parentFile?.mkdirs(); writeText("") }
+    println("desktop Move Coach bench: ${fixtures.size} cases, model ${LitertLmModelStore.modelFilename}")
 
-    // Download the model if missing (blocking, with progress to stdout).
     if (!LitertLmModelStore.isDownloaded()) {
-        println("Downloading LiteRT-LM model (~347 MB, first run only)...")
-        LitertLmModelStore.download { frac ->
-            print("\r  ${((frac * 100).toInt()).coerceIn(0, 100)}%")
-        }
-        println()
+        println("Downloading ${LitertLmModelStore.modelUrl} …")
+        val downloadStart = System.currentTimeMillis()
+        LitertLmModelStore.download { frac -> if (frac >= 0) print("\r  ${(frac * 100).toInt()}%") }
+        println("\n  downloaded in ${System.currentTimeMillis() - downloadStart} ms")
     }
 
-    val generator = LitertLmTextGenerator(
-        modelPath = LitertLmModelStore.modelFile().absolutePath,
-    )
+    val executor = VendorRouteExecutor()
+    val contextProvider: suspend () -> AiContextSnapshot = {
+        // Identical to desktop Main.kt's attachMoveCoach.
+        AiContextSnapshot(
+            availableLocalVendors = probeAvailableLocalVendors(),
+            isAppForegrounded = true,
+            userSetting = AiUserSetting.OFFLINE_ONLY,
+        )
+    }
 
     runBlocking {
-        // Warm up the engine once so the first case isn't penalized for model load.
+        // Cold load, timed on its own: Engine construction + initialize() from the cached file.
+        // The orchestrator never sees it, because production awaits warmup before attaching.
+        val generator = executor.execute(VendorRoute.LiteRtLm()) as LitertLmTextGenerator
+        val initStart = System.currentTimeMillis()
+        generator.awaitWarmup()
+        val initEnd = System.currentTimeMillis()
         val status = generator.status()
-        if (status is AiAvailability.Error) {
-            System.err.println(
-                "LiteRT-LM unavailable: ${status.message}\n" +
-                    "(Intel Mac is unsupported — litertlm-jvm ships no darwin-x86_64 native lib.)",
-            )
+        if (status !is AiAvailability.Available) {
+            System.err.println("LiteRT-LM did not become available: $status")
             exitProcess(1)
         }
-        generator.warmup()
-        println("Engine ready. Running ${cases.size} cases...")
+        println("cold load ${initEnd - initStart} ms")
 
-        val records = cases.mapIndexed { index, case ->
-            val record = runOneCase(generator, case)
-            print("  [${index + 1}/${cases.size}] ${case.id}: ${record.route}")
-            record.firstTokenMs?.let { print(" firstToken=${it}ms") }
-            println()
-            record
+        val json = Json { encodeDefaults = true; explicitNulls = true }
+        fixtures.forEachIndexed { index, fixture ->
+            val row = runOne(fixture, executor, contextProvider, initStart, initEnd, isWarm = index > 0)
+            out.appendText(json.encodeToString(BenchRow.serializer(), row) + "\n")
+            val outcome = if (row.fallbackTriggered) "fallback (${row.fallbackReason})" else "accepted"
+            println("  [${index + 1}/${fixtures.size}] ${fixture.id}: ${row.completeMs - row.generateStartMs} ms, $outcome")
         }
-
-        val json = Json { prettyPrint = true }
-        Files.writeString(outputPath, json.encodeToString(ListSerializer(OutputRecord.serializer()), records))
-        println("Wrote ${records.size} outputs to $outputPath")
-        println("Next: score them with ferryman's reason-faithfulness scorer:")
-        println("  python3 score_litert_outputs.py $outputPath")
+        generator.release()
     }
-    runBlocking { generator.release() }
+    println("wrote ${fixtures.size} rows to $outPath")
+    // litertlm-jvm's native engine keeps non-daemon threads alive; exit explicitly.
+    exitProcess(0)
 }
 
-private suspend fun runOneCase(
-    generator: LitertLmTextGenerator,
-    case: CandidateCase,
-): OutputRecord {
-    val request = case.toMoveCoachRequest()
-    val prompt = MoveCoachPromptBuilder.build(request)
-
-    val chunks = try {
-        generator.generate(prompt).toList()
-    } catch (t: Throwable) {
-        // An inference failure becomes a fallback record — the scorer will see
-        // the deterministic fallback text and score it (which should pass
-        // faithfulness, since the fallback is built from the same tags).
-        return fallbackRecord(case, reason = "generation failed: ${t.message}")
-    }
-
-    // Score what a user would actually read, not the raw generation. Production runs the output
-    // through MoveCoachResponseValidator and renders `Valid.text` — the normalized, few-shot-label-
-    // stripped, sentence-deduplicated string. Recording the raw text here was accidentally close to
-    // production only while the orchestrator had the bug of displaying its pre-validation
-    // candidate; now that it renders `validation.text`, the two diverge and the faithfulness score
-    // stops describing the shipped experience.
-    val text = when (val validation = MoveCoachResponseValidator.validate(tokenText(chunks), request)) {
-        is MoveCoachResponseValidator.Result.Valid -> validation.text
-        // A rejected generation is what the orchestrator turns into the deterministic fallback, so
-        // fall through to the same record shape rather than scoring text no user would see.
-        is MoveCoachResponseValidator.Result.Invalid ->
-            return fallbackRecord(case, reason = "validation failed: ${validation.reason}")
-    }
-    val metrics = chunks.lastOrNull { it is AiTokenOrFinal.Final } as? AiTokenOrFinal.Final
-
-    return if (text.isNotBlank()) {
-        OutputRecord(
-            id = case.id,
-            fen = case.fen,
-            bestMoveUci = case.bestMoveUci,
-            tags = case.tags,
-            output = text,
-            route = "litert",
-            firstTokenMs = metrics?.metrics?.firstTokenMs,
-            completeMs = metrics?.metrics?.completeMs,
-        )
-    } else {
-        // Empty generation → the orchestrator would fall back in production.
-        // fallbackReason is a sealed FallbackReason; the eval record wants the human string.
-        fallbackRecord(case, reason = metrics?.metrics?.fallbackReason?.description ?: "empty output")
-    }
+private fun usage(): Nothing {
+    System.err.println("usage: :litert-eval:run --args=\"<facts.json> <results.jsonl> [modelUrl|-] [limit]\"")
+    exitProcess(2)
 }
 
-private fun fallbackRecord(case: CandidateCase, reason: String): OutputRecord {
-    // The production orchestrator falls back to deterministic text when the
-    // generator produces nothing. Record that text so the scorer sees what
-    // the user would actually see, and mark the route.
-    val req = case.toMoveCoachRequest()
-    val fallbackText = "${req.deterministicHeadline} ${req.deterministicExplanation}"
-    return OutputRecord(
-        id = case.id,
-        fen = case.fen,
-        bestMoveUci = case.bestMoveUci,
-        tags = case.tags,
-        output = fallbackText,
-        route = "fallback ($reason)",
-        firstTokenMs = null,
-        completeMs = null,
-    )
-}
-
-private fun tokenText(chunks: List<AiTokenOrFinal>): String = buildString {
-    chunks.forEach { chunk ->
-        when (chunk) {
-            is AiTokenOrFinal.Token -> append(chunk.text)
-            is AiTokenOrFinal.ToolCall -> {}
-            is AiTokenOrFinal.Final -> append(chunk.text)
+private suspend fun runOne(
+    fixture: FactsCase,
+    executor: VendorRouteExecutor,
+    contextProvider: suspend () -> AiContextSnapshot,
+    initStart: Long,
+    initEnd: Long,
+    isWarm: Boolean,
+): BenchRow {
+    var genStart = 0L
+    var firstToken = 0L
+    var complete = 0L
+    var tokens = 0
+    var fallback = false
+    var fallbackReason: String? = null
+    var rawOutput: String? = null
+    val probe = object : BenchProbe {
+        override fun onInitStart() = Unit
+        override fun onInitEnd() = Unit
+        override fun onGenerateStart() { genStart = System.currentTimeMillis() }
+        override fun onFirstToken() { firstToken = System.currentTimeMillis() }
+        override fun onGenerateComplete(tokenCount: Int) { complete = System.currentTimeMillis(); tokens = tokenCount }
+        // The description, as the phone runners record it, so the same scorer reads all three.
+        override fun onFallback(reason: AiRoutePolicyDecider.FallbackReason) {
+            fallback = true
+            fallbackReason = reason.description
         }
+        override fun onRawOutput(text: String) { rawOutput = text }
     }
-}.trim()
+    val request = fixture.toRequest()
+    var engineFirstTokenMs: Long? = null
+    DefaultAiCoachOrchestrator(executor = executor, contextProvider = contextProvider, benchProbe = probe)
+        .explainMoveStreaming(request)
+        .collect { event ->
+            val result = (event as? MoveCoachEvent.Complete)?.result
+            if (result is MoveCoachResult.Success) engineFirstTokenMs = result.explanation.metrics.firstTokenMs
+        }
+    if (complete == 0L) complete = System.currentTimeMillis()
 
-/** Mirrors com.example.evals.GoldenCase — read directly to avoid the :evals dep. */
-@Serializable
-private data class CandidateCase(
-    val id: String,
-    val fen: String,
-    val bestMoveUci: String,
-    val tags: List<String>,
-    val eco: String? = null,
-    val movesSan: List<String> = emptyList(),
-    val expectedConcepts: List<String> = emptyList(),
-)
-
-private fun loadCandidates(path: Path): List<CandidateCase> {
-    val json = Json { ignoreUnknownKeys = true }
-    return json.decodeFromString(ListSerializer(CandidateCase.serializer()), Files.readString(path))
-}
-
-/**
- * Builds the request exactly as production does: the deterministic layer produces the headline and
- * explanation, and the model is asked only to rewrite them.
- *
- * The headline/explanation come from [DeterministicCoach] over a synthesized [MoveRecord] rather
- * than from string literals. That matters for what this driver measures. A fixed
- * `"This was a good move."` on every case reduces the run to "can the model rewrite one sentence",
- * and any faithfulness score taken that way describes the harness, not the model — the same class
- * of error as the UCI-instead-of-SAN bug noted below, which made every prompt say "Pawn".
- *
- * The golden set's `tags` already share the coach's motif vocabulary — `develops`,
- * `center-control`, and `king-safety` all hit real branches — so passing them through yields
- * case-specific text for 97 of the 100 cases. [MoveClass.BEST] with `cpLoss = 0` is the honest
- * classification: these cases are the engine's chosen move by construction, and the golden set
- * carries no centipawn data to say otherwise.
- */
-private fun CandidateCase.toMoveCoachRequest(): MoveCoachRequest {
-    val display = movesSan.lastOrNull() ?: bestMoveUci
-    val record = MoveRecord(
-        uci = bestMoveUci,
-        san = movesSan.lastOrNull() ?: "",
-        fenAfter = "",
-        assessment = MoveAssessment(
-            cpBefore = 0, cpPlayed = 0, cpBest = 0, cpLoss = 0,
-            moveClass = MoveClass.BEST,
-            motifs = tags,
-        ),
-    )
-    return MoveCoachRequest(
-        moveUci = bestMoveUci,
-        // SAN, not UCI — describeMove reads the piece from the first letter, and UCI always starts
-        // with a lowercase file, so UCI here described every move as a pawn. The first faithfulness
-        // run was scored on output generated that way, with 4 of 10 cases actually N/N/Q/N moves.
-        moveDisplay = display,
-        deterministicHeadline = DeterministicCoach.buildHeadline(record),
-        deterministicExplanation = DeterministicCoach.buildExplanation(record),
-        engineDifficultyName = "EVAL",
+    return BenchRow(
+        caseId = fixture.id,
+        isFallbackGolden = false,
+        factsPopulated = true,
+        tags = fixture.tags,
+        moveDisplay = request.moveDisplay,
+        deterministicExplanation = request.deterministicExplanation,
+        moveClassName = request.moveClassName,
+        motifs = request.motifs,
+        winPercentLost = request.winPercentLost,
+        betterMoveDisplay = request.betterMoveDisplay,
+        deviceModel = hostDescription(),
+        osVersion = "${System.getProperty("os.name")} ${System.getProperty("os.version")}",
+        appVersion = "litert-eval",
+        modelIdentifier = "litertlm-" + LitertLmModelStore.modelFilename.removeSuffix(".litertlm"),
+        isWarm = isWarm,
+        timestampMs = System.currentTimeMillis(),
+        initStartMs = initStart,
+        initEndMs = initEnd,
+        generateStartMs = genStart,
+        firstTokenMs = firstToken,
+        completeMs = complete,
+        tokenCount = tokens,
+        peakMemoryBytes = Runtime.getRuntime().let { it.totalMemory() - it.freeMemory() },
+        thermalStatusBefore = 0,
+        thermalStatusAfter = 0,
+        fallbackTriggered = fallback,
+        isEmulator = false,
+        fallbackReason = fallbackReason,
+        rawOutput = rawOutput,
+        engineFirstTokenMs = engineFirstTokenMs,
     )
 }
 
+private fun hostDescription(): String =
+    runCatching {
+        ProcessBuilder("sysctl", "-n", "machdep.cpu.brand_string").start()
+            .inputStream.bufferedReader().readText().trim()
+    }.getOrNull()?.takeIf { it.isNotBlank() } ?: System.getProperty("os.arch")
+
+/** The pre-assessed shape `GoldenFixtures.preAssessedJson` writes and `GoldenFixtures.load` replays. */
 @Serializable
-data class OutputRecord(
+private data class FactsCase(
     val id: String,
-    val fen: String,
-    val bestMoveUci: String,
+    val moveUci: String,
+    val moveDisplay: String,
+    val deterministicHeadline: String,
+    val deterministicExplanation: String,
+    val tags: List<String> = emptyList(),
+    val moveClassName: String? = null,
+    val motifs: List<String> = emptyList(),
+    val winPercentLost: Double? = null,
+    val betterMoveDisplay: String? = null,
+) {
+    /** Field for field what `GoldenFixtures.preAssessed` builds, so the prompts match the phones'. */
+    fun toRequest() = MoveCoachRequest(
+        moveUci = moveUci,
+        moveDisplay = moveDisplay,
+        deterministicHeadline = deterministicHeadline,
+        deterministicExplanation = deterministicExplanation,
+        engineDifficultyName = "Hard",
+        moveClassName = moveClassName,
+        motifs = motifs,
+        winPercentLost = winPercentLost,
+        betterMoveDisplay = betterMoveDisplay,
+    )
+}
+
+private fun loadFacts(file: File): List<FactsCase> =
+    Json.decodeFromString(ListSerializer(FactsCase.serializer()), file.readText())
+
+/** The columns of `GoldenFixtures.jsonLine`, which `:evals:scoreDeviceRun` reads. */
+@Serializable
+private data class BenchRow(
+    val caseId: String,
+    val isFallbackGolden: Boolean,
+    val factsPopulated: Boolean,
     val tags: List<String>,
-    val output: String,
-    val route: String,
-    val firstTokenMs: Long?,
-    val completeMs: Long?,
+    val moveDisplay: String,
+    val deterministicExplanation: String,
+    val moveClassName: String?,
+    val motifs: List<String>,
+    val winPercentLost: Double?,
+    val betterMoveDisplay: String?,
+    val deviceModel: String,
+    val osVersion: String,
+    val appVersion: String,
+    val modelIdentifier: String,
+    val isWarm: Boolean,
+    val timestampMs: Long,
+    val initStartMs: Long,
+    val initEndMs: Long,
+    val generateStartMs: Long,
+    val firstTokenMs: Long,
+    val completeMs: Long,
+    val tokenCount: Int,
+    val peakMemoryBytes: Long,
+    val thermalStatusBefore: Int,
+    val thermalStatusAfter: Int,
+    val fallbackTriggered: Boolean,
+    val isEmulator: Boolean,
+    val fallbackReason: String?,
+    val rawOutput: String?,
+    /**
+     * Desktop-only, and the only honest first-token figure here: the generator buffers the whole
+     * generation to strip `<think>` before emitting, so the probe's `firstTokenMs` is the complete
+     * time. This is when the engine produced its first raw text, deliberation included.
+     */
+    val engineFirstTokenMs: Long? = null,
 )

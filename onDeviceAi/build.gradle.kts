@@ -161,7 +161,13 @@ kotlin {
                 // the weights), see LitertLmModelStore's KDoc. Gated behind
                 // CHESS_ENABLE_COACH=1 at the desktop entry point. Mirrors how
                 // androidMain depends on Cactus — same OnDeviceTextGenerator seam.
-                implementation("com.google.ai.edge.litertlm:litertlm-jvm:0.20.0")
+                //
+                // Pinned at 0.14.0, the last version this path ran on. #189 moved it to 0.20.0
+                // unexercised, and 0.20.0 cannot work here twice over: its classes are Java 25
+                // bytecode (class file 69) that the JDK 21 launchers cannot load, and on JDK 25 its
+                // chat-template step rejects Qwen3's system message on every call. See
+                // docs/benchmarks/on-device-ai/desktop-qwen3-coach-2026-11.md.
+                implementation("com.google.ai.edge.litertlm:litertlm-jvm:0.14.0")
             }
         }
 

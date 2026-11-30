@@ -203,6 +203,41 @@ object GoldenFixtures {
     }
 
     /**
+     * [fixtures] in the pre-assessed shape [load] detects, so facts assessed once can be replayed on
+     * every platform being compared.
+     *
+     * Written next to the parser so the two cannot disagree on the shape. The 2026-08-15 facts file
+     * was built by hand from a Pixel run's JSONL instead, and nothing then re-checked it after the
+     * side-aware [com.example.myapplication.MoveAssessor] fix: every Black move in it is still
+     * graded BEST, including moves that lose 17-24% of the mover's winning chances.
+     *
+     * Rows without facts are refused rather than exported: a pre-assessed file is trusted as
+     * `factsPopulated` on load, so a placeholder row written here would come back as data.
+     */
+    fun preAssessedJson(fixtures: List<GoldenCaseFixture>): String {
+        val unassessed = fixtures.filter { !it.factsPopulated || it.isFallbackGolden }.map { it.id }
+        require(unassessed.isEmpty()) { "refusing to export unassessed fixtures as facts: $unassessed" }
+        val rows = fixtures.map { fixture ->
+            val request = fixture.request
+            PreAssessedCaseJson(
+                id = fixture.id,
+                moveUci = request.moveUci,
+                moveDisplay = request.moveDisplay,
+                deterministicHeadline = request.deterministicHeadline,
+                deterministicExplanation = request.deterministicExplanation,
+                tags = fixture.tags,
+                moveClassName = request.moveClassName,
+                motifs = request.motifs,
+                winPercentLost = request.winPercentLost,
+                betterMoveDisplay = request.betterMoveDisplay,
+            )
+        }
+        return prettyJson.encodeToString(ListSerializer(PreAssessedCaseJson.serializer()), rows)
+    }
+
+    private val prettyJson = Json { prettyPrint = true; encodeDefaults = true }
+
+    /**
      * One JSONL row, in the shape `:evals:scoreDeviceRun` and ferryman's scripts both read.
      *
      * Shared so the two platforms cannot drift into emitting different columns, which would make
