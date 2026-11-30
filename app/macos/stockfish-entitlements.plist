@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  The bundled Stockfish is a helper tool the sandboxed app launches. Apple requires such a tool to
+  carry exactly these two entitlements, so it runs inside the app's sandbox instead of trying to set
+  up its own; anything more and the tool is killed at launch. jpackage signs every executable in the
+  bundle with the app's entitlements, so tools/macos/package_app_store.sh re-signs Stockfish with
+  this file and re-seals the app.
+-->
+<plist version="1.0">
+<dict>
+    <key>com.apple.security.app-sandbox</key>
+    <true/>
+    <key>com.apple.security.inherit</key>
+    <true/>
+</dict>
+</plist>

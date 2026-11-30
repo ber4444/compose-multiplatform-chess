@@ -58,6 +58,22 @@ class DesktopStockfishEngineTest {
     }
 
     @Test
+    fun bundledStockfishComesFromTheComposeResourcesDir() {
+        assertEquals(listOf(File("/App.app/Contents/app/resources", "stockfish").path), bundledStockfishCandidates("/App.app/Contents/app/resources"))
+        assertEquals(emptyList(), bundledStockfishCandidates(null))
+        assertEquals(emptyList(), bundledStockfishCandidates(""))
+    }
+
+    @Test
+    fun bundledStockfishWinsOverASystemInstall() {
+        // The Mac App Store sandbox can execute only binaries inside the bundle, so a Homebrew copy
+        // that also exists must not be picked first.
+        val bundled = bundledStockfishCandidates("/App.app/Contents/app/resources").single()
+        val path = resolveStockfishPath(listOf(bundled) + STOCKFISH_CANDIDATE_PATHS) { true }
+        assertEquals(bundled, path)
+    }
+
+    @Test
     fun defaultCandidateListIsOrderedHomebrewFirst() {
         assertTrue(STOCKFISH_CANDIDATE_PATHS[0].contains("homebrew"))
         assertTrue(STOCKFISH_CANDIDATE_PATHS[1].contains("local"))
