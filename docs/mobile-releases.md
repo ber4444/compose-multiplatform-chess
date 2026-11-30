@@ -147,7 +147,10 @@ was changed:
   `packagePkg` would sign Stockfish like the app, and would sign the installer with the application
   certificate. Don't switch to `productbuild --sign`: the CI keychain lets only `codesign` and
   `productsign` use its keys, and `productbuild` then waits on a permission dialog until the job
-  times out.
+  times out. It also runs `chmod -R go+rX` on the app and fails if the expanded `.pkg` still holds
+  a file without other-read. The installer makes root the owner of every file, so App Store Connect
+  rejects such a file as readable only by root (ITMS-90255). The app's `embedded.provisionprofile`
+  arrived as 0600.
 
 ### What the store build leaves out
 
