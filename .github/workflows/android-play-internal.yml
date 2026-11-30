@@ -1,0 +1,186 @@
+name: Android Play internal testing
+
+# Weekly Android App Bundle, uploaded to Google Play's Internal testing track as a completed
+# release. A port of codemagic.yaml's android-release: the same Gradle task, the same version code
+# rule (Play's highest + 1) and the same track, published with the open-source codemagic-cli-tools
+# that Codemagic's own publishing uses, so it needs no Codemagic account.
+#
+# One-time setup: "iOS and Android on GitHub Actions" in docs/mobile-releases.md. Five secrets:
+#   ANDROID_UPLOAD_KEYSTORE_BASE64, ANDROID_UPLOAD_KEYSTORE_PASSWORD,
+#   ANDROID_UPLOAD_KEY_ALIAS, ANDROID_UPLOAD_KEY_PASSWORD
+#     the Play upload key (Codemagic's `ics` keystore), handed to androidApp/build.gradle.kts through
+#     the CM_KEYSTORE_* variables it already reads
+#   GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS
+#     the JSON key of a service account that can release to Internal testing for this app
+#
+# A build-only run (upload off, or a pull request) works without them: it builds the release bundle
+# with the debug key and version code 1, and says so in the run summary. An upload needs all five.
+on:
+  schedule:
+    # Mondays 06:23 UTC, off the hour for the reason in macos-testflight.yml.
+    - cron: '23 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Upload to Google Play (off = build and sign the bundle only)
+        type: boolean
+        default: true
+  # A change to this file gets a build-only run on its pull request (nothing is uploaded), because
+  # workflow_dispatch only offers workflows that are already on main.
+  pull_request:
+    paths:
+      - '.github/workflows/android-play-internal.yml'
+
+# Releases queue one at a time; a pull request's run is replaced by its next push.
+concurrency:
+  group: android-play-internal-${{ github.event_name == 'pull_request' && github.head_ref || 'release' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  play:
+    name: Android App Bundle → Play Internal testing
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PACKAGE_NAME: io.github.ber4444.chess
+      UPLOAD: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.upload) }}
+    # The secrets are set on the steps that use them, not on the job, so third-party actions and
+    # most of the build never see them.
+
+    steps:
+      - name: Check the release secrets are set
+        env:
+          ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS }}
+        run: |
+          keystore=(ANDROID_UPLOAD_KEYSTORE_BASE64 ANDROID_UPLOAD_KEYSTORE_PASSWORD ANDROID_UPLOAD_KEY_ALIAS ANDROID_UPLOAD_KEY_PASSWORD)
+          set_count=0
+          for name in "${keystore[@]}"; do [[ -n "${!name}" ]] && set_count=$((set_count + 1)); done
+          # Part of the keystore set is a typo, not a choice: never fall back to the debug key for it.
+          if (( set_count != 0 && set_count != ${#keystore[@]} )); then
+            for name in "${keystore[@]}"; do [[ -z "${!name}" ]] && echo "::error::$name is not set, but other upload-key secrets are"; done
+            exit 1
+          fi
+          have_keystore=$( (( set_count == ${#keystore[@]} )) && echo true || echo false)
+          have_play=$([[ -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS" ]] && echo true || echo false)
+          if [[ "$UPLOAD" == true && ( "$have_keystore" != true || "$have_play" != true ) ]]; then
+            [[ "$have_keystore" == true ]] || echo "::error::the four ANDROID_UPLOAD_* secrets are not set (see docs/mobile-releases.md)"
+            [[ "$have_play" == true ]] || echo "::error::GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS is not set (see docs/mobile-releases.md)"
+            exit 1
+          fi
+          [[ "$have_keystore" == true ]] || echo "::warning::No upload key: this build-only run signs the bundle with the debug key."
+          [[ "$have_play" == true ]] || echo "::warning::No Play service account: this build-only run uses version code 1."
+          { echo "HAVE_KEYSTORE=$have_keystore"; echo "HAVE_PLAY=$have_play"; } >> "$GITHUB_ENV"
+
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Set up JDK
+        uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '21' }
+
+      # The same SDK setup as android-tests.yml, which builds :androidApp on every push.
+      # (codemagic.yaml installed android-37.0; the modules compile against 37.2.)
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install compile SDK
+        run: sdkmanager "platforms;android-37.2"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Install codemagic-cli-tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/cli-tools"
+          "$RUNNER_TEMP/cli-tools/bin/pip" install --quiet codemagic-cli-tools==0.73.1
+          echo "$RUNNER_TEMP/cli-tools/bin" >> "$GITHUB_PATH"
+
+      - name: Pick the next version code
+        # codemagic.yaml's rule: the highest version code on any Play track, plus one.
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS }}
+        run: |
+          set -euo pipefail
+          if [[ "$HAVE_PLAY" != true ]]; then
+            echo "VERSION_CODE=1" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          latest=$(google-play get-latest-build-number --package-name "$PACKAGE_NAME")
+          [[ "$latest" =~ ^[0-9]+$ ]] || { echo "::error::No Play build number found; check the first manual upload."; exit 1; }
+          echo "VERSION_CODE=$((10#$latest + 1))" >> "$GITHUB_ENV"
+          echo "Building version code $((10#$latest + 1)) (latest on Play: $latest)"
+
+      - name: Build and sign the App Bundle
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          CM_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          CM_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          CM_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ "$HAVE_KEYSTORE" == true ]]; then
+            export CM_KEYSTORE_PATH="$RUNNER_TEMP/upload.keystore"
+            base64 --decode > "$CM_KEYSTORE_PATH" <<<"$KEYSTORE_BASE64"
+          else
+            # build.gradle.kts treats any CM_* variable that is present, even empty, as a request
+            # to sign with the upload key, and then requires all four.
+            unset CM_KEYSTORE_PASSWORD CM_KEY_ALIAS CM_KEY_PASSWORD
+          fi
+          unset KEYSTORE_BASE64
+          ./gradlew --no-daemon :androidApp:bundleRelease -PversionCode="$VERSION_CODE"
+          rm -f "$RUNNER_TEMP/upload.keystore"
+          bundle=(androidApp/build/outputs/bundle/release/*.aab)
+          [[ ${#bundle[@]} == 1 && -f "${bundle[0]}" ]] || { echo "::error::expected one .aab, found: ${bundle[*]}"; exit 1; }
+          echo "AAB=${bundle[0]}" >> "$GITHUB_ENV"
+          # Show which certificate signed it: Play rejects anything but the registered upload key.
+          keytool -printcert -jarfile "${bundle[0]}" | grep -E 'Owner:|SHA256:' || true
+
+      - name: Upload to Play Internal testing
+        if: env.UPLOAD == 'true'
+        # A completed release, as codemagic.yaml's submit_as_draft: false.
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS }}
+        run: google-play bundles publish --bundle "$AAB" --track internal
+
+      - name: Upload the R8 mapping file
+        # Lets Play Console deobfuscate this version's crash reports. The release is already out by
+        # now, so a failure here is a warning, not a failed release.
+        if: env.UPLOAD == 'true'
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS }}
+        run: |
+          google-play deobfuscation-files upload \
+            --package-name "$PACKAGE_NAME" \
+            --version-code "$VERSION_CODE" \
+            --deobfuscation-file androidApp/build/outputs/mapping/release/mapping.txt \
+            || echo "::warning::Could not upload mapping.txt for version code $VERSION_CODE; upload it in Play Console (App bundle explorer) from this run's build."
+
+      - name: Keep the bundle and mapping file (build-only runs)
+        if: env.UPLOAD != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-release-bundle
+          path: |
+            androidApp/build/outputs/bundle/release/*.aab
+            androidApp/build/outputs/mapping/release/mapping.txt
+          retention-days: 7
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Android release bundle"
+            echo "- Version code: ${VERSION_CODE:-not picked}"
+            if [[ "${HAVE_KEYSTORE:-false}" == true ]]; then echo "- Signed with the upload key"; else echo "- **Signed with the debug key** (no ANDROID_UPLOAD_* secrets): Play would reject this bundle"; fi
+            if [[ "$UPLOAD" == true ]]; then echo "- Upload to Internal testing: requested"; else echo "- Build only: nothing uploaded"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
