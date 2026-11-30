@@ -22,6 +22,7 @@
             android:name="com.example.myapplication.MainActivity"
             android:exported="true"
             android:screenOrientation="userLandscape"
+            android:windowSoftInputMode="adjustResize"
             tools:ignore="LockedOrientationActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

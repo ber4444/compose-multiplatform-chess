@@ -1,6 +1,9 @@
 package com.example.myapplication
 
 import android.util.Log
+import androidx.test.core.app.ApplicationProvider
+import com.example.myapplication.explorer.LiteRtMaiaRuntime
+import com.example.myapplication.explorer.MaiaEncoder
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.myapplication.explorer.ExplorerPosition
 import com.example.myapplication.explorer.MaiaHumanMovePredictor
@@ -11,13 +14,14 @@ import kotlin.math.abs
 import kotlin.time.measureTime
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
+import org.junit.Before
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * The bundled int8 Maia-3 LiteRT model loads and predicts through LiteRT's interpreter, and agrees with
+ * The bundled int8 Maia-3 LiteRT model loads and predicts through CompiledModel, and agrees with
  * the reference PyTorch numbers (copied from `MaiaGolden`, which this source set cannot see). Proves the
  * release-shaped wiring: the resource is packaged, the JNI classes survive, the encoder matches.
  * Logs load and inference time under the `MaiaOnDevice` tag.
@@ -27,6 +31,27 @@ import kotlin.test.assertTrue
  */
 @RunWith(AndroidJUnit4::class)
 class MaiaOnDeviceTest {
+    @Before
+    fun setApplicationContext() {
+        com.example.myapplication.persistence.appContext = ApplicationProvider.getApplicationContext()
+    }
+
+    @Test
+    fun compiledModelMatchesCapturedInterpreterLogits(): Unit = runBlocking {
+        val fen = "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 4 4"
+        val expected = checkNotNull(javaClass.getResourceAsStream("/golden/maia-legacy-logits.txt"))
+            .bufferedReader().use { it.readLines().map(String::toFloat) }
+        val runtime = LiteRtMaiaRuntime.open(ApplicationProvider.getApplicationContext())
+        try {
+            val output = runtime.moveLogits(MaiaEncoder.tokens(ExplorerPosition(fen).history), 1500)
+            assertEquals(expected.size, output.size)
+            val difference = output.indices.maxOf { abs(output[it] - expected[it]) }
+            assertTrue(difference < 0.001f, "largest logit difference: $difference")
+        } finally {
+            runtime.close()
+        }
+    }
+
     @Test
     fun bundledModelIsTheProvenancePinnedFile() {
         val bytes = assertNotNull(javaClass.getResourceAsStream("/maia/${MaiaModelFiles.TFLITE_NAME}")).use { it.readBytes() }

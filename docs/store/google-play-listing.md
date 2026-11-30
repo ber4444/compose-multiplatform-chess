@@ -69,10 +69,13 @@ Questions, bugs and feature requests: https://github.com/ber4444/compose-multipl
 
 ## Data safety (App content → Data safety)
 
-The live form says "no data collected or shared". That contradicts the privacy policy on two
-points, and Google's own [ML Kit data disclosure](https://developers.google.com/ml-kit/android-data-disclosure)
-makes the app developer responsible for declaring what the library collects. Answers below; the
-two judgment calls are marked.
+At drafting time (2026-11-13), the form said "no data collected or shared". A direct public
+Data safety lookup during the Android skill audit now shows Messages, Device or other IDs,
+Diagnostics and Other app performance data declared, with no third-party sharing. The old
+discrepancy is resolved; cached search copies of the main listing may still show the old form.
+Google's [ML Kit data disclosure](https://developers.google.com/ml-kit/android-data-disclosure)
+makes the app developer responsible for declaring what the library collects. Keep the answers
+below aligned with the console; the two judgment calls are marked.
 
 ### Overview questions
 
