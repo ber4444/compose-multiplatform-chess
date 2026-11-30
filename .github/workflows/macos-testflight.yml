@@ -1,0 +1,200 @@
+name: macOS TestFlight
+
+# Weekly Mac App Store build of the desktop app, uploaded to TestFlight as the macOS platform of the
+# "AI Chess Coach 3D" App Store Connect record (universal purchase, so it shares the iOS bundle ID).
+#
+# Free on GitHub's macOS runners for this public repository. It uses the same open-source tooling as
+# codemagic.yaml's ios-release (codemagic-cli-tools: certificates, profiles, keychain, upload), so it
+# needs no Codemagic account. `kotlin publish testflight` (Kotlin Toolchain 0.14) was considered and
+# cannot do this: it publishes only the iOS module of a Kotlin Toolchain (Amper) project.
+#
+# One-time setup: "macOS TestFlight" in docs/mobile-releases.md. Four repository secrets:
+#   APP_STORE_CONNECT_ISSUER_ID, APP_STORE_CONNECT_KEY_IDENTIFIER, APP_STORE_CONNECT_PRIVATE_KEY
+#     an App Store Connect API key with the App Manager role (it creates the certificates and profiles)
+#   MAC_CERTIFICATE_PRIVATE_KEY
+#     an RSA private key; the Mac certificates are created for it on the first run and reused after
+on:
+  schedule:
+    - cron: '0 6 * * 1' # Mondays 06:00 UTC, the same slot as the Codemagic mobile releases
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Upload to App Store Connect (off = build, sign and package only)
+        type: boolean
+        default: true
+
+concurrency:
+  group: macos-testflight
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  testflight:
+    name: Mac App Store build → TestFlight
+    # The same image as android-tests.yml's Apple jobs. macos-15 defaults to Xcode 16.4, and App Store
+    # Connect refuses uploads built against an SDK older than its current minimum; the desktop
+    # Filament bridge is compiled with whatever macOS SDK the selected Xcode provides.
+    runs-on: xcode-27
+    timeout-minutes: 90
+    env:
+      BUNDLE_ID: io.github.ber4444.chess.ios
+      # jpackage gives the bundled JVM runtime this bundle ID, and TestFlight wants a profile for it.
+      RUNTIME_BUNDLE_ID: com.oracle.java.io.github.ber4444.chess.ios
+      APP_STORE_APP_ID: '6834273668'
+      # Internal first. Add "Public" (the external group ios-release uses) once a Mac build has been
+      # tried, since every external build goes to Beta App Review.
+      BETA_GROUP: Internal Testing
+      STOCKFISH_URL: https://github.com/official-stockfish/Stockfish/releases/download/sf_18/stockfish-macos-m1-apple-silicon.tar
+      STOCKFISH_SHA256: 4d77c4aa3ad9bd1ea8111f2ac5a4620fe7ebf998d6893bf828d49ccd579c8cb0
+      APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+      APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+      CERTIFICATE_PRIVATE_KEY: ${{ secrets.MAC_CERTIFICATE_PRIVATE_KEY }}
+
+    steps:
+      - name: Check the signing secrets are set
+        run: |
+          missing=0
+          for name in APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_IDENTIFIER APP_STORE_CONNECT_PRIVATE_KEY CERTIFICATE_PRIVATE_KEY; do
+            if [[ -z "${!name}" ]]; then echo "::error::$name is not set (see macOS TestFlight in docs/mobile-releases.md)"; missing=1; fi
+          done
+          exit $missing
+
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Select the newest Xcode on the image
+        # As in android-tests.yml: the image's default is not always its newest release install.
+        run: |
+          xcode="$(ls -d /Applications/Xcode_*.app | grep -E '/Xcode_[0-9]+(\.[0-9]+)*\.app$' | sort -V | tail -1)"
+          sudo xcode-select -s "$xcode/Contents/Developer"
+          xcodebuild -version
+          xcrun --sdk macosx --show-sdk-version
+
+      - name: Set up JDK
+        uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '21' }
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Install codemagic-cli-tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/cli-tools"
+          "$RUNNER_TEMP/cli-tools/bin/pip" install --quiet codemagic-cli-tools==0.73.1
+          echo "$RUNNER_TEMP/cli-tools/bin" >> "$GITHUB_PATH"
+
+      - name: Fetch desktop Filament dependencies
+        run: tools/fetch_filament_desktop.sh
+
+      - name: Fetch Stockfish 18 for the app bundle
+        # The sandbox only lets the app execute binaries inside its own bundle, so the Mac App Store
+        # build ships the official Apple Silicon release instead of relying on a Homebrew install.
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/stockfish"
+          mkdir -p "$dir"
+          curl -fsSL "$STOCKFISH_URL" -o "$dir/stockfish.tar"
+          echo "$STOCKFISH_SHA256  $dir/stockfish.tar" | shasum -a 256 -c -
+          tar -xf "$dir/stockfish.tar" -C "$dir"
+          binary="$(find "$dir" -type f -name 'stockfish-macos-*' -perm +111 | head -1)"
+          [[ -n "$binary" ]] || { echo "::error::no Stockfish binary in the release tarball"; exit 1; }
+          echo "STOCKFISH_BINARY=$binary" >> "$GITHUB_ENV"
+
+      - name: Create the signing keychain, certificates and profiles
+        run: |
+          set -euo pipefail
+          KEYCHAIN="$RUNNER_TEMP/mac-signing.keychain-db"
+          keychain initialize --path "$KEYCHAIN"
+          # Both Mac certificates belong to MAC_CERTIFICATE_PRIVATE_KEY: reuse them if they exist,
+          # create them on the first run.
+          for type in MAC_APP_DISTRIBUTION MAC_INSTALLER_DISTRIBUTION; do
+            found="$(app-store-connect certificates list --type "$type" --certificate-key @env:CERTIFICATE_PRIVATE_KEY --save --json)"
+            if [[ "$(jq 'length' <<<"$found")" == 0 ]]; then
+              app-store-connect certificates create --type "$type" --certificate-key @env:CERTIFICATE_PRIVATE_KEY --save
+            fi
+          done
+          # The app's ID was registered for iOS and also lists macOS; ask Apple which platform it
+          # reports rather than assume. The runtime's ID is created as a macOS one on first use.
+          app_platform="$(app-store-connect bundle-ids list --bundle-id-identifier "$BUNDLE_ID" --strict-match-identifier --json | jq -er '.[0].attributes.platform')"
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --platform "$app_platform" --type MAC_APP_STORE --strict-match-identifier --create
+          app-store-connect fetch-signing-files "$RUNTIME_BUNDLE_ID" --platform MAC_OS --type MAC_APP_STORE --strict-match-identifier --create
+          keychain add-certificates --path "$KEYCHAIN"
+
+          identity() { security find-identity -v "$KEYCHAIN" | sed -nE "s/.*\"($1: [^\"]+)\".*/\1/p" | head -1; }
+          app_identity="$(identity '3rd Party Mac Developer Application')"
+          installer_identity="$(identity '3rd Party Mac Developer Installer')"
+          [[ -n "$app_identity" && -n "$installer_identity" ]] || { security find-identity -v "$KEYCHAIN"; echo "::error::Mac signing identities missing"; exit 1; }
+
+          profile_for() { # the downloaded Mac App Store profile whose app ID is TEAMID.<bundle id>
+            for p in "$HOME/Library/MobileDevice/Provisioning Profiles/"*.provisionprofile; do
+              security cms -D -i "$p" > "$RUNNER_TEMP/profile.plist"
+              id="$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.application-identifier' "$RUNNER_TEMP/profile.plist" 2>/dev/null || true)"
+              # Exact match after the team prefix: the runtime's ID ends in the app's ID too.
+              if [[ "${id#*.}" == "$1" ]]; then echo "$p"; return; fi
+            done
+          }
+          found_app_profile="$(profile_for "$BUNDLE_ID")"
+          found_runtime_profile="$(profile_for "$RUNTIME_BUNDLE_ID")"
+          [[ -n "$found_app_profile" && -n "$found_runtime_profile" ]] || { ls -la "$HOME/Library/MobileDevice/Provisioning Profiles/"; echo "::error::Mac App Store profiles missing"; exit 1; }
+          # jpackage embeds the app's profile under its own file name, and codesign only accepts it
+          # in Contents/ as embedded.provisionprofile.
+          mkdir -p "$RUNNER_TEMP/profiles"
+          app_profile="$RUNNER_TEMP/profiles/embedded.provisionprofile"
+          runtime_profile="$RUNNER_TEMP/profiles/runtime.provisionprofile"
+          cp "$found_app_profile" "$app_profile"
+          cp "$found_runtime_profile" "$runtime_profile"
+          {
+            echo "MAC_SIGNING_IDENTITY=$app_identity"
+            echo "MAC_INSTALLER_IDENTITY=$installer_identity"
+            echo "MAC_KEYCHAIN=$KEYCHAIN"
+            echo "MAC_APP_PROFILE=$app_profile"
+            echo "MAC_RUNTIME_PROFILE=$runtime_profile"
+          } >> "$GITHUB_ENV"
+
+      - name: Pick the next macOS build number
+        run: |
+          set -euo pipefail
+          latest="$(app-store-connect get-latest-build-number "$APP_STORE_APP_ID" --platform MAC_OS --all-versions || true)"
+          latest="${latest:-0}"
+          [[ "$latest" =~ ^[0-9]+$ ]] || { echo "::error::expected an integer build number, got '$latest'"; exit 1; }
+          echo "MAC_BUILD_NUMBER=$((10#$latest + 1))" >> "$GITHUB_ENV"
+
+      - name: Build and sign the app
+        run: |
+          ./gradlew --no-daemon :app:createDistributable \
+            -Pmac.appStore=true \
+            -Pmac.buildNumber="$MAC_BUILD_NUMBER" \
+            -Pmac.signingIdentity="$MAC_SIGNING_IDENTITY" \
+            -Pmac.keychain="$MAC_KEYCHAIN" \
+            -Pmac.provisioningProfile="$MAC_APP_PROFILE" \
+            -Pmac.runtimeProvisioningProfile="$MAC_RUNTIME_PROFILE" \
+            -Pmac.stockfishBinary="$STOCKFISH_BINARY"
+
+      - name: Package for the Mac App Store
+        run: tools/macos/package_app_store.sh "build/macos/AI-Chess-Coach-3D-$MAC_BUILD_NUMBER.pkg"
+
+      - name: Upload to TestFlight
+        if: github.event_name == 'schedule' || inputs.upload
+        run: |
+          app-store-connect publish \
+            --path "build/macos/*.pkg" \
+            --testflight \
+            --beta-group "$BETA_GROUP" \
+            --max-build-processing-wait 60
+
+      - name: Keep the package (build-only runs)
+        if: github.event_name == 'workflow_dispatch' && !inputs.upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: mac-app-store-pkg
+          path: build/macos/*.pkg
+          retention-days: 7
+
+      - name: Remove the signing keychain
+        if: always()
+        run: |
+          keychain use-login || true
+          security delete-keychain "$RUNNER_TEMP/mac-signing.keychain-db" 2>/dev/null || true

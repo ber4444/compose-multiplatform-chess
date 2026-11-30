@@ -400,22 +400,59 @@ val buildDesktopFilamentBridge by tasks.registering(Exec::class) {
     commandLine("cmake", "--build", desktopFilamentCmakeDir.get().asFile.absolutePath, "--config", "Release")
 }
 
+val desktopRuntimeClasspath = configurations.named("desktopRuntimeClasspath")
+
 val syncDesktopFilamentBridgeResources by tasks.registering(Sync::class) {
     dependsOn(buildDesktopFilamentBridge)
-    from(desktopFilamentCmakeDir) {
-        include(desktopFilamentBridgeLibName)
-        include("Release/$desktopFilamentBridgeLibName")
-        eachFile {
-            path = name
-        }
-        includeEmptyDirs = false
-    }
     // Compose's appResourcesRootDir only packages files that live under a platform subdir
     // (common/<os>/<os-arch>); a file at the root is silently skipped. The bridge is built for the
     // current OS/arch (the only target packageDistributionForCurrentOS produces), so `common` lands
     // it in the runtime compose.application.resources.dir that DesktopFilamentNative searches.
-    into(desktopFilamentPackageResources.map { it.dir("common") })
+    from(desktopFilamentCmakeDir) {
+        include(desktopFilamentBridgeLibName)
+        include("Release/$desktopFilamentBridgeLibName")
+        eachFile {
+            // `path` is relative to the Sync's destination, not to a child into(), so the
+            // platform subdir is spelled out here.
+            path = "common/$name"
+        }
+        includeEmptyDirs = false
+    }
+    // ONNX Runtime (Maia on desktop) otherwise extracts these two dylibs from its jar into
+    // java.io.tmpdir and dlopens them there. In the Mac App Store sandbox every file the app writes
+    // is quarantined and macOS refuses to load it ("library load disallowed by system policy"), so
+    // Maia never loaded. Shipped in the bundle instead; Main.kt points onnxruntime.native.path at
+    // them. The jar's dSYM folders are deliberately left out.
+    from(providers.provider { desktopRuntimeClasspath.get().filter { it.name.startsWith("onnxruntime-") }.map { zipTree(it) } }) {
+        include("ai/onnxruntime/native/osx-aarch64/*.dylib", "ai/onnxruntime/native/osx-x64/*.dylib")
+        eachFile {
+            val composeArch = if (relativePath.segments[3] == "osx-aarch64") "macos-arm64" else "macos-x64"
+            relativePath = RelativePath(true, composeArch, name)
+        }
+        includeEmptyDirs = false
+    }
+    // A Stockfish to ship inside the app (`-Pmac.stockfishBinary=/path/to/stockfish`; the TestFlight
+    // workflow passes the official Apple Silicon sf_18 build). The Mac App Store sandbox can only
+    // execute binaries inside the bundle, and DesktopStockfishEngine looks here before any system
+    // install. Unset (the default) bundles nothing.
+    providers.gradleProperty("mac.stockfishBinary").orNull?.let { stockfish ->
+        from(stockfish) {
+            rename { "stockfish" }
+            into("macos-arm64")
+            filePermissions { unix("rwxr-xr-x") }
+        }
+    }
+    into(desktopFilamentPackageResources)
 }
+
+// Mac App Store / TestFlight packaging, enabled with -Pmac.appStore=true by
+// .github/workflows/macos-testflight.yml (which also supplies the mac.* signing properties below).
+// Off by default, so local builds and CI's packageDistributionForCurrentOS stay unsigned and
+// unsandboxed.
+val macAppStore = providers.gradleProperty("mac.appStore").map(String::toBoolean).getOrElse(false)
+fun macProperty(name: String): String? = providers.gradleProperty("mac.$name").orNull?.takeIf { it.isNotBlank() }
+fun requiredMacProperty(name: String): String =
+    macProperty(name) ?: error("-Pmac.appStore=true also needs -Pmac.$name")
 
 
 
@@ -501,15 +538,68 @@ tasks.configureEach {
 compose.desktop {
     application {
         mainClass = "com.example.myapplication.MainKt"
-        val launcher = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) }
+        // jpackage copies this JDK into the app as its runtime, so it must be self-contained.
+        // Homebrew's openjdk@21 links freetype/harfbuzz/libpng from /opt/homebrew: the packaged
+        // app then dies in AWT start-up on any Mac without those formulae, and always inside the
+        // Mac App Store sandbox, which blocks /opt/homebrew. Temurin bundles them. Compose's
+        // createRuntimeImage does not treat the JDK path as an input, so a tree that last packaged
+        // with Homebrew's JDK keeps that runtime until it is rebuilt with --rerun-tasks.
+        val launcher = javaToolchains.launcherFor {
+            languageVersion.set(JavaLanguageVersion.of(21))
+            vendor.set(JvmVendorSpec.ADOPTIUM)
+        }
         javaHome = launcher.get().metadata.installationPath.asFile.absolutePath
         jvmArgs += listOf("--add-opens=java.base/java.lang=ALL-UNNAMED")
 
         nativeDistributions {
-            packageName = "game"
+            // The App Store build's bundle (and so its Finder/menu-bar name) is the store name.
+            // Compose builds CFBundleName from this, not from macOS.packageName.
+            packageName = if (macAppStore) "AI Chess Coach 3D" else "game"
             packageVersion = "1.0.0"
             appResourcesRootDir.set(desktopFilamentPackageResources)
             targetFormats(TargetFormat.Deb, TargetFormat.Dmg)
+
+            macOS {
+                iconFile.set(project.file("macos/AppIcon.icns")) // tools/generate_macos_icon.py
+                appCategory = "public.app-category.board-games"
+                if (macAppStore) {
+                    // Universal purchase: the macOS platform of the iOS app's App Store Connect
+                    // record, which Apple requires to share the iOS bundle ID.
+                    bundleID = "io.github.ber4444.chess.ios"
+                    packageVersion = "1.0"
+                    packageBuildVersion = requiredMacProperty("buildNumber")
+                    minimumSystemVersion = "12.0" // TestFlight for Mac needs macOS 12
+                    appStore = true
+                    signing {
+                        sign.set(true)
+                        // The full "3rd Party Mac Developer Application: …" name; Compose would
+                        // otherwise prefix a bare "Name (TEAMID)" itself.
+                        identity.set(requiredMacProperty("signingIdentity"))
+                        macProperty("keychain")?.let { keychain.set(it) }
+                    }
+                    // Compose's App Store guide: one Mac App Store profile for the app and one for
+                    // the bundled JVM runtime (App ID com.oracle.java.<bundleID>). jpackage copies
+                    // the app's profile into Contents/ under its own file name, and codesign accepts
+                    // only embedded.provisionprofile there; any other name fails the final
+                    // signature with "code object is not signed at all".
+                    val appProfile = project.file(requiredMacProperty("provisioningProfile"))
+                    require(appProfile.name == "embedded.provisionprofile") {
+                        "-Pmac.provisioningProfile must point at a file named embedded.provisionprofile, not ${appProfile.name}"
+                    }
+                    provisioningProfile.set(appProfile)
+                    runtimeProvisioningProfile.set(project.file(requiredMacProperty("runtimeProvisioningProfile")))
+                    entitlementsFile.set(project.file("macos/entitlements.plist"))
+                    runtimeEntitlementsFile.set(project.file("macos/runtime-entitlements.plist"))
+                    infoPlist {
+                        // Answers export compliance up front. Without it each upload waits in
+                        // "Missing Compliance" and cannot be tested, as the first iOS build did.
+                        extraKeysRawXml = """
+                            <key>ITSAppUsesNonExemptEncryption</key>
+                            <false/>
+                        """.trimIndent()
+                    }
+                }
+            }
         }
     }
 }
@@ -521,6 +611,19 @@ tasks.configureEach {
     // validation with an "implicit dependency" error.
     if (name == "desktopJar" || name == "packageDistributionForCurrentOS" || name == "prepareAppResources") {
         dependsOn(syncDesktopFilamentBridgeResources)
+    }
+
+    // Compose copies app resources into the bundle without their permissions, so a bundled
+    // Stockfish (-Pmac.stockfishBinary) arrived non-executable and DesktopStockfishEngine skipped
+    // it. Restored here; the App Store build re-signs it afterwards anyway
+    // (tools/macos/package_app_store.sh), and a permission bit is not part of a code signature.
+    if (name == "createDistributable" || name == "createReleaseDistributable") {
+        val binaries = layout.buildDirectory.dir("compose/binaries")
+        doLast {
+            binaries.get().asFile.walkTopDown()
+                .filter { it.name == "stockfish" && it.parentFile?.name == "resources" }
+                .forEach { it.setExecutable(true, false) }
+        }
     }
 
     if (name == "mergeAndroidDeviceTestAssets") {
