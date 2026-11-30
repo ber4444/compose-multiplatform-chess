@@ -18,7 +18,7 @@
 #    is killed at launch. So it is re-signed here, and the app re-sealed over it.
 #  * Compose hands jpackage the *application* identity, and for the installer jpackage then uses that
 #    name as-is because it already starts with "3rd Party Mac", so the .pkg would be signed with the
-#    wrong certificate. productbuild is given the installer identity explicitly.
+#    wrong certificate. productsign is given the installer identity explicitly.
 set -euo pipefail
 
 out="${1:?usage: $0 <output.pkg>}"
@@ -52,6 +52,13 @@ for helper in "$stockfish" "$app/Contents/runtime/Contents/Home/lib/jspawnhelper
 done
 
 mkdir -p "$(dirname "$out")"
-productbuild --component "$app" /Applications --sign "$MAC_INSTALLER_IDENTITY" ${keychain[@]+"${keychain[@]}"} "$out"
+# Build unsigned, then sign with productsign. `productbuild --sign` needs the installer key too, and
+# a CI keychain filled by codemagic-cli-tools lets only codesign and productsign use its keys without
+# asking: productbuild got a keychain access dialog that nobody could answer, and the job hung until
+# it timed out.
+unsigned="$(mktemp -d)/unsigned.pkg"
+productbuild --component "$app" /Applications "$unsigned"
+productsign --sign "$MAC_INSTALLER_IDENTITY" ${keychain[@]+"${keychain[@]}"} "$unsigned" "$out"
+rm -rf "$(dirname "$unsigned")"
 pkgutil --check-signature "$out"
 echo "Wrote $out"
