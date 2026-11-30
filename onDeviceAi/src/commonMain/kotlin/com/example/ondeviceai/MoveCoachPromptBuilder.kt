@@ -148,10 +148,9 @@ object MoveCoachPromptBuilder {
      *
      * **Who actually reads this** — checked, because an earlier version of this comment claimed it
      * was load-bearing for desktop and desktop did not read it at all. iOS Foundation Models, the
-     * wasm LiteRT-LM worker and ML Kit all pass it to their engine. The desktop LiteRT-LM generator
-     * ignored it entirely, leaving that runtime unbounded; it now floors the value at its own
-     * `REASONING_TOKEN_FLOOR`, because this number is sized for an *answer* and a reasoning model
-     * needs room for the deliberation in front of it.
+     * wasm LiteRT-LM worker and ML Kit all pass it to their engine. (The desktop LiteRT-LM generator,
+     * removed in 2026-11, floored it at its own reasoning budget, because this number is sized for an
+     * *answer* and a reasoning model needs room for the deliberation in front of it.)
      *
      * iOS answers this prompt in ~10 tokens and never approaches the cap, so the budget costs it
      * nothing there.

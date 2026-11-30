@@ -52,7 +52,7 @@ When the model is unavailable (slow device, Apple Intelligence off, validation f
 - "Qh5 delivers checkmate."
 - "O-O castles kingside, tucking the king to safety."
 
-This fallback ensures the panel always shows something useful when no local model is available — on JS (the React Native compile target, which has no WebGPU/workers), on any platform when the on-device runtime is gated off (Desktop `CHESS_ENABLE_COACH=1`, Wasm `?coach=1`), when a model download fails, or when validation rejects the model's output. Desktop, Wasm, Android, and iOS all have real on-device runtimes behind the `OnDeviceTextGenerator` seam (LiteRT-LM, Cactus, Foundation Models respectively); the fallback is the last-resort path, not the Desktop/Web default it was before the LiteRT-LM landing.
+This fallback ensures the panel always shows something useful when no local model is available — on JS (the React Native compile target, which has no WebGPU/workers), on Android, iOS and desktop (none of which attaches a Move Coach model: each one measured lost to the deterministic line on the golden set, see `docs/benchmarks/on-device-ai/android-model-latency-2026-08.md` and `desktop-qwen3-coach-2026-11.md`), on the web unless `?coach=1` is set, when a model download fails, or when validation rejects the model's output. Only the web build still carries an on-device Move Coach runtime (LiteRT-LM for Web), and it is opt-in.
 
 ## Routing Policy
 

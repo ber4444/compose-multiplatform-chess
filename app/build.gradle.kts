@@ -22,23 +22,6 @@ plugins {
     alias(libs.plugins.kotlinSerialization)
 }
 
-// litertlm-jvm 0.14.0 (pulled into the desktop runtime via :onDeviceAi) is an internally-
-// inconsistent artifact: its bytecode calls `SendChannel.close$default(SendChannel, Throwable,
-// int, Object)` — a static bridge that ONLY exists in kotlinx-coroutines 1.11.0+ — but its POM
-// declares coroutines 1.9.0. Ktor 3.4.3 drags the resolution up to 1.10.2, which *also* lacks
-// the bridge, so without this force `:app:run` hits a NoSuchMethodError inside LiteRT-LM's
-// internal callbackFlow during Engine.initialize() and the model never finishes loading. The
-// error is swallowed by LitertLmTextGenerator.ensureInitialized's catch (Throwable), leaving
-// the coach panel pinned on "Starting LiteRT-LM engine…" forever. Same force as
-// litert-eval/build.gradle.kts; replicated here so :app:run (not just the eval driver) gets it.
-configurations.all {
-    if (name.contains("desktop", true) || name.contains("jvm", true) || name.contains("android", true)) {
-        resolutionStrategy.force("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
-        resolutionStrategy.force("org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.11.0")
-    }
-}
-
-
 // LiteRT for Maia-3 on iOS: the TFLite C framework from the last stable iOS release (2.17.0, the
 // CocoaPods `TensorFlowLiteC` artifact). Static, so the K/N test binary links it directly and the
 // Xcode app links it next to the static ChessApp framework (iosApp/project.yml). The archive is
@@ -413,23 +396,12 @@ val macAppStore = providers.gradleProperty("mac.appStore").map(String::toBoolean
 fun macProperty(name: String): String? = providers.gradleProperty("mac.$name").orNull?.takeIf { it.isNotBlank() }
 fun requiredMacProperty(name: String): String =
     macProperty(name) ?: error("-Pmac.appStore=true also needs -Pmac.$name")
-// What the store build leaves out of the bundle (the two blocks below). -Pmac.appStoreContents=true
-// does the same without the store build's identity and signing, so it needs no certificates: a
-// plain `game.app` holding the store build's jars, for the local sandbox check that
-// docs/mobile-releases.md describes.
+// What the store build strips from the bundle (below). -Pmac.appStoreContents=true does the same
+// without the store build's identity and signing, so it needs no certificates: a plain `game.app`
+// holding the store build's jars, for the local sandbox check that docs/mobile-releases.md
+// describes.
 val macAppStoreContents =
     macAppStore || providers.gradleProperty("mac.appStoreContents").map(String::toBoolean).getOrElse(false)
-
-// The store build leaves out LiteRT-LM (litertlm-jvm, the desktop Move Coach model's runtime: a
-// ~114 MB jar with native libraries for four platforms). The model is opt-in through
-// CHESS_ENABLE_COACH=1, an environment variable an app opened from Finder never sees, so the store
-// build could never load it; Main.kt also checks for the runtime before attaching the coach.
-// Runtime classpath only: :onDeviceAi still compiles against it, and `./gradlew :app:run` keeps it.
-if (macAppStoreContents) {
-    desktopRuntimeClasspath.configure {
-        exclude(group = "com.google.ai.edge.litertlm", module = "litertlm-jvm")
-    }
-}
 
 /**
  * Copies a jar without the entries whose paths start with one of the prefixes listed for it in
@@ -466,7 +438,7 @@ abstract class DropJarEntries : TransformAction<DropJarEntries.Parameters> {
     }
 }
 
-// The store build also strips native libraries it can never load from two jars it does need:
+// The store build strips native libraries it can never load from two jars it does need:
 //  * ONNX Runtime (Maia on desktop): ai/onnxruntime/native holds the libraries for Linux x64/arm64,
 //    Windows and macOS plus a 58 MB macOS dSYM, 55 MB of the jar. The app loads the macOS pair
 //    from the bundle instead (syncDesktopFilamentBridgeResources below, which reads the unstripped

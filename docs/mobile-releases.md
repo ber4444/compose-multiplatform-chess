@@ -12,9 +12,9 @@ So does the Mac App Store build ([`macos-testflight.yml`](../.github/workflows/m
 | --- | --- | --- |
 | `android-release` (Codemagic) | Google Play **Internal testing** | `main`, Monday at 06:00 UTC |
 | `ios-release` (Codemagic) | TestFlight **Internal Testing** + external **Public** (Beta App Review) | `main`, Monday at 06:00 UTC |
-| `web` job (GitHub Actions) | Fly.io app `compose-chess-web` → [compose-chess-web.fly.dev](https://compose-chess-web.fly.dev) | `main`, Monday at 06:00 UTC, or **Run workflow** |
-| `privacy-policy` job (GitHub Actions) | `gh-pages` branch → [ber4444.github.io/compose-multiplatform-chess](https://ber4444.github.io/compose-multiplatform-chess/) | `main`, Monday at 06:00 UTC, and on every merge that changes the policy |
-| `macos-testflight` (GitHub Actions) | TestFlight **Internal Testing**, macOS | `main`, Monday at 06:00 UTC, or **Run workflow** |
+| `web` job (GitHub Actions) | Fly.io app `compose-chess-web` → [compose-chess-web.fly.dev](https://compose-chess-web.fly.dev) | `main`, Monday at 06:23 UTC, or **Run workflow** |
+| `privacy-policy` job (GitHub Actions) | `gh-pages` branch → [ber4444.github.io/compose-multiplatform-chess](https://ber4444.github.io/compose-multiplatform-chess/) | `main`, Monday at 06:23 UTC, and on every merge that changes the policy |
+| `macos-testflight` (GitHub Actions) | TestFlight **Internal Testing**, macOS | `main`, Monday at 06:23 UTC, or **Run workflow** |
 
 Android uses `io.github.ber4444.chess`; iOS uses `io.github.ber4444.chess.ios`. Store listing text and the
 Data safety / App Privacy answers are kept in [`docs/store/`](store/) — update those files when the
@@ -84,7 +84,7 @@ Then run it once from **Actions → Weekly web release → Run workflow** to con
 ## macOS TestFlight (GitHub Actions)
 
 [`macos-testflight.yml`](../.github/workflows/macos-testflight.yml) builds the desktop app for the Mac
-App Store every Monday at 06:00 UTC and uploads it to TestFlight as the **macOS platform of AI Chess
+App Store every Monday at 06:23 UTC and uploads it to TestFlight as the **macOS platform of AI Chess
 Coach 3D** (universal purchase, so it shares `io.github.ber4444.chess.ios`). It runs on GitHub's
 free macOS runners and uses the same open-source
 [`codemagic-cli-tools`](https://github.com/codemagic-ci-cd/cli-tools) as `ios-release` for
@@ -149,10 +149,8 @@ was changed:
 ### What the store build leaves out
 
 The store build ships only what an Apple Silicon Mac in the sandbox can load. That brings the
-installer from 364 MB to 184 MB (unsigned `productbuild` of the same bundle, Homebrew Stockfish 19):
+installer from 250 MB to 184 MB (unsigned `productbuild` of the same bundle, Homebrew Stockfish 19):
 
-- **LiteRT-LM** (`litertlm-jvm`, 114 MB), the desktop Move Coach model's runtime. The model is
-  opt-in through `CHESS_ENABLE_COACH=1`, which an app opened from Finder never sees.
 - **ONNX Runtime's in-jar natives** (55 MB of the jar: Linux, Windows, macOS and a macOS dSYM). The
   app loads the macOS pair it bundles, never the jar's.
 - **Skiko's other-architecture library** (9 MB). The `macos-arm64` runtime jar also carries the x64
