@@ -143,8 +143,11 @@ was changed:
   at launch (`app/macos/runtime-entitlements.plist`, `stockfish-entitlements.plist`). This departs
   from Compose's App Store guide, whose runtime entitlements left `jspawnhelper` unable to start.
 - **Packaging script.** [`tools/macos/package_app_store.sh`](../tools/macos/package_app_store.sh)
-  re-signs Stockfish and builds the `.pkg` with `productbuild`. Compose's `packagePkg` would sign
-  Stockfish like the app, and would sign the installer with the application certificate.
+  re-signs Stockfish, builds the `.pkg` with `productbuild` and signs it with `productsign`. Compose's
+  `packagePkg` would sign Stockfish like the app, and would sign the installer with the application
+  certificate. Don't switch to `productbuild --sign`: the CI keychain lets only `codesign` and
+  `productsign` use its keys, and `productbuild` then waits on a permission dialog until the job
+  times out.
 
 To check a change against the sandbox locally, build with `./gradlew :app:createDistributable
 -Pmac.stockfishBinary=$(which stockfish)`. Ad-hoc sign the copy with the three entitlement files,
