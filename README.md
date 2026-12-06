@@ -5,8 +5,6 @@ and [Apple TestFlight](https://testflight.apple.com/join/sXp1vXd5), or play ches
 [compose-chess-web.fly.dev](https://compose-chess-web.fly.dev) (the AI coaching is in the mobile apps only). The web
 version is for desktop browsers: on a phone or tablet the page shows only the two store links.
 
-Source builds are available for Android, iOS, Desktop (JVM), and Web (Wasm).
-
 ## Setup
 
 **JDK 21 is the only JDK this project needs** — the Gradle daemon, every module's bytecode target, the desktop run/test launchers and every CI job all use it. Gradle auto-provisions it via the foojay resolver if it isn't installed. The desktop 3D renderer uses a native C++ Filament bridge; after a clean checkout run `tools/fetch_filament_desktop.sh` to fetch the gitignored Filament desktop payload before desktop builds.
