@@ -3,7 +3,7 @@ kotlinxCoroutines = "1.11.0"
 agp = "9.5.3"
 kermit = "2.2.0"
 kotlin = "2.4.21"
-composeMultiplatform = "1.12.2"
+composeMultiplatform = "1.13.0"
 # ui-test-junit4-android 1.13.0's AAR metadata declares minCompileSdk=37 AND
 # minCompileMinorSdk=1, so taking it required moving compileSdk to a *minor* SDK —
 # 37.2, the latest stable platform — in the three modules that consume it:

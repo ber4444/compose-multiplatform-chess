@@ -2,6 +2,7 @@
 @file:Suppress("UnstableApiUsage")
 
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.compose.desktop.application.dsl.AotMode
 import org.gradle.api.file.DirectoryProperty
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.compose.ExperimentalComposeLibrary
@@ -497,6 +498,16 @@ compose.desktop {
         val launcher = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) }
         javaHome = launcher.get().metadata.installationPath.asFile.absolutePath
         jvmArgs += listOf("--add-opens=java.base/java.lang=ALL-UNNAMED")
+
+        // AppCDS is supported by the JDK 21 runtime bundled with this app. It learns the
+        // application's class layout on first shutdown, then speeds up later launches without
+        // requiring a GUI training run during packaging. Native distributions are built on their
+        // target OS, so keep this enabled only for macOS packages.
+        if (System.getProperty("os.name").startsWith("Mac", ignoreCase = true)) {
+            buildTypes.release.aot {
+                mode = AotMode.AppCdsAuto
+            }
+        }
 
         nativeDistributions {
             packageName = "game"
