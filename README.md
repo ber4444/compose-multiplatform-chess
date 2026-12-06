@@ -5,7 +5,7 @@ and [Apple TestFlight](https://testflight.apple.com/join/sXp1vXd5), or play ches
 [compose-chess-web.fly.dev](https://compose-chess-web.fly.dev) (the AI coaching is in the mobile apps only). The web
 version is for desktop browsers: on a phone or tablet the page shows only the two store links.
 
-Build from source for Desktop (JVM) or Web (Wasm).
+Source builds are available for Android, iOS, Desktop (JVM), and Web (Wasm).
 
 ## Setup
 
