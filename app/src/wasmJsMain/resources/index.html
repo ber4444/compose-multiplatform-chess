@@ -4,6 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Chess</title>
+    <!-- Three.js is loaded lazily by the Wasm renderer. Keep this map in the document head so its
+         module and addons resolve before the dynamic renderer module is evaluated. -->
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+        }
+    }
+    </script>
     <style>
         html, body {
             width: 100%;
