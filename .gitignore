@@ -74,3 +74,10 @@ corpus-index.bin
 # key here again. It belongs in a password manager, never in git.
 mac_cert_key
 mac_cert_key.pub
+
+# Article drafts and their figures, written here but published to Medium, so they stay out of version
+# control by decision — not because they're generated. Ignoring them is protection, not neatness:
+# the working copy is the only copy, and while they were merely untracked a `git add -A` would have
+# committed them and a `git clean -fd` would have deleted them. Ignored files survive both (a clean
+# needs -x to reach them).
+docs/articles/
