@@ -171,14 +171,22 @@ allprojects {
 // bypass, all of 9.0.0–14.0.1) is fixed only in 14.0.2 and GHSA-g3hv-75wg-m249 (minimatch globparts
 // amplification) only in 11.0.1. Even mocha 12.0.3 — the latest, and not what KGP pins — declares
 // `glob ^13` / `minimatch ^10`, so again there is no bump to wait for. The pair moves together
-// because glob 14 itself requires `minimatch ^11`. What mocha calls is still exported with the same
-// shape and option names on both new majors: `glob.sync`, `glob.hasMagic`, `new glob.Glob(...)`
-// (`lib/cli/lookup-files.js`, `watch-run.js`) and the named `minimatch` (`collect-files.js`).
+// because glob 14 itself requires `minimatch ^11` (`^11.0.5` from 14.0.4). What mocha calls is still
+// exported with the same shape and option names on both new majors: `glob.sync`, `glob.hasMagic`,
+// `new glob.Glob(...)` (`lib/cli/lookup-files.js`, `watch-run.js`) and the named `minimatch`
+// (`collect-files.js`).
+//
+// Both have had a run of follow-up advisories inside those majors, so the pins sit on the newest
+// patch rather than the first fixed one. glob 14.0.7 (latest 14.x; 15.0.0 is out but nothing needs
+// it): GHSA-qxr8-q827-836c (`ignore` skips braceExpandMax) and GHSA-c6wh-w8c3-cv3g, both fixed in
+// 14.0.6. minimatch 11.0.10: GHSA-cf2h-pxjq-68xw (quadratic `mergeRows`, 11.0.7),
+// GHSA-c859-jr93-m5j4 / GHSA-hqmv-qgp3-jx75 (11.0.8) and GHSA-3924-r96c-gp9w (11.0.10). minimatch
+// 11.0.4+ declares `engines.node: 20 || >=22`; KGP's Node is 24+, which satisfies it.
 val forcedResolutions = mapOf(
     "**/serialize-javascript" to "7.1.4",
     "**/diff" to "8.0.4",
-    "**/glob" to "14.0.2",
-    "**/minimatch" to "11.0.1",
+    "**/glob" to "14.0.7",
+    "**/minimatch" to "11.0.10",
 )
 gradle.projectsEvaluated {
     rootProject.tasks.matching { it.name == "rootPackageJson" }.configureEach {
