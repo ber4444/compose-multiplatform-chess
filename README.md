@@ -132,10 +132,13 @@ graph TD
 
 - **Full Chess Rules:** The application covers all standard chess rules and includes a draw-by-agreement flow: the Stockfish engine offers a draw when it evaluates the position as drawish, and you accept or decline.
 - **Game Lifecycle & Persistence:** The in-progress game is auto-saved on every move and restored on next launch (board, turn, move list). On game end, the user can **Save game** (to a persisted Game History) and **Share PGN** (platform share sheet / file dialog / download). PGN export is full Standard Algebraic Notation with the Seven Tag Roster; paste a saved PGN into lichess.org "Import game" to validate. A **History** screen lists saved games with a detail view and delete.
-- **Per-move assessment:** Every ply carries a `MoveAssessment` (`cpBefore`, `cpPlayed`, `cpBest`,
-  `cpLoss`, a `MoveClass` from BEST/EXCELLENT/GOOD/INACCURACY/MISTAKE/BLUNDER, and detected
-  `motifs`), computed by `MoveAssessor` + `MotifDetector` in `:chess-core` and persisted on
-  `MoveRecord`. The Move Coach uses those facts to explain each move. `GameHistoryBackfiller`
+- **Per-move assessment (a per-ply centipawn-loss record):** every half-move stores how much it cost
+  you. A *centipawn* is a hundredth of a pawn — the engine's unit for "how much better is this
+  position" — so a 50-centipawn loss means the move threw away about half a pawn of advantage, and a
+  *ply* is one player's move. Concretely, each ply carries a `MoveAssessment` (`cpBefore`,
+  `cpPlayed`, `cpBest`, `cpLoss`, a `MoveClass` from BEST/EXCELLENT/GOOD/INACCURACY/MISTAKE/BLUNDER,
+  and detected `motifs`), computed by `MoveAssessor` + `MotifDetector` in `:chess-core` and persisted
+  on `MoveRecord`. The Move Coach uses those facts to explain each move. `GameHistoryBackfiller`
   fills assessments in for games saved before the feature
   existed. Two caveats worth knowing: the classification thresholds (10 / 30 / 60 / 100 / 300
   centipawns) are calibrated to *Stockfish's* evaluation scale, so swapping engines invalidates
@@ -242,8 +245,10 @@ off-device at all."
 
 **Per-surface details** beyond the tables above:
 
-- **Move Coach** — explains **your own move**, grounded in the `MoveAssessment` recorded for that ply
-  (`cpLoss`, `MoveClass`, motifs: code detects, the model only narrates). `GameViewModel` exposes an
+- **Move Coach** — explains **your own move**, grounded in the per-ply centipawn-loss record for that
+  move — how much it cost you, from `cpLoss`, `MoveClass` and motifs (see **Per-move assessment**
+  under [Gameplay & persistence features](#gameplay--persistence-features)): code detects, the model
+  only narrates. `GameViewModel` exposes an
   `onMoveCoached` callback, fired after the engine's reply is applied and skipped when that reply
   ends the game; `MoveCoachManager` in `:app` registers it and runs a cancellable job that never
   blocks the move. The response validator enforces a 300-char bound, forbidden phrases and grounding,
