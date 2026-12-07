@@ -91,7 +91,7 @@ class AiAssistantEntryPointsUiTest {
         assertEquals(
             listOf(
                 "Google Play" to GOOGLE_PLAY_URL,
-                "iOS (TestFlight)" to TESTFLIGHT_URL,
+                "iOS and Mac (TestFlight)" to TESTFLIGHT_URL,
                 "Privacy policy" to PRIVACY_POLICY_URL,
             ),
             links,

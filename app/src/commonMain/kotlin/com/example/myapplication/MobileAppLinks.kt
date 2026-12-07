@@ -48,10 +48,10 @@ fun MobileAppLinks(modifier: Modifier = Modifier) {
     // Each link's words are joined by no-break spaces, so a narrow window wraps the line between
     // links rather than inside one ("Privacy" at the end of a line, "policy" on the next).
     val text = buildAnnotatedString {
-        append("AI coaching features are in the mobile apps: ")
+        append("AI coaching features are in the mobile and desktop apps: ")
         withLink(LinkAnnotation.Url(GOOGLE_PLAY_URL, linkStyles)) { append(noBreak("Google Play")) }
         append(" · ")
-        withLink(LinkAnnotation.Url(TESTFLIGHT_URL, linkStyles)) { append(noBreak("iOS (TestFlight)")) }
+        withLink(LinkAnnotation.Url(TESTFLIGHT_URL, linkStyles)) { append(noBreak("iOS and Mac (TestFlight)")) }
         append(" · ")
         withLink(LinkAnnotation.Url(PRIVACY_POLICY_URL, linkStyles)) { append(noBreak("Privacy policy")) }
     }
