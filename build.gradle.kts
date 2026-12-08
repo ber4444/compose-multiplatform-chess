@@ -206,18 +206,20 @@ gradle.projectsEvaluated {
 
 // Force-upgrade the vulnerable transitive `ws` in the Wasm dependency store. ktor-client-core
 // (pulled into the wasmJs target) declares `"ws": "8.20.1"` as an exact pin; 8.20.1 sits in the
-// vulnerable range for GHSA-96hv-2xvq-fx4p (memory-exhaustion DoS; fixed in 8.21.0). Since ktor
-// pins an exact version (not a range), a plain bump is impossible — a yarn `resolutions` entry is
-// the only way to override it. At wasm browser runtime the app uses the browser's native WebSocket,
-// not `ws`, so real-world impact is ~nil — but `ws` is classified as a runtime dep in the lock.
+// vulnerable range for GHSA-96hv-2xvq-fx4p (memory-exhaustion DoS; fixed in 8.21.0), and 8.21.0
+// sits in GHSA-37g9-w4hg-h9qr / CVE-2026-140009 (unbounded auto-pong memory-exhaustion DoS; fixed
+// in 8.23.0, bumped to latest patch 8.23.1). Since ktor pins an exact version (not a range), a
+// plain bump is impossible — a yarn `resolutions` entry is the only way to override it. At wasm
+// browser runtime the app uses the browser's native WebSocket, not `ws`, so real-world impact is
+// ~nil — but `ws` is classified as a runtime dep in the lock.
 //
 // This mirrors the JS `forcedResolutions` hook above, but targets the WASM store
 // (`build/wasm/package.json` via the `wasmRootPackageJson` task). Unlike serialize-javascript (which
 // is JS-only and must NOT be injected into the wasm store — see PR #75's second commit), `ws` IS in
 // the wasm graph, so injecting here is correct AND the committed `kotlin-js-store/wasm/yarn.lock`
-// must be regenerated with `./gradlew kotlinWasmUpgradeYarnLock` to lock ws@8.21.0 and keep
+// must be regenerated with `./gradlew kotlinWasmUpgradeYarnLock` to lock ws@8.23.1 and keep
 // `kotlinWasmStoreYarnLock` validating cleanly.
-val forcedWasmResolutions = mapOf("**/ws" to "8.21.0")
+val forcedWasmResolutions = mapOf("**/ws" to "8.23.1")
 gradle.projectsEvaluated {
     rootProject.tasks.matching { it.name == "wasmRootPackageJson" }.configureEach {
         doLast {
