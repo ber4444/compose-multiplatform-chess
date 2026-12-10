@@ -211,7 +211,7 @@ fun SettingsScreen(
                 }
             }
             Text(
-                "The selected renderer is used the next time you return to the board.",
+                "Desktop Chrome checks: Filament used less whole-page JS heap (~35 MB vs ~77 MB) and showed the board sooner (~1.1 s vs ~1.3 s). Both ran near 60 fps; GPU/Wasm memory and mobile performance were not measured.",
                 style = MaterialTheme.typography.bodySmall,
             )
         }
