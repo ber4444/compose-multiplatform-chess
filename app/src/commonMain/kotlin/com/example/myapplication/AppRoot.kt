@@ -102,6 +102,8 @@ fun AppRoot(
      * answerer exists, not this flag.
      */
     aiAssistantsEnabled: Boolean = true,
+    /** Show the Filament/Three.js choice on the Wasm web build. */
+    webRendererChoice: Boolean = false,
     /** Drawn under the board and its controls on the game screen. The web build passes its store links. */
     belowBoard: (@Composable () -> Unit)? = null,
 ) {
@@ -258,6 +260,7 @@ fun AppRoot(
                     Screen.SETTINGS -> SettingsScreen(
                         onBack = { screen = Screen.GAME },
                         board3D = board3D,
+                        webRendererChoice = webRendererChoice,
                         maiaAvailable = maiaPredictor != null,
                         onOpenLicenses = { screen = Screen.LICENSES },
                         // What the AI features switch covers on this build, so its note claims nothing

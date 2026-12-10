@@ -296,6 +296,9 @@ kotlin {
         wasmJsMain.dependencies {
             implementation(libs.ktor.client.js)
         }
+        wasmJsMain {
+            resources.srcDir(rootProject.file("threejs-renderer/src"))
+        }
     }
 }
 

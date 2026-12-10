@@ -5,29 +5,44 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.webgl.rememberWebGLRenderTarget
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import com.example.myapplication.GameViewModel
+import com.example.myapplication.persistence.AppSettings
+import com.example.myapplication.persistence.Web3DRenderer
 import com.example.myapplication.Set
 import com.example.myapplication.WinState
 import game.app.generated.resources.Res
 import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.w3c.dom.HTMLCanvasElement
 import org.khronos.webgl.WebGLRenderingContext
+import kotlinx.browser.document
+import kotlinx.browser.window
+import kotlin.math.roundToInt
 
 class WasmChess3DSurface(
     val canvas: HTMLCanvasElement,
-    val context: WebGLRenderingContext,
     override val widthPx: Int,
     override val heightPx: Int,
+    val context: WebGLRenderingContext? = null,
 ) : Chess3DSurface
 
 internal data class CssRect(val left: Double, val top: Double, val width: Double, val height: Double)
@@ -66,43 +81,134 @@ fun WasmBoard3DSurface(
     modifier: Modifier,
     viewModel: GameViewModel
 ) {
+    if (renderer is FilamentWasmChessRenderer) {
+        FilamentWasmBoard3DSurface(renderer, modifier, viewModel)
+        return
+    }
+    ThreeJsWasmBoard3DSurface(renderer, modifier, viewModel)
+}
+
+@Composable
+@OptIn(ExperimentalComposeUiApi::class)
+private fun ThreeJsWasmBoard3DSurface(
+    renderer: Chess3DBoardRenderer,
+    modifier: Modifier,
+    viewModel: GameViewModel,
+) {
     val gameState by viewModel.gameState.collectAsState()
     val hideCanvas = gameState.pendingPromotion != null || 
                      gameState.winState != WinState.NONE || 
                      gameState.drawOffer == Set.BLACK
 
-    val target = rememberWebGLRenderTarget(IntSize(768, 768))
-    if (target == null) {
-        Box(modifier) { Text("WebGL rendering is unavailable") }
-        return
-    }
+    BoxWithConstraints(modifier) {
+        val density = LocalDensity.current
+        val rendererScale = (renderer as? ThreeJsChessRenderer)?.targetScale ?: 1f
+        val requestedSize = with(density) {
+            fun dimensionPx(value: Float): Int =
+                if (value.isFinite()) (value * rendererScale).roundToInt().coerceIn(1, 2048) else 768
+            IntSize(dimensionPx(maxWidth.toPx()), dimensionPx(maxHeight.toPx()))
+        }
+        val target = rememberWebGLRenderTarget(requestedSize)
+        if (target == null) {
+            Box(Modifier.fillMaxSize()) { Text("WebGL rendering is unavailable") }
+            return@BoxWithConstraints
+        }
 
-    val widthPx = target.size.width.coerceAtLeast(1)
-    val heightPx = target.size.height.coerceAtLeast(1)
-    DisposableEffect(renderer, target) {
-        renderer.attach(WasmChess3DSurface(target.htmlCanvas, target.webGLContext, widthPx, heightPx))
-        onDispose { renderer.detach() }
-    }
+        val widthPx = target.size.width.coerceAtLeast(1)
+        val heightPx = target.size.height.coerceAtLeast(1)
+        val frameRenderer = renderer as? ComposeWebGlFrameRenderer
+        val failureFlow: kotlinx.coroutines.flow.StateFlow<String?> =
+            frameRenderer?.failureMessage ?: remember { MutableStateFlow<String?>(null) }
+        val rendererFailure by failureFlow.collectAsState()
+        DisposableEffect(renderer, target) {
+            renderer.attach(WasmChess3DSurface(target.htmlCanvas, widthPx, heightPx, target.webGLContext))
+            onDispose { renderer.detach() }
+        }
 
-    LaunchedEffect(renderer, target) {
-        val frameRenderer = renderer as? ComposeWebGlFrameRenderer ?: return@LaunchedEffect
-        frameRenderer.renderRequests.collect {
-            withFrameNanos {
-                target.render { frameRenderer.renderInto(target.framebuffer) }
+        LaunchedEffect(renderer, target) {
+            val activeFrameRenderer = frameRenderer ?: return@LaunchedEffect
+            activeFrameRenderer.renderRequests.collect {
+                withFrameNanos {
+                    target.render { activeFrameRenderer.renderInto(target.framebuffer) }
+                }
             }
+        }
+
+        if (rendererFailure == null) {
+            Image(
+                painter = target.painter,
+                contentDescription = "3D chessboard",
+                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (hideCanvas) 0f else 1f },
+            )
+        } else {
+            Box(Modifier.fillMaxSize()) { Text(rendererFailure!!) }
+        }
+    }
+}
+
+/** Filament owns a DOM canvas and render loop; keep its original overlay surface separate from Compose's WebGL target. */
+@Composable
+@OptIn(ExperimentalComposeUiApi::class)
+private fun FilamentWasmBoard3DSurface(
+    renderer: FilamentWasmChessRenderer,
+    modifier: Modifier,
+    viewModel: GameViewModel,
+) {
+    val gameState by viewModel.gameState.collectAsState()
+    val hideCanvas = gameState.pendingPromotion != null ||
+        gameState.winState != WinState.NONE ||
+        gameState.drawOffer == Set.BLACK
+
+    DisposableEffect(renderer) {
+        val canvas = document.createElement("canvas") as HTMLCanvasElement
+        val stacking = overlayCanvasStacking()
+        canvas.id = "board3d-overlay"
+        canvas.style.setProperty("position", "absolute")
+        canvas.style.setProperty("pointer-events", stacking.pointerEvents)
+        document.body?.let { body ->
+            if (stacking.insertAsFirstBodyChild) body.insertBefore(canvas, body.firstChild)
+            else body.appendChild(canvas)
+        }
+        onDispose {
+            renderer.detach()
+            canvas.remove()
         }
     }
 
-    Image(
-        painter = target.painter,
-        contentDescription = "3D chessboard",
-        modifier = modifier.graphicsLayer { alpha = if (hideCanvas) 0f else 1f },
-    )
+    LaunchedEffect(hideCanvas) {
+        (document.getElementById("board3d-overlay") as? HTMLCanvasElement)
+            ?.style?.setProperty("visibility", if (hideCanvas) "hidden" else "visible")
+    }
+
+    val overlayModifier = Modifier.then(modifier).onGloballyPositioned { coordinates ->
+        val canvas = document.getElementById("board3d-overlay") as? HTMLCanvasElement ?: return@onGloballyPositioned
+        val bounds = coordinates.boundsInWindow()
+        val css = overlayCssRect(bounds, window.devicePixelRatio)
+        canvas.style.setProperty("left", "${css.left}px")
+        canvas.style.setProperty("top", "${css.top}px")
+        canvas.style.setProperty("width", "${css.width}px")
+        canvas.style.setProperty("height", "${css.height}px")
+        val (physicalWidth, physicalHeight) = overlayPhysicalSize(css, window.devicePixelRatio)
+        if (canvas.width != physicalWidth || canvas.height != physicalHeight) {
+            canvas.width = physicalWidth
+            canvas.height = physicalHeight
+            renderer.attach(WasmChess3DSurface(canvas, physicalWidth, physicalHeight))
+        }
+    }
+
+    Box(modifier = overlayModifier.drawBehind {
+        drawRect(Color.Black, blendMode = BlendMode.Clear)
+    })
 }
 
-fun wasmBoard3DSupport(viewModel: GameViewModel): Board3DSupport? {
+fun wasmBoard3DSupport(viewModel: GameViewModel, settings: AppSettings): Board3DSupport? {
     return Board3DSupport(
-        rendererFactory = { ThreeJsChessRenderer() },
+        rendererFactory = {
+            when (settings.web3DRenderer.value) {
+                Web3DRenderer.FILAMENT -> FilamentWasmChessRenderer()
+                Web3DRenderer.THREE_JS -> ThreeJsChessRenderer()
+            }
+        },
         surfaceContent = { renderer, modifier ->
             WasmBoard3DSurface(renderer, modifier, viewModel)
         }

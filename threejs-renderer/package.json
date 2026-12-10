@@ -1,0 +1,24 @@
+{
+  "name": "@ber4444/chess-three-renderer",
+  "version": "0.1.0",
+  "description": "Reusable Three.js chessboard renderer with host-owned WebGL context and framebuffer",
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ber4444/compose-multiplatform-chess.git",
+    "directory": "threejs-renderer"
+  },
+  "type": "module",
+  "files": ["src/chess3d-three-renderer.js", "src/chess3d-three-renderer.d.ts"],
+  "exports": {
+    ".": {
+      "types": "./src/chess3d-three-renderer.d.ts",
+      "import": "./src/chess3d-three-renderer.js"
+    }
+  },
+  "dependencies": {
+    "three": "0.169.0"
+  }
+}

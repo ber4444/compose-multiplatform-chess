@@ -1,7 +1,5 @@
-// Production three.js chess renderer — the single source of truth for BOTH the web (wasm) and
-// iOS (WKWebView) 3D boards. The web target inlines this verbatim as a module <script> (resolving
-// 'three' / 'three/addons/' via the static import map in index.html); the iOS target bundles it
-// with esbuild into chess3d-bundle.js (see build.mjs). Do not edit the generated copies by hand.
+// Reusable Three.js chessboard renderer. Import createChess3DRenderer() and retain its handle;
+// this module does not install state on window and each handle owns its scene and GPU resources.
 //
 // Visual target: faithful parity with the Android Filament reference. Android renders chess.glb
 // verbatim — its marble tiles (nodes a1..h8), the engraved stone "frame" rim, and the six piece
@@ -44,10 +42,23 @@ const WHITE_MEAN = [0.427, 0.361, 0.263]
 const BLACK_MEAN = [0.176, 0.114, 0.075]
 const GRAIN_STRENGTH = 0.5   // 1 = full grain; 0 = flat colour. 0.5 keeps subtle character.
 const PIECE_ROUGHNESS = 0.4  // constant roughness for pieces (replaces the striped roughnessMap)
-let composer, bloomPass, smaaPass   // alongside `renderer, scene, camera`
-let presentTarget, originalSetRenderTarget
-const highlightMeshes = []
-let usePost = false                 // set true once the composer builds; falls back to bare render
+/**
+ * Creates one renderer instance for a caller-owned canvas and WebGL context.
+ * The host owns target dimensions and resolution scaling. The renderer never changes
+ * the backing size of a caller-owned canvas.
+ */
+export function createChess3DRenderer(options = {}) {
+  const resolutionScale = Number.isFinite(options.resolutionScale)
+    ? Math.max(0.5, Math.min(options.resolutionScale, 2)) : 1
+  const quality = options.quality === 'performance' ? 'performance' : 'balanced'
+  let composer, bloomPass, smaaPass   // alongside `renderer, scene, camera`
+  let presentTarget
+  let originalSetRenderTarget
+  let canvasElement
+  const highlightMeshes = []
+  let usePost = false
+  let lost = false
+  let disposed = false
 // Glb node names that are piece templates (kept at origin as geometry sources) or stray helpers
 // (the "Plane" shadow catcher Android also hides). Everything else (a1..h8 tiles + frame) is shown.
 const HIDDEN_NODES = new Set(['king', 'queen', 'rook', 'bishop', 'knight', 'pawn', 'plane'])
@@ -56,22 +67,22 @@ const PIECE_NAMES = new Set(['king', 'queen', 'rook', 'bishop', 'knight', 'pawn'
 // Index = Kotlin PieceKind ordinal (see Board3DScene.encode): KING,QUEEN,ROOK,BISHOP,KNIGHT,PAWN.
 const KIND_NAMES = ['king', 'queen', 'rook', 'bishop', 'knight', 'pawn']
 
-let renderer, scene, camera, boardRoot
-const pieceTemplates = {}
+  let renderer, scene, camera, boardRoot
+  const pieceTemplates = {}
 // Fixed pool of piece nodes, reconciled by index against the scene Kotlin pushes each frame
 // (chess3d.setScene). Each slot = { holder: Object3D, kind: number, color: number }. Reusing nodes
 // (only rebuilding a slot when its kind/colour changes) keeps the 60fps animation cheap.
-const piecePool = []
+  const piecePool = []
 // White/black materials sourced from the glb (their textured "white"/"black" materials), so pieces
 // render with the same albedo the modeller authored — not a flat replacement colour.
-let whiteMat = null
-let blackMat = null
+  let whiteMat = null
+  let blackMat = null
 
 // Load the papermill environment (the same HDR Android's Filament backend and the desktop Vulkan
 // backend use). The skybox equirect is the visible backdrop (vegetation + sun + sky); the IBL
 // equirect is PMREM-prefiltered for PBR specular/diffuse lighting. Falls back to RoomEnvironment +
 // a flat backdrop if the bundled .hdr files are unavailable.
-async function loadEnvironment() {
+  async function loadEnvironment() {
   const rgbe = new RGBELoader()
   try {
     const sky = await rgbe.loadAsync('./papermill_skybox.hdr')
@@ -93,12 +104,23 @@ async function loadEnvironment() {
   }
 }
 
-window.chess3d = {
+  const api = {
   ready: false,
+  get contextLost() { return lost },
+  get capabilities() {
+    return {
+      webgl2: !!renderer?.capabilities?.isWebGL2,
+      maxTextureSize: renderer?.capabilities?.maxTextureSize ?? 0,
+      postprocessing: usePost,
+    }
+  },
   async init(canvas, context, width, height) {
     try {
+      if (disposed) throw new Error('renderer has been disposed')
+      if (!canvas || !context || width <= 0 || height <= 0) throw new Error('invalid canvas, context, or dimensions')
       // A re-init builds a fresh scene; drop pool slots pointing at the previous scene's nodes.
       piecePool.length = 0
+      canvasElement = canvas
       renderer = new THREE.WebGLRenderer({ canvas, context, antialias: false, alpha: false })
       // Part C: supersample the render buffer for crisper edges (the web regression was MSAA-only
       // softness). The composer below renders into a HalfFloat MSAA target so AA stays sharp and
@@ -126,14 +148,16 @@ window.chess3d = {
 
       // Selection is shown by bouncing the picked piece (its y oscillates in setScene), not a disc.
 
-      await loadGlb()
+      if (!(await loadGlb())) throw new Error('chess.glb could not be loaded')
       this.createHighlights()
       // Part C: build the post chain. RenderPass -> UnrealBloom (HDR) -> SMAA (edge AA) -> OutputPass
       // (tonemap + sRGB). Wrapped so any addon/load failure falls back to the bare render loop below
       // rather than a black canvas.
       try {
+        if (quality === 'performance') throw new Error('postprocessing disabled by performance quality')
         const rt = new THREE.WebGLRenderTarget(width, height, {
-          type: THREE.HalfFloatType, samples: 4, // MSAA-resolved HDR input = crisp silhouettes
+          type: THREE.HalfFloatType,
+          samples: renderer.capabilities.isWebGL2 ? 4 : 0,
         })
         composer = new EffectComposer(renderer, rt)
         composer.addPass(new RenderPass(scene, camera))
@@ -151,6 +175,8 @@ window.chess3d = {
       originalSetRenderTarget = renderer.setRenderTarget.bind(renderer)
       renderer.setRenderTarget = (target, ...args) =>
         originalSetRenderTarget(target === null ? presentTarget : target, ...args)
+      canvas.addEventListener('webglcontextlost', onContextLost, false)
+      canvas.addEventListener('webglcontextrestored', onContextRestored, false)
       this.ready = true
       return true
     } catch (e) {
@@ -251,7 +277,7 @@ window.chess3d = {
   },
 
   resize(w, h) {
-    if (!renderer) return
+    if (!renderer || w <= 0 || h <= 0 || disposed) return
     renderer.setPixelRatio(1)
     renderer.setSize(w, h, false)
     camera.aspect = w / h
@@ -266,25 +292,84 @@ window.chess3d = {
   },
 
   renderInto(composeFramebuffer) {
-    if (!renderer || !scene || !camera || !presentTarget) return
+    if (!renderer || !scene || !camera || !presentTarget || lost || disposed) return
     renderer.resetState()
     renderer.setRenderTargetFramebuffer(presentTarget, composeFramebuffer)
     if (usePost && composer) composer.render()
     else renderer.render(scene, camera)
   },
 
+  render() {
+    this.renderInto(null)
+  },
+
   dispose() {
+    if (disposed) return
+    disposed = true
     this.ready = false
+    if (canvasElement) {
+      canvasElement.removeEventListener('webglcontextlost', onContextLost, false)
+      canvasElement.removeEventListener('webglcontextrestored', onContextRestored, false)
+    }
     if (composer) { composer.dispose(); composer = null }
     bloomPass = null; smaaPass = null; usePost = false
-    if (renderer) { renderer.dispose(); renderer = null }
     if (presentTarget) { presentTarget.dispose(); presentTarget = null }
+    for (const mesh of highlightMeshes) {
+      mesh.geometry.dispose()
+      if (Array.isArray(mesh.material)) mesh.material.forEach(m => m.dispose())
+      else mesh.material.dispose()
+    }
     highlightMeshes.length = 0
+    for (const slot of piecePool) slot?.holder?.parent?.remove(slot.holder)
+    piecePool.length = 0
+    whiteMat = null
+    blackMat = null
+    for (const texture of scene?.environment ? [scene.environment] : []) texture.dispose?.()
+    if (scene?.background?.isTexture) scene.background.dispose()
+    const disposedGeometries = new Set()
+    const disposedMaterials = new Set()
+    const disposedTextures = new Set()
+    const disposeTexture = texture => {
+      if (texture && !disposedTextures.has(texture)) {
+        disposedTextures.add(texture)
+        texture.dispose()
+      }
+    }
+    scene?.traverse(object => {
+      if (!object.isMesh) return
+      if (object.geometry && !disposedGeometries.has(object.geometry)) {
+        disposedGeometries.add(object.geometry)
+        object.geometry.dispose()
+      }
+      for (const material of (Array.isArray(object.material) ? object.material : [object.material])) {
+        if (!material || disposedMaterials.has(material)) continue
+        disposedMaterials.add(material)
+        for (const key of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) disposeTexture(material[key])
+        material.dispose()
+      }
+    })
+    disposeTexture(scene?.environment)
+    if (scene?.background?.isTexture) disposeTexture(scene.background)
+    for (const key of Object.keys(pieceTemplates)) delete pieceTemplates[key]
     originalSetRenderTarget = null
+    canvasElement = null
     scene = null
     camera = null
+    if (renderer) { renderer.dispose(); renderer = null }
   },
-}
+  }
+
+  function onContextLost(event) {
+    event.preventDefault()
+    lost = true
+  }
+  function onContextRestored() {
+    lost = false
+    renderer?.resetState()
+    options.onContextRestored?.()
+  }
+
+  return api
 
 // De-band a shared piece material in place (see WHITE_MEAN/BLACK_MEAN comment). Flattens the striped
 // roughness/metalness maps to constants, and injects a tiny shader patch that pulls the sampled
@@ -317,7 +402,7 @@ function debandPieceMaterial(mat, meanSrgb) {
   mat.needsUpdate = true
 }
 
-async function loadGlb() {
+  async function loadGlb() {
   const loader = new GLTFLoader()
   const dracoLoader = new DRACOLoader()
   dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/libs/draco/')
@@ -330,7 +415,7 @@ async function loadGlb() {
       break
     } catch (e) { console.warn(`[chess3d] failed to load ${p}`, e) }
   }
-  if (!gltf) { console.error('[chess3d] chess.glb not found'); return }
+  if (!gltf) { console.error('[chess3d] chess.glb not found'); return false }
 
   // The glb's white/black piece materials carry their albedo/mr textures; reuse them verbatim so
   // the ivory/ebony look matches the model rather than a flat colour override.
@@ -345,6 +430,7 @@ async function loadGlb() {
     const name = o.name ? o.name.toLowerCase() : ''
     if (name && PIECE_NAMES.has(name)) pieceTemplates[name] = o
   })
+  dracoLoader.dispose()
 
   // Add the whole glb scene under a 0.5 group: marble tiles + stone frame land at the game's ±4
   // board, matching Android. Hide the piece templates (geometry sources) + the stray "Plane".
@@ -377,4 +463,6 @@ async function loadGlb() {
       }
     }
   })
+  return true
+  }
 }

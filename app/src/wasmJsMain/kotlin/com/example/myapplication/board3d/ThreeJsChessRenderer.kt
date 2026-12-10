@@ -5,29 +5,45 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.khronos.webgl.WebGLFramebuffer
 import org.khronos.webgl.WebGLRenderingContext
-import kotlinx.browser.document
 import org.w3c.dom.HTMLCanvasElement
-import org.w3c.dom.HTMLScriptElement
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlin.js.JsAny
 
 /** Wasm renderers are invoked only while Compose's WebGL target is active. */
 internal interface ComposeWebGlFrameRenderer {
     val renderRequests: SharedFlow<Unit>
+    val failureMessage: StateFlow<String?>
     fun renderInto(framebuffer: WebGLFramebuffer)
 }
 
 /** Three.js renderer adapted from the archived Web renderer to draw into Compose's WebGL target. */
-class ThreeJsChessRenderer : Chess3DBoardRenderer, ComposeWebGlFrameRenderer {
+enum class ThreeJsQuality { PERFORMANCE, BALANCED }
+
+data class ThreeJsRendererConfig(
+    val resolutionScale: Float = 1f,
+    val quality: ThreeJsQuality = ThreeJsQuality.BALANCED,
+)
+
+class ThreeJsChessRenderer(
+    private val config: ThreeJsRendererConfig = ThreeJsRendererConfig(),
+) : Chess3DBoardRenderer, ComposeWebGlFrameRenderer {
+    val targetScale: Float = config.resolutionScale.coerceIn(0.5f, 2f)
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     // The first scene can be published while the Compose effect is starting its collector. Replay
     // the latest request so the initial resting board cannot be stranded before the first frame.
     private val pendingFrames = MutableSharedFlow<Unit>(replay = 1, extraBufferCapacity = 1)
+    private val mutableFailureMessage = MutableStateFlow<String?>(null)
     override val renderRequests: SharedFlow<Unit> = pendingFrames
+    override val failureMessage: StateFlow<String?> = mutableFailureMessage
 
     private var surface: WasmChess3DSurface? = null
     private var initJob: Job? = null
@@ -35,13 +51,14 @@ class ThreeJsChessRenderer : Chess3DBoardRenderer, ComposeWebGlFrameRenderer {
     private var camera = OrbitCameraController.DEFAULT_WHITE_VIEW
     private var isReady = false
     private var isDisposed = false
+    private var jsRenderer: JsAny? = null
 
     private val driver = Board3DAnimationDriver(
         scope = scope,
         onDirtyChanged = { dirty -> if (dirty) requestFrame() },
     ) { scene ->
         if (isReady && !isDisposed) {
-            chess3dSetScene(scene.encode())
+            jsSetScene(jsRenderer!!, scene.encode())
             requestFrame()
         }
     }
@@ -50,35 +67,44 @@ class ThreeJsChessRenderer : Chess3DBoardRenderer, ComposeWebGlFrameRenderer {
         if (isDisposed) return
         val wasmSurface = surface as? WasmChess3DSurface ?: return
         if (this.surface?.canvas === wasmSurface.canvas) {
-            chess3dResize(wasmSurface.widthPx, wasmSurface.heightPx)
+            if (isReady) {
+                camera = camera.copy(
+                    aspect = wasmSurface.widthPx.toFloat() / wasmSurface.heightPx.coerceAtLeast(1),
+                )
+                jsResize(jsRenderer!!, wasmSurface.widthPx, wasmSurface.heightPx)
+                applyCamera()
+            }
             requestFrame()
             return
         }
 
         initJob?.cancel()
-        if (this.surface != null) chess3dDispose()
+        if (jsRenderer != null) jsDispose(jsRenderer!!)
+        jsRenderer = null
         this.surface = wasmSurface
         isReady = false
+        mutableFailureMessage.value = null
         initJob = scope.launch {
             try {
-                loadThreeJsModule()
-                chess3dInit(wasmSurface.canvas, wasmSurface.context, wasmSurface.widthPx, wasmSurface.heightPx)
-
-                repeat(200) {
-                    if (chess3dIsReady()) {
-                        isReady = true
-                        camera = camera.copy(
-                            aspect = wasmSurface.widthPx.toFloat() / wasmSurface.heightPx.coerceAtLeast(1),
-                        )
-                        applyCamera()
-                        driver.setPosition(runCatching { Board3DSceneMapper.fromFen(pendingFen) }.getOrNull(), null)
-                        driver.refresh()
-                        return@launch
-                    }
-                    delay(50)
-                }
-                consoleError("[chess3d] Three.js renderer did not finish loading its assets")
+                val context = wasmSurface.context
+                    ?: error("Three.js requires the Compose-owned WebGL context")
+                jsRenderer = createRenderer(
+                    wasmSurface.canvas,
+                    context,
+                    wasmSurface.widthPx,
+                    wasmSurface.heightPx,
+                    config.quality == ThreeJsQuality.PERFORMANCE,
+                    onContextRestored = ::requestFrame,
+                )
+                isReady = true
+                camera = camera.copy(
+                    aspect = wasmSurface.widthPx.toFloat() / wasmSurface.heightPx.coerceAtLeast(1),
+                )
+                applyCamera()
+                driver.setPosition(runCatching { Board3DSceneMapper.fromFen(pendingFen) }.getOrNull(), null)
+                driver.refresh()
             } catch (t: Throwable) {
+                mutableFailureMessage.value = "3D board unavailable: ${t.message ?: "renderer initialization failed"}"
                 consoleError("[chess3d] attach failed: ${t.message}")
             }
         }
@@ -89,7 +115,9 @@ class ThreeJsChessRenderer : Chess3DBoardRenderer, ComposeWebGlFrameRenderer {
         initJob = null
         isReady = false
         surface = null
-        chess3dDispose()
+        mutableFailureMessage.value = null
+        if (jsRenderer != null) jsDispose(jsRenderer!!)
+        jsRenderer = null
     }
 
     override fun updatePosition(fen: String) = updatePosition(fen, null)
@@ -120,7 +148,7 @@ class ThreeJsChessRenderer : Chess3DBoardRenderer, ComposeWebGlFrameRenderer {
             is Board3DInput.Resize -> {
                 if (event.widthPx > 0 && event.heightPx > 0) {
                     camera = camera.copy(aspect = event.widthPx.toFloat() / event.heightPx)
-                    if (isReady) chess3dResize(event.widthPx, event.heightPx)
+                    if (isReady) jsResize(jsRenderer!!, event.widthPx, event.heightPx)
                     applyCamera()
                     driver.markDirty()
                     requestFrame()
@@ -131,7 +159,7 @@ class ThreeJsChessRenderer : Chess3DBoardRenderer, ComposeWebGlFrameRenderer {
     }
 
     override fun renderInto(framebuffer: WebGLFramebuffer) {
-        if (isReady && !isDisposed) chess3dRender(framebuffer)
+        if (isReady && !isDisposed) jsRender(jsRenderer!!, framebuffer)
     }
 
     override fun dispose() {
@@ -141,12 +169,14 @@ class ThreeJsChessRenderer : Chess3DBoardRenderer, ComposeWebGlFrameRenderer {
         initJob?.cancel()
         driver.cancel()
         scope.cancel()
-        chess3dDispose()
+        if (jsRenderer != null) jsDispose(jsRenderer!!)
+        jsRenderer = null
     }
 
     private fun applyCamera() {
         if (!isReady || isDisposed) return
-        chess3dSetCamera(
+        jsSetCamera(
+            jsRenderer!!,
             camera.position.x, camera.position.y, camera.position.z,
             camera.target.x, camera.target.y, camera.target.z,
             camera.up.x, camera.up.y, camera.up.z,
@@ -160,42 +190,46 @@ class ThreeJsChessRenderer : Chess3DBoardRenderer, ComposeWebGlFrameRenderer {
     }
 }
 
-private suspend fun loadThreeJsModule() {
-    if (isThreeJsLoaded()) return
-    val script = document.createElement("script") as HTMLScriptElement
-    script.type = "module"
-    script.src = "chess3d-three-renderer.js"
-    document.head!!.appendChild(script)
-    repeat(100) {
-        if (isThreeJsLoaded()) return
-        delay(100)
-    }
-    error("Three.js renderer module did not load")
+private suspend fun createRenderer(
+    canvas: HTMLCanvasElement,
+    context: WebGLRenderingContext,
+    width: Int,
+    height: Int,
+    performanceQuality: Boolean,
+    onContextRestored: () -> Unit,
+): JsAny = suspendCancellableCoroutine { continuation ->
+    jsCreateRenderer(canvas, context, width, height, performanceQuality, onContextRestored, { renderer ->
+        if (continuation.isActive) continuation.resume(renderer) else jsDispose(renderer)
+    }, { message ->
+        if (continuation.isActive) continuation.resumeWithException(IllegalStateException(message))
+    })
 }
 
-private fun isThreeJsLoaded(): Boolean = js("(typeof window.chess3d !== 'undefined')")
-private fun chess3dIsReady(): Boolean = js("(window.chess3d && window.chess3d.ready === true)")
+@JsFun("(canvas, context, width, height, performanceQuality, onContextRestored, onReady, onError) => { import(/* webpackIgnore: true */ new URL('chess3d-three-renderer.js', document.baseURI).href).then(m => { const api = m.createChess3DRenderer({ quality: performanceQuality ? 'performance' : 'balanced', onContextRestored }); return api.init(canvas, context, width, height).then(ok => { if (ok) onReady(api); else { api.dispose(); onError('Three.js renderer initialization failed'); } }); }).catch(error => onError(String(error))); }")
+private external fun jsCreateRenderer(
+    canvas: HTMLCanvasElement, context: WebGLRenderingContext, width: Int, height: Int,
+    performanceQuality: Boolean,
+    onContextRestored: () -> Unit, onReady: (JsAny) -> Unit, onError: (String) -> Unit,
+)
 
-@JsFun("(canvas, context, width, height) => { window.chess3d.init(canvas, context, width, height); }")
-private external fun chess3dInit(canvas: HTMLCanvasElement, context: WebGLRenderingContext, width: Int, height: Int)
+@JsFun("(renderer, s) => renderer.setScene(s)")
+private external fun jsSetScene(renderer: JsAny, s: String)
 
-@JsFun("(s) => { if (window.chess3d) window.chess3d.setScene(s); }")
-private external fun chess3dSetScene(s: String)
-
-@JsFun("(px,py,pz,tx,ty,tz,ux,uy,uz,fov,aspect) => { if (window.chess3d) window.chess3d.setCamera(px,py,pz,tx,ty,tz,ux,uy,uz,fov,aspect); }")
-private external fun chess3dSetCamera(
+@JsFun("(renderer, px,py,pz,tx,ty,tz,ux,uy,uz,fov,aspect) => renderer.setCamera(px,py,pz,tx,ty,tz,ux,uy,uz,fov,aspect)")
+private external fun jsSetCamera(
+    renderer: JsAny,
     px: Float, py: Float, pz: Float, tx: Float, ty: Float, tz: Float,
     ux: Float, uy: Float, uz: Float, fov: Float, aspect: Float,
 )
 
-@JsFun("(w, h) => { if (window.chess3d) window.chess3d.resize(w, h); }")
-private external fun chess3dResize(w: Int, h: Int)
+@JsFun("(renderer, w, h) => renderer.resize(w, h)")
+private external fun jsResize(renderer: JsAny, w: Int, h: Int)
 
-@JsFun("(framebuffer) => { if (window.chess3d) window.chess3d.renderInto(framebuffer); }")
-private external fun chess3dRender(framebuffer: WebGLFramebuffer)
+@JsFun("(renderer, framebuffer) => renderer.renderInto(framebuffer)")
+private external fun jsRender(renderer: JsAny, framebuffer: WebGLFramebuffer)
+
+@JsFun("(renderer) => renderer?.dispose()")
+private external fun jsDispose(renderer: JsAny)
 
 @JsFun("(msg) => console.error(msg)")
 private external fun consoleError(msg: String)
-
-@JsFun("() => { if (window.chess3d) window.chess3d.dispose(); }")
-private external fun chess3dDispose()

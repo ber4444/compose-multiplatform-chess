@@ -34,6 +34,20 @@ class AppSettings(private val settings: Settings) {
 
     private fun readBoard3DEnabled(): Boolean = settings.getBoolean(KEY_BOARD_3D, true)
 
+    /** Web board backend. Keep Filament as the default used before the Three.js option existed. */
+    private val _web3DRenderer: MutableStateFlow<Web3DRenderer> = MutableStateFlow(readWeb3DRenderer())
+    val web3DRenderer: StateFlow<Web3DRenderer> get() = _web3DRenderer
+
+    fun setWeb3DRenderer(renderer: Web3DRenderer) {
+        settings.putString(KEY_WEB_3D_RENDERER, renderer.name)
+        _web3DRenderer.value = renderer
+    }
+
+    private fun readWeb3DRenderer(): Web3DRenderer =
+        settings.getStringOrNull(KEY_WEB_3D_RENDERER)
+            ?.let { runCatching { Web3DRenderer.valueOf(it) }.getOrNull() }
+            ?: Web3DRenderer.FILAMENT
+
     /**
      * Engine play-strength (issue #39 Phase 4). Defaults to [EngineDifficulty.MEDIUM]. Read by
      * `SettingsScreen`'s radio group; applied to the attached engine via
@@ -125,6 +139,7 @@ class AppSettings(private val settings: Settings) {
     companion object {
         const val KEY_OPPONENT = "settings.opponent"
         const val KEY_BOARD_3D = "settings.board_3d_enabled"
+        const val KEY_WEB_3D_RENDERER = "settings.web_3d_renderer"
         const val KEY_ENGINE_DIFFICULTY = "settings.engine_difficulty"
         const val KEY_AI_COACH = "settings.ai_coach_enabled"
         const val KEY_AI_FEATURES = "settings.ai_features_enabled"
@@ -135,3 +150,6 @@ class AppSettings(private val settings: Settings) {
 
 /** Who plays against you in solo games. */
 enum class Opponent { STOCKFISH, MAIA }
+
+/** Selectable only by the Web build, which ships both backends. */
+enum class Web3DRenderer { FILAMENT, THREE_JS }
