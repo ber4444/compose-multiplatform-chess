@@ -9,7 +9,6 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.nio.file.Files
 import java.nio.file.Path
-import kotlin.math.ceil
 
 @Serializable
 private data class SummaryDeviceRow(
@@ -45,6 +44,7 @@ internal data class SummaryDeviceRunReport(
     val disagreements: List<String>,
     val rejections: Map<String, Int>,
     val missingOutput: Map<String, Int>,
+    val fallbackUiStates: Map<FallbackUiState, Int> = emptyMap(),
 ) {
     fun render(file: String): String = buildString {
         appendLine("Game Summary device run: $file")
@@ -56,6 +56,7 @@ internal data class SummaryDeviceRunReport(
         appendLine("  p95 turn latency:    ${p95Ms?.let { "$it ms" } ?: "n/a"}")
         appendLine("  model rejections:    $rejections")
         appendLine("  no completed output: $missingOutput")
+        appendLine("  fallback UI states:  ${fallbackUiStates.entries.associate { it.key.label to it.value }}")
         appendLine("  device verdict disagreements: ${disagreements.size} $disagreements")
     }
 }
@@ -123,9 +124,12 @@ internal fun scoreSummaryDeviceRun(path: Path): SummaryDeviceRunReport {
         accepted = accepted,
         baselineAccepted = baselineAccepted,
         inventedCitationRows = inventedCitationRows,
-        p95Ms = elapsed[ceil(elapsed.size * 0.95).toInt() - 1],
+        p95Ms = nearestRankPercentile(elapsed, 0.95),
         disagreements = disagreements,
         rejections = rejections,
         missingOutput = missingOutput,
+        fallbackUiStates = FallbackTaxonomy.countStates(
+            rows.filter { it.kind == "FellBack" || it.fallbackReason != null }.map { it.fallbackReason },
+        ),
     )
 }

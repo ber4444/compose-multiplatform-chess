@@ -133,6 +133,22 @@ class DeviceRunScorerTest {
     }
 
     @Test
+    fun `extracts layer 3 latency memory and thermal telemetry ignoring zeroed failed rows`() {
+        val report = report()
+        assertEquals(985L, report.initP50Ms)
+        assertEquals(550L, report.ttftP50Ms)
+        assertEquals(587L, report.ttftP95Ms)
+        assertEquals(4385L, report.completeP50Ms)
+        assertEquals(5229L, report.completeP95Ms)
+        assertEquals(0, report.thermalEscalations)
+        assertTrue((report.peakMemoryMb ?: 0.0) > 130.0)
+        val rendered = report.render()
+        assertTrue("[L2 Grounding & Validator Parity]" in rendered)
+        assertTrue("[L3 Inference & Device Resources]" in rendered)
+        assertTrue("[L4 Product Quality & Baseline Comparison]" in rendered)
+    }
+
+    @Test
     fun `summary scoring replays rejected text with the assessed black plies`() {
         val history = """[
             {"uci":"e2e4","san":"e4","fenAfter":""},

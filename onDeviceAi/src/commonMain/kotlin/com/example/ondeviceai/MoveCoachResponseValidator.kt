@@ -121,6 +121,11 @@ object MoveCoachResponseValidator {
             return Result.Invalid(fileClaimError)
         }
 
+        val diagonalClaimError = validateDiagonalClaim(fitted, request)
+        if (diagonalClaimError != null) {
+            return Result.Invalid(diagonalClaimError)
+        }
+
         val weaknessOwnerError = validateWeaknessOwner(fitted, request)
         if (weaknessOwnerError != null) {
             return Result.Invalid(weaknessOwnerError)
@@ -286,19 +291,70 @@ object MoveCoachResponseValidator {
         return null
     }
 
-    /** The file letter in an "opens (up) the X-file" claim, or null when the text makes no such claim. */
-    private fun claimedOpenFile(lower: String): Char? {
-        for (opener in listOf("opens the ", "opens up the ", "opening the ", "opened the ")) {
+    /**
+     * Rejects an unsupported claim that the move opened a named diagonal (e.g. `a1-h8 diagonal`).
+     *
+     * Mirrors [validateFileClaim]: a move opens a diagonal only by vacating a square on it while
+     * moving *off* it, or by capturing on it. Moving along the same diagonal keeps it occupied, and
+     * moves on unrelated squares cannot open it. Claims naming no specific diagonal are left alone.
+     */
+    internal fun validateDiagonalClaim(text: String, request: MoveCoachRequest): String? {
+        val lower = text.lowercase()
+        val (sq1, sq2) = claimedOpenDiagonal(lower) ?: return null
+        val uci = request.moveUci.lowercase()
+        if (uci.length < 4) return null
+        val from = parseSquare(uci, 0) ?: return null
+        val to = parseSquare(uci, 2) ?: return null
+        val a = parseSquare(sq1, 0) ?: return null
+        val b = parseSquare(sq2, 0) ?: return null
+        val df = b.first - a.first
+        val dr = b.second - a.second
+        val absDf = if (df < 0) -df else df
+        val absDr = if (dr < 0) -dr else dr
+        if (df == 0 || absDf != absDr) return null
+        fun onDiagonal(sq: Pair<Int, Int>): Boolean =
+            df * (sq.second - a.second) == dr * (sq.first - a.first)
+        val leavesDiagonal = onDiagonal(from) && !onDiagonal(to)
+        val capturedOnIt = request.moveDisplay.contains("x") && onDiagonal(to)
+        if (leavesDiagonal || capturedOnIt) return null
+        return "unsupported claim: opens the $sq1-$sq2 diagonal"
+    }
+
+    private fun parseSquare(text: String, offset: Int): Pair<Int, Int>? {
+        if (offset + 1 >= text.length) return null
+        val file = text[offset]
+        val rank = text[offset + 1]
+        if (file !in 'a'..'h' || rank !in '1'..'8') return null
+        return (file - 'a') to (rank - '1')
+    }
+
+    private val OPEN_CLAIM_PREFIXES = listOf("opens the ", "opens up the ", "opening the ", "opened the ")
+
+    private fun <T> findOpenClaim(lower: String, parse: (String) -> T?): T? {
+        for (opener in OPEN_CLAIM_PREFIXES) {
             var index = lower.indexOf(opener)
             while (index >= 0) {
-                val rest = lower.substring(index + opener.length)
-                if (rest.length >= 6 && rest[0] in 'a'..'h' && rest.startsWith("${rest[0]}-file")) {
-                    return rest[0]
-                }
+                parse(lower.substring(index + opener.length))?.let { return it }
                 index = lower.indexOf(opener, index + 1)
             }
         }
         return null
+    }
+
+    /** The file letter in an "opens (up) the X-file" claim, or null when the text makes no such claim. */
+    private fun claimedOpenFile(lower: String): Char? = findOpenClaim(lower) { rest ->
+        rest.takeIf { it.length >= 6 && it[0] in 'a'..'h' && it.startsWith("${it[0]}-file") }?.get(0)
+    }
+
+    /** The endpoint squares in an "opens (up) the a1-h8 diagonal" claim, or null when absent. */
+    private fun claimedOpenDiagonal(lower: String): Pair<String, String>? = findOpenClaim(lower) { rest ->
+        if (rest.length >= 14 && rest[2] == '-' && rest.substring(5).startsWith(" diagonal")) {
+            val sq1 = rest.substring(0, 2)
+            val sq2 = rest.substring(3, 5)
+            if (parseSquare(sq1, 0) != null && parseSquare(sq2, 0) != null) sq1 to sq2 else null
+        } else {
+            null
+        }
     }
 
     internal fun validatePieceType(text: String, request: MoveCoachRequest): String? {

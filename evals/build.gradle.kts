@@ -89,3 +89,28 @@ tasks.register<JavaExec>("scoreDeviceRun") {
         }
     }
 }
+
+tasks.register<JavaExec>("exportAuditPack") {
+    group = "verification"
+    description = "Export a blind pairwise preference + semantic-audit pack (-Pfile=..., [-Pn=100], [-PoutDir=build/audit])."
+    mainClass.set("com.example.evals.AuditHarnessKt")
+    classpath = sourceSets["main"].runtimeClasspath
+    argumentProviders.add {
+        val file = providers.gradleProperty("file").orNull ?: "src/test/resources/device-run-fixture.jsonl"
+        val n = providers.gradleProperty("n").getOrElse("100")
+        val outDir = providers.gradleProperty("outDir").getOrElse("build/audit")
+        listOf("export", file, n, outDir)
+    }
+}
+
+tasks.register<JavaExec>("scoreAudit") {
+    group = "verification"
+    description = "Unblind and score a completed Layer 4 audit (-Preview=..., -Pkey=...)."
+    mainClass.set("com.example.evals.AuditHarnessKt")
+    classpath = sourceSets["main"].runtimeClasspath
+    argumentProviders.add {
+        val review = providers.gradleProperty("review").getOrElse("build/audit/audit-review.jsonl")
+        val key = providers.gradleProperty("key").getOrElse("build/audit/audit-key.json")
+        listOf("score", review, key)
+    }
+}

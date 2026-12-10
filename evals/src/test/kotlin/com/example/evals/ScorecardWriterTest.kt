@@ -64,6 +64,7 @@ class ScorecardWriterTest {
         // Equal cell counts do not prove alignment (two swapped cells still count right), so pin one
         // manual row's values by column name.
         val mlkit = row("mlkit-aicore-full")
+        assertEquals("L4", mlkit.cell("Layer"))
         assertEquals("100", mlkit.cell("Cases"))
         assertEquals("9.0%", mlkit.cell("Grounding violation"))
         assertEquals("—", mlkit.cell("Diag retrieval"))
@@ -77,10 +78,19 @@ class ScorecardWriterTest {
     @Test
     fun automatedRowDiagnosticsLandUnderTheirOwnColumns() {
         val diag = row("with-diagnostics")
+        assertEquals("L2", diag.cell("Layer"))
         assertEquals("10.0%", diag.cell("Grounding violation"))
         assertEquals("0.0%", diag.cell("Diag retrieval"))
         assertEquals("20.0%", diag.cell("Diag terminal"))
         assertEquals("automated", diag.cell("Collection"))
+    }
+
+    @Test
+    fun scorecardIncludesAllFourEvaluationLayersInOverviewTable() {
+        assertTrue("## Evaluation layers" in rendered)
+        EvalLayer.entries.forEach { layer ->
+            assertTrue("**${layer.code}: ${layer.title}**" in rendered, "missing ${layer.code} from overview")
+        }
     }
 
     private fun row(route: String): List<String> =

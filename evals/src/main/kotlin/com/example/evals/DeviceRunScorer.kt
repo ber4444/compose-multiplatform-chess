@@ -54,6 +54,14 @@ data class DeviceBenchRow(
     val fallbackTriggered: Boolean = false,
     val fallbackReason: String? = null,
     val rawOutput: String? = null,
+    val initStartMs: Long = 0L,
+    val initEndMs: Long = 0L,
+    val generateStartMs: Long = 0L,
+    val firstTokenMs: Long = 0L,
+    val completeMs: Long = 0L,
+    val peakMemoryBytes: Long = 0L,
+    val thermalStatusBefore: Int = 0,
+    val thermalStatusAfter: Int = 0,
 ) {
     /** The device's own validator verdict, or null when it never got a text to validate. */
     val deviceAcceptedText: Boolean?
@@ -145,24 +153,41 @@ data class DeviceRunReport(
      */
     val modelRejections: Map<String, Int>,
     val baselineRejections: Map<String, Int>,
+    val fallbackUiStates: Map<FallbackUiState, Int> = emptyMap(),
+    val initP50Ms: Long? = null,
+    val ttftP50Ms: Long? = null,
+    val ttftP95Ms: Long? = null,
+    val completeP50Ms: Long? = null,
+    val completeP95Ms: Long? = null,
+    val peakMemoryMb: Double? = null,
+    val thermalEscalations: Int = 0,
 ) {
     fun render(): String = buildString {
         appendLine("device run: $file")
         appendLine("  device/model:      $device / $model")
         appendLine("  rows:              $rows (scored $scored, placeholder $placeholderRows)")
         unusable.forEach { (reason, n) -> appendLine("  no answer:         $n × $reason") }
-        appendLine("  grounded (model):  $modelGrounded/$scored $modelRejections")
-        appendLine("  grounded (determ): $baselineGrounded/$baselineScored $baselineRejections")
-        appendLine("  length violations: $modelLengthViolations")
-        appendLine("  fluency violations:$modelFluencyViolations")
-        appendLine("  move classes:      $moveClasses")
-        appendLine("  rows citing a better move: $withBetterMove")
+        appendLine("  [L2 Grounding & Validator Parity]")
+        appendLine("    grounded (model):  $modelGrounded/$scored $modelRejections")
+        appendLine("    grounded (determ): $baselineGrounded/$baselineScored $baselineRejections")
         if (disagreements.isEmpty()) {
-            appendLine("  agrees with the device's own validator on all $scored scored rows")
+            appendLine("    agrees with the device's own validator on all $scored scored rows")
         } else {
-            appendLine("  DISAGREES with the device on ${disagreements.size} row(s) — the row's facts no")
-            appendLine("  longer rebuild the request it validated against: ${disagreements.take(8)}")
+            appendLine("    DISAGREES with the device on ${disagreements.size} row(s) — the row's facts no")
+            appendLine("    longer rebuild the request it validated against: ${disagreements.take(8)}")
         }
+        appendLine("  [L3 Inference & Device Resources]")
+        appendLine("    init p50:          ${initP50Ms?.let { "$it ms" } ?: "n/a"}")
+        appendLine("    TTFT p50 / p95:    ${ttftP50Ms?.let { "${it} / ${ttftP95Ms} ms" } ?: "n/a"}")
+        appendLine("    complete p50/p95:  ${completeP50Ms?.let { "${it} / ${completeP95Ms} ms" } ?: "n/a"}")
+        appendLine("    peak memory max:   ${peakMemoryMb?.let { "%.1f MiB".format(it) } ?: "n/a"}")
+        appendLine("    thermal spikes:    $thermalEscalations")
+        appendLine("  [L4 Product Quality & Baseline Comparison]")
+        appendLine("    length violations: $modelLengthViolations")
+        appendLine("    fluency violations:$modelFluencyViolations")
+        appendLine("    fallback UI states:${fallbackUiStates.entries.associate { it.key.label to it.value }}")
+        appendLine("    move classes:      $moveClasses")
+        appendLine("    rows citing a better move: $withBetterMove")
     }
 }
 
@@ -190,7 +215,23 @@ fun scoreDeviceRun(rows: List<DeviceBenchRow>, cases: List<GoldenCase>): DeviceR
     // look identical to real ones. Never score them.
     val (measurable, placeholder) = rows.partition { it.factsPopulated && !it.isFallbackGolden }
 
+    val initSamples = mutableListOf<Long>()
+    val ttftSamples = mutableListOf<Long>()
+    val completeSamples = mutableListOf<Long>()
+    var maxMemoryBytes = 0L
+    var thermalEscalations = 0
+
     for (row in measurable) {
+        if (row.initStartMs > 0L && row.initEndMs >= row.initStartMs) {
+            initSamples += row.initEndMs - row.initStartMs
+        }
+        if (row.peakMemoryBytes > maxMemoryBytes) {
+            maxMemoryBytes = row.peakMemoryBytes
+        }
+        if (row.thermalStatusAfter > row.thermalStatusBefore) {
+            thermalEscalations++
+        }
+
         val case = byId[row.caseId] ?: continue
         val request = row.toMoveCoachRequest(case)
 
@@ -207,6 +248,13 @@ fun scoreDeviceRun(rows: List<DeviceBenchRow>, cases: List<GoldenCase>): DeviceR
             continue
         }
 
+        if (row.generateStartMs > 0L && row.firstTokenMs >= row.generateStartMs) {
+            ttftSamples += row.firstTokenMs - row.generateStartMs
+        }
+        if (row.generateStartMs > 0L && row.completeMs >= row.generateStartMs) {
+            completeSamples += row.completeMs - row.generateStartMs
+        }
+
         scored++
         val score = EvalScorer.scoreMove(request, text)
         if (score.grounded) modelGrounded++
@@ -217,6 +265,10 @@ fun scoreDeviceRun(rows: List<DeviceBenchRow>, cases: List<GoldenCase>): DeviceR
         val deviceVerdict = row.deviceAcceptedText
         if (deviceVerdict != null && deviceVerdict != score.grounded) disagreements += row.caseId
     }
+
+    val sortedInit = initSamples.sorted()
+    val sortedTtft = ttftSamples.sorted()
+    val sortedComplete = completeSamples.sorted()
 
     return DeviceRunReport(
         file = "",
@@ -238,7 +290,23 @@ fun scoreDeviceRun(rows: List<DeviceBenchRow>, cases: List<GoldenCase>): DeviceR
         placeholderRows = placeholder.size,
         modelRejections = modelRejections,
         baselineRejections = baselineRejections,
+        fallbackUiStates = FallbackTaxonomy.countStates(
+            measurable.filter { it.fallbackTriggered || it.fallbackReason != null }.map { it.fallbackReason },
+        ),
+        initP50Ms = nearestRankPercentile(sortedInit, 0.50),
+        ttftP50Ms = nearestRankPercentile(sortedTtft, 0.50),
+        ttftP95Ms = nearestRankPercentile(sortedTtft, 0.95),
+        completeP50Ms = nearestRankPercentile(sortedComplete, 0.50),
+        completeP95Ms = nearestRankPercentile(sortedComplete, 0.95),
+        peakMemoryMb = maxMemoryBytes.takeIf { it > 0L }?.let { it / (1024.0 * 1024.0) },
+        thermalEscalations = thermalEscalations,
     )
+}
+
+internal fun nearestRankPercentile(sorted: List<Long>, q: Double): Long? {
+    if (sorted.isEmpty()) return null
+    val index = (kotlin.math.ceil(sorted.size * q).toInt().coerceIn(1, sorted.size)) - 1
+    return sorted[index]
 }
 
 /**

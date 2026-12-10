@@ -4,7 +4,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.nio.file.Files
 import java.nio.file.Path
-import kotlin.math.ceil
 
 @Serializable
 private data class RulesQaDeviceRow(
@@ -36,6 +35,7 @@ internal data class RulesQaDeviceRunReport(
     val withoutCitations: Int,
     val inventedCitations: List<String>,
     val fallbackReasons: Map<String, Int>,
+    val fallbackUiStates: Map<FallbackUiState, Int> = emptyMap(),
     val p95Ms: Long,
 ) {
     fun render(file: String): String = buildString {
@@ -50,6 +50,7 @@ internal data class RulesQaDeviceRunReport(
         appendLine("  invented tags:    ${inventedCitations.size}/$modelOutputs")
         inventedCitations.forEach { appendLine("    $it") }
         appendLine("  fallback reasons: $fallbackReasons")
+        appendLine("  fallback states:  ${fallbackUiStates.entries.associate { it.key.label to it.value }}")
         appendLine("  p95 turn latency: $p95Ms ms")
     }
 }
@@ -82,6 +83,10 @@ internal fun scoreRulesQaDeviceRun(path: Path): RulesQaDeviceRunReport {
         inventedCitations = outputs.filter { row -> row.citedPassageIds.any { it !in row.modelPassageIds } }
             .map { it.question },
         fallbackReasons = rows.mapNotNull { it.fallbackReason }.groupingBy { it }.eachCount(),
-        p95Ms = elapsed[ceil(elapsed.size * 0.95).toInt() - 1],
+        fallbackUiStates = FallbackTaxonomy.countStates(
+            rows.filter { it.kind == "FellBack" || it.kind == "Grounded" || it.fallbackReason != null }
+                .map { it.fallbackReason },
+        ),
+        p95Ms = nearestRankPercentile(elapsed, 0.95) ?: 0L,
     )
 }

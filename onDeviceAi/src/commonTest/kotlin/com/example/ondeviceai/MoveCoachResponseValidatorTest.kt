@@ -704,4 +704,32 @@ class MoveCoachResponseValidatorTest {
             ),
         )
     }
+
+    @Test
+    fun `rejects opening a named diagonal the move never left`() {
+        val result = MoveCoachResponseValidator.validate(
+            "h3 is a strong move that opens up the a1-h8 diagonal for the bishop.",
+            request.copy(moveUci = "h2h3", moveDisplay = "h3", motifs = listOf("pawn-push")),
+        )
+        assertIs<MoveCoachResponseValidator.Result.Invalid>(result)
+    }
+
+    @Test
+    fun `rejects claiming a bishop moving along a diagonal opened it`() {
+        val result = MoveCoachResponseValidator.validate(
+            "Bc4 develops the bishop and opens the f1-a6 diagonal.",
+            request.copy(moveUci = "f1c4", moveDisplay = "Bc4", motifs = listOf("develops")),
+        )
+        assertIs<MoveCoachResponseValidator.Result.Invalid>(result)
+    }
+
+    @Test
+    fun `a move that vacates a square on a named diagonal may claim to open it`() {
+        assertIs<MoveCoachResponseValidator.Result.Valid>(
+            MoveCoachResponseValidator.validate(
+                "e4 takes space in the center and opens the f1-a6 diagonal.",
+                request.copy(moveUci = "e2e4", moveDisplay = "e4", motifs = listOf("center-control")),
+            ),
+        )
+    }
 }
