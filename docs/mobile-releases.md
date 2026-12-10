@@ -1,26 +1,32 @@
 # Weekly releases
 
-[Codemagic](https://codemagic.io/app/6af6989aba82258cb4bd437a/settings) runs the two mobile workflows in
-[`codemagic.yaml`](../codemagic.yaml). They use the same schedule and tester destinations as
-[`kmp-videos`](https://github.com/ber4444/kmp-videos/blob/main/codemagic.yaml). The web build and the
-privacy policy ship in the same slot from GitHub Actions
-([`web-release.yml`](../.github/workflows/web-release.yml)); see [Web and privacy policy](#web-and-privacy-policy).
-So does the Mac App Store build ([`macos-testflight.yml`](../.github/workflows/macos-testflight.yml)); see
-[macOS TestFlight](#macos-testflight-github-actions).
+Every release ships from GitHub Actions, on GitHub's free runners for this public repository. The
+iOS and Android builds are moving there from [Codemagic](https://codemagic.io/app/6af6989aba82258cb4bd437a/settings)
+([`codemagic.yaml`](../codemagic.yaml)): [`ios-testflight.yml`](../.github/workflows/ios-testflight.yml)
+and [`android-play-internal.yml`](../.github/workflows/android-play-internal.yml) are ports of its
+`ios-release` and `android-release`, with the same destinations. Codemagic keeps running until each
+port has had a green upload run; then its two schedules are deleted (see
+[Retiring Codemagic](#retiring-codemagic)). The web build and the privacy policy ship from
+[`web-release.yml`](../.github/workflows/web-release.yml) (see [Web and privacy policy](#web-and-privacy-policy)),
+and the Mac App Store build from [`macos-testflight.yml`](../.github/workflows/macos-testflight.yml) (see
+[macOS TestFlight](#macos-testflight-github-actions)).
 
 | Workflow | Destination | Branch and schedule |
 | --- | --- | --- |
-| `android-release` (Codemagic) | Google Play **Internal testing** | `main`, Monday at 06:00 UTC |
-| `ios-release` (Codemagic) | TestFlight **Internal Testing** + external **Public** (Beta App Review) | `main`, Monday at 06:00 UTC |
+| `ios-testflight` (GitHub Actions) | TestFlight **Internal Testing** + external **Public** (Beta App Review) | `main`, Monday at 06:23 UTC, or **Run workflow** |
+| `android-play-internal` (GitHub Actions) | Google Play **Internal testing** | `main`, Monday at 06:23 UTC, or **Run workflow** |
 | `web` job (GitHub Actions) | Fly.io app `compose-chess-web` → [compose-chess-web.fly.dev](https://compose-chess-web.fly.dev) | `main`, Monday at 06:23 UTC, or **Run workflow** |
 | `privacy-policy` job (GitHub Actions) | `gh-pages` branch → [ber4444.github.io/compose-multiplatform-chess](https://ber4444.github.io/compose-multiplatform-chess/) | `main`, Monday at 06:23 UTC, and on every merge that changes the policy |
 | `macos-testflight` (GitHub Actions) | TestFlight **Internal Testing**, macOS | `main`, Monday at 06:23 UTC, or **Run workflow** |
+| `ios-release` (Codemagic, being retired) | TestFlight **Internal Testing** + external **Public** (Beta App Review) | `main`, Monday at 06:00 UTC |
+| `android-release` (Codemagic, being retired) | Google Play **Internal testing** | `main`, Monday at 06:00 UTC |
 
 Android uses `io.github.ber4444.chess`; iOS uses `io.github.ber4444.chess.ios`. Store listing text and the
 Data safety / App Privacy answers are kept in [`docs/store/`](store/) — update those files when the
 consoles change. `ITSAppUsesNonExemptEncryption=false` is set in `iosApp/project.yml` so TestFlight
-uploads need no export-compliance answer. Adding the external `Public` group to `beta_groups`
-makes Codemagic submit every weekly build to Beta App Review; the group must exist in App Store
+uploads need no export-compliance answer. Both iOS workflows add every weekly build to the external
+`Public` group as well as `Internal Testing` (`beta_groups` in `codemagic.yaml`, `BETA_GROUPS` in
+`ios-testflight.yml`), which submits it to Beta App Review; the group must exist in App Store
 Connect under that exact name. External testers join through the public link configured for
 the group in App Store Connect.
 
@@ -29,7 +35,120 @@ the highest build number reported by the store and add one. Bump the public vers
 `androidApp/build.gradle.kts` (`versionName`) and `iosApp/project.yml` (`MARKETING_VERSION`;
 regenerate with XcodeGen).
 
-## One-time setup
+## iOS and Android on GitHub Actions
+
+Both workflows follow `codemagic.yaml` step for step and use the same open-source
+[`codemagic-cli-tools`](https://github.com/codemagic-ci-cd/cli-tools) that Codemagic runs, so they
+need no Codemagic account. `ios-testflight` regenerates the Xcode project with XcodeGen, fetches
+Filament with `tools/fetch_filament_ios.sh` (TensorFlowLiteC comes from `:app:fetchLiteRtIos`
+inside the Kotlin framework build phase), signs, and archives with `xcode-project build-ipa`.
+`android-play-internal` runs `./gradlew :androidApp:bundleRelease` and publishes a completed release
+to the internal track. What differs from Codemagic:
+
+- **The iOS distribution certificate is a new one.** Codemagic's Apple Distribution certificate
+  belongs to a private key only Codemagic holds. The first run of `ios-testflight` creates an Apple
+  Distribution certificate for `MAC_CERTIFICATE_PRIVATE_KEY` and an App Store profile for it;
+  later runs find both by that key. Apple caps the number of distribution certificates per team;
+  if the first run fails on that limit, revoke an unused one in
+  [Certificates, Identifiers & Profiles](https://developer.apple.com/account/resources/certificates/list),
+  but not Codemagic's while `ios-release` still ships.
+- **The Android build compiles against `android-37.2`**, as `android-tests.yml` does;
+  `codemagic.yaml` installed `android-37.0`.
+- **The R8 mapping file is uploaded to Play** after each release, so Play Console can deobfuscate
+  crash reports. A failed mapping upload is a warning, since the release is already out.
+- **They run at 06:23 UTC**, off the hour like the other Actions workflows, because GitHub delays
+  and drops top-of-hour scheduled runs.
+- **A pull request that changes either workflow file gets a build-only run** of that workflow.
+  Nothing is uploaded, and `workflow_dispatch` can only start workflows already on `main`, so
+  this is the only way to try a change to one before it merges.
+
+### One-time setup
+
+**iOS** needs no new secret. It uses the four that `macos-testflight` already has (see
+[macOS TestFlight](#macos-testflight-github-actions)): the App Manager API key, and
+`MAC_CERTIFICATE_PRIVATE_KEY`, which despite its name is also the key the iOS certificate is
+issued for. Replacing that secret makes the next run create new certificates for all three
+(iOS and both Mac ones).
+
+**Android** needs five repository secrets, all from files you already hold:
+
+- The **upload keystore** is the file uploaded to Codemagic as `ics`; use your own copy of it.
+  `keytool -list -v -keystore <file>` shows its alias. Its SHA-256 must match the upload key
+  certificate in Play Console (**Test and release → App integrity → App signing**); every
+  workflow run prints the certificate that signed the bundle. If the file is lost, request an
+  upload key reset on that page.
+- The **Play service account JSON** is the one Codemagic stores as
+  `GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS`. Codemagic does not show secure variables again; if
+  you have no copy, add a new JSON key to the same service account in Google Cloud Console
+  (**IAM & Admin → Service accounts → Keys → Add key**). It already has the Play Console
+  permission to release to testing tracks.
+
+Run these from a terminal in this repository. Without `--body`, `gh secret set` prompts for the
+value, which keeps passwords out of the shell history.
+
+```bash
+base64 -i <path to the ics keystore> | gh secret set ANDROID_UPLOAD_KEYSTORE_BASE64
+```
+
+```bash
+gh secret set ANDROID_UPLOAD_KEYSTORE_PASSWORD
+```
+
+```bash
+gh secret set ANDROID_UPLOAD_KEY_ALIAS
+```
+
+```bash
+gh secret set ANDROID_UPLOAD_KEY_PASSWORD
+```
+
+```bash
+gh secret set GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS < <path to the service account .json>
+```
+
+Without these, a build-only run still builds the release bundle, signed with the debug key and
+numbered 1, and its summary says so; any run that uploads fails on the missing secrets.
+
+Once both workflows are on `main`, run each without uploading, then with:
+
+```bash
+gh workflow run ios-testflight.yml -f upload=false
+```
+
+```bash
+gh workflow run android-play-internal.yml -f upload=false
+```
+
+```bash
+gh workflow run ios-testflight.yml
+```
+
+```bash
+gh workflow run android-play-internal.yml
+```
+
+Confirm that TestFlight shows the processed iOS build in **Internal Testing** and submitted for
+review for **Public**, and that Play shows the new version code on **Internal testing**.
+
+### Retiring Codemagic
+
+Until Codemagic's schedules are deleted, both systems release every Monday. Each picks its build
+number before the other has uploaded, so both choose the same one and the second upload is
+rejected as a duplicate. Delete them as soon as each workflow has had a green upload run:
+
+1. In Codemagic, open the chess app's **Scheduled builds** and delete the two schedules on `main`:
+   `android-release` (Android Release → Google Play Internal Testing) and `ios-release`
+   (iOS Release → TestFlight Internal Testing), both Monday at 06:00 UTC.
+2. Leave the `ics` keystore and the `Apollo Videos` App Store Connect integration in Codemagic:
+   `kmp-videos` still uses them. The chess app's own `GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS`
+   variable can go.
+3. Then delete `codemagic.yaml`, the [Codemagic setup](#one-time-setup-codemagic) section below and
+   the Codemagic rows in the table above. The `CM_KEYSTORE_*` names in `androidApp/build.gradle.kts`
+   can stay: `android-play-internal.yml` sets them.
+
+## One-time setup (Codemagic)
+
+These steps set up the Codemagic workflows being retired; keep them until `codemagic.yaml` is deleted.
 
 1. In **Play Console**, verify the chess app and its Internal testing track. If the app has never
    had an upload, [upload its first signed AAB manually](https://docs.codemagic.io/yaml-publishing/google-play/#preparing-your-first-release).
