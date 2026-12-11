@@ -712,6 +712,7 @@ class MoveCoachResponseValidatorTest {
             request.copy(moveUci = "h2h3", moveDisplay = "h3", motifs = listOf("pawn-push")),
         )
         assertIs<MoveCoachResponseValidator.Result.Invalid>(result)
+        assertEquals("unsupported claim: opens the a1-h8 diagonal", result.reason)
     }
 
     @Test
@@ -721,6 +722,7 @@ class MoveCoachResponseValidatorTest {
             request.copy(moveUci = "f1c4", moveDisplay = "Bc4", motifs = listOf("develops")),
         )
         assertIs<MoveCoachResponseValidator.Result.Invalid>(result)
+        assertEquals("unsupported claim: opens the f1-a6 diagonal", result.reason)
     }
 
     @Test
@@ -731,5 +733,69 @@ class MoveCoachResponseValidatorTest {
                 request.copy(moveUci = "e2e4", moveDisplay = "e4", motifs = listOf("center-control")),
             ),
         )
+    }
+
+    private val g3 = request.copy(moveUci = "g2g3", moveDisplay = "g3", motifs = listOf("pawn-push"))
+    private val e4 = request.copy(moveUci = "e2e4", moveDisplay = "e4", motifs = listOf("center-control"))
+
+    @Test
+    fun `diagonal claims are read in every phrasing the rule names`() {
+        // g2 sits on h1-a8 and on f1-h3; e2 sits on neither.
+        assertEquals(null, MoveCoachResponseValidator.validateDiagonalClaim("g3 opens the h1–a8 diagonal.", g3))
+        assertEquals(null, MoveCoachResponseValidator.validateDiagonalClaim("g3 opened the diagonal from h1 to a8.", g3))
+        assertEquals(null, MoveCoachResponseValidator.validateDiagonalClaim("g3 opens up the long h1-a8 diagonal.", g3))
+        assertEquals(
+            "unsupported claim: opens the h1-a8 diagonal",
+            MoveCoachResponseValidator.validateDiagonalClaim("e4 opens the h1–a8 diagonal.", e4),
+        )
+        assertEquals(
+            "unsupported claim: opens the h1-a8 diagonal",
+            MoveCoachResponseValidator.validateDiagonalClaim("e4 opened the diagonal from h1 to a8.", e4),
+        )
+    }
+
+    @Test
+    fun `the long diagonal passes when the move could have opened either one`() {
+        // g2 is on h1-a8; b2 is on a1-h8; e2 is on neither long diagonal.
+        assertEquals(null, MoveCoachResponseValidator.validateDiagonalClaim("g3 opens the long diagonal.", g3))
+        assertEquals(
+            null,
+            MoveCoachResponseValidator.validateDiagonalClaim(
+                "b3 opens the long diagonal.",
+                request.copy(moveUci = "b2b3", moveDisplay = "b3"),
+            ),
+        )
+        assertEquals(
+            "unsupported claim: opens the long diagonal",
+            MoveCoachResponseValidator.validateDiagonalClaim("e4 opens the long diagonal for the bishop.", e4),
+        )
+    }
+
+    @Test
+    fun `a capture landing on the named diagonal may claim to open it`() {
+        assertEquals(
+            null,
+            MoveCoachResponseValidator.validateDiagonalClaim(
+                "dxc5 opens the a3-f8 diagonal.",
+                request.copy(moveUci = "d4c5", moveDisplay = "dxc5"),
+            ),
+        )
+    }
+
+    @Test
+    fun `every diagonal claim in the text is checked, not just the first`() {
+        assertEquals(
+            "unsupported claim: opens the a1-h8 diagonal",
+            MoveCoachResponseValidator.validateDiagonalClaim(
+                "g3 opens the h1-a8 diagonal and opens the a1-h8 diagonal.",
+                g3,
+            ),
+        )
+    }
+
+    @Test
+    fun `unnamed diagonals and squares that share no diagonal are left alone`() {
+        assertEquals(null, MoveCoachResponseValidator.validateDiagonalClaim("e4 opens a diagonal for the bishop.", e4))
+        assertEquals(null, MoveCoachResponseValidator.validateDiagonalClaim("e4 opens the a1-h7 diagonal.", e4))
     }
 }

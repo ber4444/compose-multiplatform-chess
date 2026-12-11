@@ -292,33 +292,48 @@ object MoveCoachResponseValidator {
     }
 
     /**
-     * Rejects an unsupported claim that the move opened a named diagonal (e.g. `a1-h8 diagonal`).
+     * Rejects an unsupported claim that the move opened a named diagonal — `the a1-h8 diagonal`,
+     * `the diagonal from f1 to a6`, or `the long diagonal`.
      *
      * Mirrors [validateFileClaim]: a move opens a diagonal only by vacating a square on it while
-     * moving *off* it, or by capturing on it. Moving along the same diagonal keeps it occupied, and
-     * moves on unrelated squares cannot open it. Claims naming no specific diagonal are left alone.
+     * moving *off* it, or by capturing on it. A piece moving along the diagonal keeps it occupied,
+     * and a move whose squares are not on it cannot open it. "The long diagonal" is ambiguous
+     * between a1-h8 and h1-a8, so it passes if the move could have opened either. Claims naming no
+     * specific diagonal ("opens a diagonal for the bishop") are left alone — nearly every pawn move
+     * vacates *some* diagonal, so the rule could only be wrong there. Every claim in the text is
+     * checked, not just the first.
      */
     internal fun validateDiagonalClaim(text: String, request: MoveCoachRequest): String? {
-        val lower = text.lowercase()
-        val (sq1, sq2) = claimedOpenDiagonal(lower) ?: return null
         val uci = request.moveUci.lowercase()
         if (uci.length < 4) return null
         val from = parseSquare(uci, 0) ?: return null
         val to = parseSquare(uci, 2) ?: return null
-        val a = parseSquare(sq1, 0) ?: return null
-        val b = parseSquare(sq2, 0) ?: return null
-        val df = b.first - a.first
-        val dr = b.second - a.second
-        val absDf = if (df < 0) -df else df
-        val absDr = if (dr < 0) -dr else dr
-        if (df == 0 || absDf != absDr) return null
-        fun onDiagonal(sq: Pair<Int, Int>): Boolean =
-            df * (sq.second - a.second) == dr * (sq.first - a.first)
-        val leavesDiagonal = onDiagonal(from) && !onDiagonal(to)
-        val capturedOnIt = request.moveDisplay.contains("x") && onDiagonal(to)
-        if (leavesDiagonal || capturedOnIt) return null
-        return "unsupported claim: opens the $sq1-$sq2 diagonal"
+        val isCapture = request.moveDisplay.contains("x")
+        for (claim in claimedOpenDiagonals(text.lowercase())) {
+            val supported = claim.candidates.any { diagonal ->
+                val leavesDiagonal = diagonal.contains(from) && !diagonal.contains(to)
+                val capturedOnIt = isCapture && diagonal.contains(to)
+                leavesDiagonal || capturedOnIt
+            }
+            if (!supported) return "unsupported claim: opens the ${claim.label} diagonal"
+        }
+        return null
     }
+
+    /** A diagonal through [a] and [b] (0-based file, rank), which must share one. */
+    private class Diagonal(private val a: Pair<Int, Int>, private val b: Pair<Int, Int>) {
+        private val df = b.first - a.first
+        private val dr = b.second - a.second
+
+        val isDiagonal: Boolean
+            get() = df != 0 && (if (df < 0) -df else df) == (if (dr < 0) -dr else dr)
+
+        /** Whether [square] lies on the infinite line through [a] and [b]; on a board, the diagonal. */
+        fun contains(square: Pair<Int, Int>): Boolean =
+            df * (square.second - a.second) == dr * (square.first - a.first)
+    }
+
+    private class DiagonalClaim(val label: String, val candidates: List<Diagonal>)
 
     private fun parseSquare(text: String, offset: Int): Pair<Int, Int>? {
         if (offset + 1 >= text.length) return null
@@ -330,32 +345,52 @@ object MoveCoachResponseValidator {
 
     private val OPEN_CLAIM_PREFIXES = listOf("opens the ", "opens up the ", "opening the ", "opened the ")
 
-    private fun <T> findOpenClaim(lower: String, parse: (String) -> T?): T? {
+    /** The file letter in an "opens (up) the X-file" claim, or null when the text makes no such claim. */
+    private fun claimedOpenFile(lower: String): Char? {
         for (opener in OPEN_CLAIM_PREFIXES) {
             var index = lower.indexOf(opener)
             while (index >= 0) {
-                parse(lower.substring(index + opener.length))?.let { return it }
+                val rest = lower.substring(index + opener.length)
+                if (rest.length >= 6 && rest[0] in 'a'..'h' && rest.startsWith("${rest[0]}-file")) {
+                    return rest[0]
+                }
                 index = lower.indexOf(opener, index + 1)
             }
         }
         return null
     }
 
-    /** The file letter in an "opens (up) the X-file" claim, or null when the text makes no such claim. */
-    private fun claimedOpenFile(lower: String): Char? = findOpenClaim(lower) { rest ->
-        rest.takeIf { it.length >= 6 && it[0] in 'a'..'h' && it.startsWith("${it[0]}-file") }?.get(0)
-    }
+    private const val SQUARE = "([a-h][1-8])"
+    private const val DASH = """\s*(?:-|–|—|to)\s*"""
 
-    /** The endpoint squares in an "opens (up) the a1-h8 diagonal" claim, or null when absent. */
-    private fun claimedOpenDiagonal(lower: String): Pair<String, String>? = findOpenClaim(lower) { rest ->
-        if (rest.length >= 14 && rest[2] == '-' && rest.substring(5).startsWith(" diagonal")) {
-            val sq1 = rest.substring(0, 2)
-            val sq2 = rest.substring(3, 5)
-            if (parseSquare(sq1, 0) != null && parseSquare(sq2, 0) != null) sq1 to sq2 else null
-        } else {
-            null
-        }
-    }
+    /**
+     * "opens (up) the [long] a1-h8 diagonal", "opened the diagonal from f1 to a6", "opening the
+     * long diagonal". Same verbs as [OPEN_CLAIM_PREFIXES], plus "opens a"/"opens up a".
+     */
+    private val DIAGONAL_CLAIM = Regex(
+        """\b(?:opens|opened|opening)(?: up)? (?:the |a )?(?:long )?""" +
+            """(?:$SQUARE$DASH$SQUARE[- ]diagonal|diagonal (?:from )?$SQUARE$DASH$SQUARE|(long) diagonal)""",
+    )
+
+    private val LONG_DIAGONALS = listOf(
+        Diagonal(0 to 0, 7 to 7), // a1-h8
+        Diagonal(7 to 0, 0 to 7), // h1-a8
+    )
+
+    private fun claimedOpenDiagonals(lower: String): List<DiagonalClaim> =
+        DIAGONAL_CLAIM.findAll(lower).mapNotNull { match ->
+            val g = match.groupValues
+            when {
+                g[5] == "long" -> DiagonalClaim("long", LONG_DIAGONALS)
+                else -> {
+                    val (s1, s2) = if (g[1].isNotEmpty()) g[1] to g[2] else g[3] to g[4]
+                    val a = parseSquare(s1, 0) ?: return@mapNotNull null
+                    val b = parseSquare(s2, 0) ?: return@mapNotNull null
+                    // Two squares not sharing a diagonal are a typo or a different claim; leave it.
+                    Diagonal(a, b).takeIf { it.isDiagonal }?.let { DiagonalClaim("$s1-$s2", listOf(it)) }
+                }
+            }
+        }.toList()
 
     internal fun validatePieceType(text: String, request: MoveCoachRequest): String? {
         val allPieces = setOf("pawn", "pawns", "knight", "knights", "bishop", "bishops", "rook", "rooks", "queen", "queens", "king", "kings")
