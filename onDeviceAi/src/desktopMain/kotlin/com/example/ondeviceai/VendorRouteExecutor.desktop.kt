@@ -14,7 +14,6 @@ actual class VendorRouteExecutor : AiRouteExecutor {
             is VendorRoute.LiteRtLm -> error("Wasm route on Desktop")
             is VendorRoute.MlKitPrompt -> error("Android route on Desktop")
             is VendorRoute.AppleFoundationModels -> error("iOS route on Desktop")
-            is VendorRoute.CactusLocal -> error("Android route on Desktop")
         }
     }
 }

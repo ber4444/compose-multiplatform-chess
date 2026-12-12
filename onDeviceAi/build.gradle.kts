@@ -136,16 +136,7 @@ kotlin {
         }
 
         androidMain.dependencies {
-            // Cactus for on-device LLM inference.
-            // Replaces the earlier bundled LiteRT-LM path (too slow on Android:
-            // 557 MB model, 7-9s cold start, GPU compilation, streaming SIGSEGV
-            // at 0.13.1). Cactus uses its own hand-written ARM CPU kernels,
-            // offers small pre-packaged models (gemma3-270m ~200 MB, qwen3-0.6
-            // ~400 MB) with built-in HF download, and handles tokenization +
-            // KV cache + generation internally.
-            
-            // Phase 2 dependencies
-            implementation(project.dependencies.platform("com.google.firebase:firebase-bom:35.2.0"))
+            // ML Kit GenAI Prompt API (AICore): the runtime behind VendorRoute.MlKitPrompt, the only Android route.
             implementation(libs.genai.prompt)
         }
 

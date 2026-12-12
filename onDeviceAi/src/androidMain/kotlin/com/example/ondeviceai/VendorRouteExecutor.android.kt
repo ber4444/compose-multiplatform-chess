@@ -50,9 +50,6 @@ actual class VendorRouteExecutor : AiRouteExecutor {
             }
             is VendorRoute.AppleFoundationModels -> error("iOS route on Android")
             is VendorRoute.LiteRtLm -> error("Desktop/Wasm route on Android")
-            // The type stays in the published commonMain API — removing it would be a source break
-            // for the React Native consumer — but Android can no longer serve it.
-            is VendorRoute.CactusLocal -> null
         }
     }
 }

@@ -26,7 +26,7 @@ class RulesQaStateHolderTest {
                 lookupTool = { emptyList() },
                 contextProvider = {
                     AiContextSnapshot(
-                        availableLocalVendors = listOf(VendorRoute.CactusLocal()),
+                        availableLocalVendors = listOf(VendorRoute.MlKitPrompt()),
                         userSetting = AiUserSetting.OFFLINE_ONLY,
                     )
                 },
@@ -57,7 +57,7 @@ class RulesQaStateHolderTest {
                 lookupTool = { emptyList() },
                 contextProvider = {
                     AiContextSnapshot(
-                        availableLocalVendors = listOf(VendorRoute.CactusLocal()),
+                        availableLocalVendors = listOf(VendorRoute.MlKitPrompt()),
                         userSetting = AiUserSetting.OFFLINE_ONLY,
                     )
                 },
@@ -93,7 +93,7 @@ class RulesQaStateHolderTest {
                 lookupTool = { emptyList() },
                 contextProvider = {
                     AiContextSnapshot(
-                        availableLocalVendors = listOf(VendorRoute.CactusLocal()),
+                        availableLocalVendors = listOf(VendorRoute.MlKitPrompt()),
                         userSetting = AiUserSetting.OFFLINE_ONLY,
                     )
                 },
