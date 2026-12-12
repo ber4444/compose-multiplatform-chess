@@ -9,7 +9,7 @@ The chess app's evaluation suite is organized into four layers tailored to how t
 | **L1: Engine & Non-LLM ML** | Chess rules, Stockfish assessment accuracy, Maia-3 parity with PyTorch per rating band | `:chess-core`, `:perft-mcp`, `:app` (`MaiaEncoderTest`, `MaiaOnDeviceTest`) | Required (`android-tests.yml` + nightly `PerftDeepTest`) |
 | **L2: Routing, Retrieval & Grounding** | Policy/privacy invariants, BM25/book retrieval, prompt/validator grounding, diagnostics | `:evals`, `:ondeviceai`, `:server` | Required (`ai-coach-evals.yml` + `:evals:run`) |
 | **L3: On-Device & System Perf** | Startup/3D idle power, TTFT/complete latency, memory, thermal/foreground limits, server spend | `:macrobenchmark`, `bench/` (`BenchProbe`), `:server` (`SpendLedger` tests) | Manual physical-device benches + `:server:test` spend gates |
-| **L4: Product & Coaching Quality** | Readability/tone, semantic hallucination audits, blind preference vs. deterministic baseline, user-perceived latency & typed fallbacks | `:evals` (`FluencyScorer`, `scoreDeviceRun`, `exportAuditPack` / `scoreAudit`), human review | Scored in `:evals:run`; human audit gates attaching any LLM |
+| **L4: Product & Coaching Quality** | Readability/tone, semantic hallucination audits, blind preference vs. deterministic baseline, user-perceived latency & typed fallbacks | `:evals` (`FluencyScorer`, `scoreDeviceRun`, `exportAuditPack` / `scoreAudit`), Claude review | Scored in `:evals:run`; Claude's blind audit gates attaching any LLM |
 
 ---
 

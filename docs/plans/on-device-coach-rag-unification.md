@@ -292,14 +292,16 @@ fences unprompted.
 > copy. See `docs/benchmarks/on-device-ai/move-coach-benchmark-schema.md`.
 
 **RAG-4 — Chat re-scope.** The local Hint button shipped in #116. Assessment retrieval for game
-questions and Stockfish counterfactuals remain open. The cloud route already retrieves opening
+questions and Stockfish counterfactuals remain open
+([#233](https://github.com/ber4444/compose-multiplatform-chess/issues/233)). The cloud route already retrieves opening
 theory from the book position and SAN prefix.
 
-**RAG-5 — Habits + practice.** Habit aggregation, PGN backfill, and the player profile are in
-[open PR #136](https://github.com/ber4444/compose-multiplatform-chess/pull/136). Practice-position
-retrieval remains proposed.
+**RAG-5 — Habits + practice.** Habit aggregation, PGN backfill, and the player profile shipped in
+[#136](https://github.com/ber4444/compose-multiplatform-chess/pull/136). Practice-position
+retrieval is [#227](https://github.com/ber4444/compose-multiplatform-chess/issues/227).
 
-**RAG-6 (optional) — Offline chat.** Swap in a bundled BM25 retriever so chat works offline.
+**RAG-6 (optional) — Offline chat** ([#236](https://github.com/ber4444/compose-multiplatform-chess/issues/236)).
+Swap in a bundled BM25 retriever so chat works offline.
 `DefaultPositionChat` currently emits `FALLBACK_NO_CHAT_MODEL` for on-device routes, but that is a
 **policy** choice (`AiRoutePolicies.positionChat` is cloud-only), not an architectural limit — the
 server composer already takes passages as a parameter and does not care where they came from.

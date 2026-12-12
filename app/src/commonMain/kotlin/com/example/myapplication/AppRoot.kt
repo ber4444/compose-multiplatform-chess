@@ -115,7 +115,7 @@ fun AppRoot(
         if (aiAssistantsEnabled) ChatViewModel(createPositionChat()) else null
     }
     // Hoisted out of the RulesQaStateHolder construction below because a null answerer also means
-    // "this build cannot answer rules questions": desktop and JS return null. Wasm answers from the
+    // "this build cannot answer rules questions": JS returns null. Desktop and Wasm answer from the
     // bundled rulebook alone.
     val ruleLookupTool = remember { createBundledRuleLookupTool() }
     val rulesQaAnswerer = remember(ruleLookupTool) { defaultRulesQaAnswerer(ruleLookupTool) }
