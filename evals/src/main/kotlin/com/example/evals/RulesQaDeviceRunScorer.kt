@@ -1,10 +1,10 @@
 package com.example.evals
 
+import com.example.ondeviceai.RulesQaResponseValidator
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.nio.file.Files
 import java.nio.file.Path
-import kotlin.math.ceil
 
 @Serializable
 private data class RulesQaDeviceRow(
@@ -35,7 +35,15 @@ internal data class RulesQaDeviceRunReport(
     val rescued: Int,
     val withoutCitations: Int,
     val inventedCitations: List<String>,
+    /**
+     * Model answers today's [RulesQaResponseValidator] rejects as contradicting a passage they were
+     * given, with the rule. Re-validated here rather than read from the row, so a run recorded before
+     * the contradiction check existed still measures it — the November run's "factually wrong
+     * answers" column was a hand read.
+     */
+    val contradictions: List<String> = emptyList(),
     val fallbackReasons: Map<String, Int>,
+    val fallbackUiStates: Map<FallbackUiState, Int> = emptyMap(),
     val p95Ms: Long,
 ) {
     fun render(file: String): String = buildString {
@@ -49,7 +57,10 @@ internal data class RulesQaDeviceRunReport(
         appendLine("  missing tags:     $withoutCitations/$modelOutputs")
         appendLine("  invented tags:    ${inventedCitations.size}/$modelOutputs")
         inventedCitations.forEach { appendLine("    $it") }
+        appendLine("  contradictions:   ${contradictions.size}/$modelOutputs")
+        contradictions.forEach { appendLine("    $it") }
         appendLine("  fallback reasons: $fallbackReasons")
+        appendLine("  fallback states:  ${FallbackTaxonomy.render(fallbackUiStates)}")
         appendLine("  p95 turn latency: $p95Ms ms")
     }
 }
@@ -81,7 +92,16 @@ internal fun scoreRulesQaDeviceRun(path: Path): RulesQaDeviceRunReport {
         withoutCitations = outputs.count { it.citedPassageIds.isEmpty() },
         inventedCitations = outputs.filter { row -> row.citedPassageIds.any { it !in row.modelPassageIds } }
             .map { it.question },
+        contradictions = outputs.mapNotNull { row ->
+            val verdict = RulesQaResponseValidator.validate(row.modelAnswer.orEmpty(), row.modelPassageIds)
+            (verdict as? RulesQaResponseValidator.Result.Invalid)?.reason
+                ?.takeIf { it.startsWith("contradicts") }
+                ?.let { "${row.question} — $it" }
+        },
         fallbackReasons = rows.mapNotNull { it.fallbackReason }.groupingBy { it }.eachCount(),
-        p95Ms = elapsed[ceil(elapsed.size * 0.95).toInt() - 1],
+        // Every row with a reason: "Fallback" (the runner's kind for RulesQaResult.FellBack) and
+        // "Grounded" (the model's wording was refused and the passage shown instead) both record one.
+        fallbackUiStates = FallbackTaxonomy.countStates(rows.mapNotNull { it.fallbackReason }),
+        p95Ms = nearestRankPercentile(elapsed, 0.95) ?: 0L,
     )
 }

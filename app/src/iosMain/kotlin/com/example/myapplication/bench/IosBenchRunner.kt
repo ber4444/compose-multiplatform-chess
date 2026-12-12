@@ -5,7 +5,9 @@ import com.example.myapplication.EngineDifficulty
 import com.example.ondeviceai.DefaultAiCoachOrchestrator
 import com.example.ondeviceai.bench.BenchProbe
 import com.example.ondeviceai.VendorRouteExecutor
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.withContext
 import platform.Foundation.NSBundle
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileManager
@@ -49,7 +51,14 @@ suspend fun runIosBench(engine: ChessEngine?, iterations: Int) {
     writeFile(resultsFile, "")
 
     val goldenJson = NSString.stringWithContentsOfFile(goldenFile, encoding = NSUTF8StringEncoding, error = null)
-    val loaded = GoldenFixtures.load(goldenJson, engine, EngineDifficulty.HARD.thinkTimeMs)
+    // Off the main thread: StockfishChessEngine's searches block, so its runSearch returns nil on the
+    // main thread rather than hang it. This suspend function is entered from SwiftUI's `.task`, on
+    // the main thread, so assessing here made every evaluate() return nil at once: all 100 rows came
+    // back `factsPopulated:false` with `assessmentMs:0`, and only pre-assessed facts files ever gave
+    // an iOS run real facts. The app makes the same calls from Dispatchers.Default.
+    val loaded = withContext(Dispatchers.Default) {
+        GoldenFixtures.load(goldenJson, engine, EngineDifficulty.HARD.thinkTimeMs)
+    }
     if (loaded.isFallback) {
         println("IosBenchRunner: no golden set at $goldenFile — running the two built-in fixtures; do not score these for quality")
     }
@@ -74,6 +83,8 @@ suspend fun runIosBench(engine: ChessEngine?, iterations: Int) {
         var fallbackReason: String? = null
         var rawOutput: String? = null
         var tokens = 0
+        var routeStart = 0L
+        var routeDecided = 0L
 
         val probe = object : BenchProbe {
             override fun onInitStart() { initStart = nowEpochMillis() }
@@ -86,6 +97,8 @@ suspend fun runIosBench(engine: ChessEngine?, iterations: Int) {
                 fallback = true; fallbackReason = reason.description
             }
             override fun onRawOutput(text: String) { rawOutput = text }
+            override fun onRouteStart() { routeStart = nowEpochMillis() }
+            override fun onRouteDecided() { routeDecided = nowEpochMillis() }
         }
 
         probe.onInitStart()
@@ -133,7 +146,9 @@ suspend fun runIosBench(engine: ChessEngine?, iterations: Int) {
             fallbackTriggered = fallback,
             isEmulator = isEmulator,
             fallbackReason = fallbackReason,
-            rawOutput = rawOutput
+            rawOutput = rawOutput,
+            routeStartMs = routeStart,
+            routeDecidedMs = routeDecided,
         )
 
         appendToFile(resultsFile, GoldenFixtures.jsonLine(fixture, result) + "\n")

@@ -143,6 +143,12 @@ object RulesQaGrounding {
         }
 }
 
+/**
+ * Gates a Rules Q&A answer on length, provenance (an `[id]` citation or [MIN_SOURCE_OVERLAP] shared
+ * content words with a retrieved passage) and — since provenance alone let an answer cite a passage
+ * while contradicting it — on [RulesQaFactCheck]'s conservative contradiction table. Every rejection
+ * reason is a diagnostic; the orchestrator shows the retrieved passage instead ([RulesQaGrounding]).
+ */
 object RulesQaResponseValidator {
     const val MAX_OUTPUT_CHARS = 600
 
@@ -173,6 +179,12 @@ object RulesQaResponseValidator {
 
         // An explicit citation is still the strongest signal, and still accepted first: it names the
         // passage the model itself claims to have used, rather than one inferred from word overlap.
+        // Provenance is necessary, not sufficient: an answer can cite `promotion` and contradict it.
+        // Checked against every passage the model was given — see [RulesQaFactCheck].
+        RulesQaFactCheck.contradiction(trimmed, retrievedPassageIds)?.let { broken ->
+            return Result.Invalid("contradicts [${broken.passageId}]: ${broken.rule}")
+        }
+
         val cited = retrievedPassageIds.filter { id -> trimmed.contains("[$id]") }
         if (cited.isNotEmpty()) return Result.Valid(trimmed, cited.distinct())
 

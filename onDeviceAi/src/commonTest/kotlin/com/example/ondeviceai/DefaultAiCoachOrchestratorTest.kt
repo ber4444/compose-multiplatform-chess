@@ -1,5 +1,6 @@
 package com.example.ondeviceai
 
+import com.example.ondeviceai.bench.BenchProbe
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -184,6 +185,36 @@ class DefaultAiCoachOrchestratorTest {
         val gen = FakeTextGenerator(throwOnGenerate = RuntimeException("boom"))
         orchestrator(gen).explainMove(request)
         assertEquals(1, gen.releaseCount)
+    }
+
+    @Test
+    fun `bench probe brackets routing before generation`() = runTest {
+        // :evals:scoreDeviceRun reads routing time as routeDecided - routeStart and end-to-end time
+        // from routeStart, so the two marks must come before generation starts, in that order.
+        val events = mutableListOf<String>()
+        val probe = object : BenchProbe {
+            override fun onInitStart() { events += "initStart" }
+            override fun onInitEnd() { events += "initEnd" }
+            override fun onGenerateStart() { events += "generateStart" }
+            override fun onFirstToken() { if ("firstToken" !in events) events += "firstToken" }
+            override fun onGenerateComplete(tokenCount: Int) { events += "complete" }
+            override fun onFallback(reason: AiRoutePolicyDecider.FallbackReason) { events += "fallback" }
+            override fun onRouteStart() { events += "routeStart" }
+            override fun onRouteDecided() { events += "routeDecided" }
+        }
+        val orchestrator = DefaultAiCoachOrchestrator(
+            executor = FakeVendorRouteExecutor(FakeTextGenerator(response = "Nf3 develops a knight and supports the centre.")),
+            contextProvider = {
+                AiContextSnapshot(
+                    availableLocalVendors = listOf(VendorRoute.LiteRtLm()),
+                    isAppForegrounded = true,
+                    userSetting = AiUserSetting.OFFLINE_ONLY,
+                )
+            },
+            benchProbe = probe,
+        )
+        assertIs<MoveCoachResult.Success>(orchestrator.explainMove(request))
+        assertEquals(listOf("routeStart", "routeDecided", "generateStart"), events.take(3))
     }
 }
 

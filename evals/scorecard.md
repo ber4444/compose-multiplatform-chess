@@ -5,19 +5,30 @@
 
 > Candidate dataset: 100 total cases, 100 opening cases. Owner hand-review is still required before article publication.
 
-| Route | Cases | Grounding violation | Diag retrieval | Diag terminal | Diag corpus | Reading grade | Fluency violation | Retry | Fallback | Length violation | Collection |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| route-selection | 722 | 0.0% | — | — | — | — | 0.0% | 0.0% | 0.0% | 0.0% | automated |
-| book-retrieval | 100 | 0.0% | — | — | — | — | 0.0% | 0.0% | 0.0% | 0.0% | automated (ECO resolved from moves for all 100 cases) |
-| fake-generator | 100 | 0.0% | — | — | — | 5.2 | 0.0% | 0.0% | 0.0% | 0.0% | automated |
-| local-template | 100 | 0.0% | 0.0% | 0.0% | 0.0% | 12.4 | 0.0% | 0.0% | 0.0% | 0.0% | automated |
-| local-template-chat | 200 | 0.0% | 0.0% | 0.0% | 0.0% | 10.7 | 0.0% | 0.0% | 0.0% | 0.0% | automated |
-| deployed-cloud | — | — | — | — | — | — | — | — | — | — | optional (COACH_DEPLOYED_URL not set) |
-| local-llm-compose | — | — | — | — | — | — | — | — | — | — | optional (COACH_LLM_API_KEY or token prices not set) |
-| cactus-android | 10 | 0.0% | — | — | — | — | — | 0.0% | 0.0% | 0.0% | manual (Galaxy Z Fold3 + Pixel 10 Pro XL, gemma3-270m, 5 runs each, 2026-07-31 — was 60%/80% fallback until the JSON schema came out of the prompt; the model had been returning the schema's own placeholder strings as values) |
-| mlkit-aicore-full | 100 | 9.0% | — | — | — | — | 79.0% | 0.0% | 0.0% | 1.0% | manual (Pixel 10 Pro XL / Android 16, Gemini Nano (`nano-v3`) via ML Kit, one pass over the 100-case golden set, 2026-08-15 — init 444–734 ms, TTFT median 610 ms, complete median 4.4 s, no download. Grounding rejections: 7 × a causal clause about the engine's preferred move, which the facts never supply; 1 × unsupported claim; 1 × the player's own hanging piece credited to the opponent. Scored by `:evals:scoreDeviceRun`, which cross-checks every verdict against the device's own validator. Supersedes the n=10 `aicore-nano-fast` row, which used `preference = FAST` — the one variant this device does not provision) |
-| foundation-models-ios | 100 | 25.0% | — | — | — | — | 39.0% | 0.0% | 0.0% | 0.0% | manual (iPhone 17 Pro Simulator / iOS 26.5 on an Apple Silicon host, one pass over the same 100 cases with the facts assessed once on the Pixel and replayed, 2026-08-15 — complete median 650 ms, answer length median 68 chars. Grounding rejections: 19 × repeated the prompt's own baseline sentence; 3 × named a piece other than the one moved; 2 × restated without explaining; 1 × the player's own hanging piece credited to the opponent. Supersedes the n=1 row that recorded a single correct sentence about `e4`; across 100 positions that pattern does not hold) |
-| deterministic-coach | 100 | 28.0% | — | — | — | — | 0.0% | 0.0% | 0.0% | 0.0% | manual (The baseline both rows above are scored against, same 100 cases, 2026-08-15 — computed on-device in microseconds with no model and no download. **17 of its 28 rejections are `isEchoedPrompt` firing on the column against itself**: this line *is* the prompt's baseline sentence, so a rule written to catch copying cannot score the thing being copied. Discounting those it is ~11%. The remaining 11 are lines carrying no `CONCEPT_VOCAB` word, a real if small gap in `DeterministicCoach`) |
+## Evaluation layers
+
+| Layer | Scope | Suites & Commands | CI Gate |
+|---|---|---|---|
+| **L1: Engine & Non-LLM ML** | Legal moves, Stockfish MoveAssessor/MotifDetector, Maia-3 parity with PyTorch per rating band | `:chess-core:check`, `*Perft*`, `PerftDeepTest`, `MaiaEncoderTest`, `MaiaOnDeviceTest` | Required (`android-tests.yml` + nightly deep perft) |
+| **L2: Routing, Retrieval & Grounding** | AiRoutePolicyDecider invariants, BM25/book retrieval, prompt/validator grounding, diagnostics | `:evals:test`, `:evals:run`, `:server:test`, `:ondeviceai:check`, `:evals:scoreDeviceRun` | Required (`ai-coach-evals.yml` + `:evals:run`) |
+| **L3: On-Device & System Perf** | Startup/idle 3D power (Perfetto), TTFT/complete & end-to-end latency, native heap, thermal/ErrorCode 30, server RSS & SpendLedger | `:macrobenchmark:connectedBenchmarkReleaseAndroidTest`, `bench/run_android.sh`, `iosAppUITests`, `:server:test` | Manual device benches + `:server:test` spend/usage gates |
+| **L4: Product & Coaching Quality** | Readability/tone (`FluencyScorer`), Claude-audited semantic hallucination, blind preference vs. deterministic baseline, user-perceived latency & typed fallbacks | `:evals:run` (`FluencyScorer`), `:evals:scoreDeviceRun`, `EVAL_CALIBRATION=1`, `:evals:exportAuditPack` / `:evals:scoreAudit` (Claude review) | Scored in `:evals:run`; Claude's blind audit gates attaching any LLM |
+
+## Route scorecard
+
+| Route | Layer | Cases | Grounding violation | Diag retrieval | Diag terminal | Diag corpus | Reading grade | Fluency violation | Retry | Fallback | Length violation | Collection |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| route-selection | L2 | 722 | 0.0% | — | — | — | — | 0.0% | 0.0% | 0.0% | 0.0% | automated |
+| book-retrieval | L2 | 100 | 0.0% | — | — | — | — | 0.0% | 0.0% | 0.0% | 0.0% | automated (ECO resolved from moves for all 100 cases) |
+| fake-generator | L2 | 100 | 0.0% | — | — | — | 5.2 | 0.0% | 0.0% | 0.0% | 0.0% | automated |
+| local-template | L2 | 100 | 0.0% | 0.0% | 0.0% | 0.0% | 12.4 | 0.0% | 0.0% | 0.0% | 0.0% | automated |
+| local-template-chat | L2 | 200 | 0.0% | 0.0% | 0.0% | 0.0% | 10.7 | 0.0% | 0.0% | 0.0% | 0.0% | automated |
+| deployed-cloud | L4 | — | — | — | — | — | — | — | — | — | — | optional (COACH_DEPLOYED_URL not set) |
+| local-llm-compose | L4 | — | — | — | — | — | — | — | — | — | — | optional (COACH_LLM_API_KEY or token prices not set) |
+| cactus-android | L4 | 10 | 0.0% | — | — | — | — | — | 0.0% | 0.0% | 0.0% | manual (Galaxy Z Fold3 + Pixel 10 Pro XL, gemma3-270m, 5 runs each, 2026-07-31 — was 60%/80% fallback until the JSON schema came out of the prompt; the model had been returning the schema's own placeholder strings as values) |
+| mlkit-aicore-full | L4 | 100 | 9.0% | — | — | — | — | 79.0% | 0.0% | 0.0% | 1.0% | manual (Pixel 10 Pro XL / Android 16, Gemini Nano (`nano-v3`) via ML Kit, one pass over the 100-case golden set, 2026-08-15 — init 444–734 ms, TTFT median 610 ms, complete median 4.4 s, no download. Grounding rejections: 7 × a causal clause about the engine's preferred move, which the facts never supply; 1 × unsupported claim; 1 × the player's own hanging piece credited to the opponent. Scored by `:evals:scoreDeviceRun`, which cross-checks every verdict against the device's own validator. Supersedes the n=10 `aicore-nano-fast` row, which used `preference = FAST` — the one variant this device does not provision) |
+| foundation-models-ios | L4 | 100 | 25.0% | — | — | — | — | 39.0% | 0.0% | 0.0% | 0.0% | manual (iPhone 17 Pro Simulator / iOS 26.5 on an Apple Silicon host, one pass over the same 100 cases with the facts assessed once on the Pixel and replayed, 2026-08-15 — complete median 650 ms, answer length median 68 chars. Grounding rejections: 19 × repeated the prompt's own baseline sentence; 3 × named a piece other than the one moved; 2 × restated without explaining; 1 × the player's own hanging piece credited to the opponent. Supersedes the n=1 row that recorded a single correct sentence about `e4`; across 100 positions that pattern does not hold) |
+| deterministic-coach | L4 | 100 | 28.0% | — | — | — | — | 0.0% | 0.0% | 0.0% | 0.0% | manual (The baseline both rows above are scored against, same 100 cases, 2026-08-15 — computed on-device in microseconds with no model and no download. **17 of its 28 rejections are `isEchoedPrompt` firing on the column against itself**: this line *is* the prompt's baseline sentence, so a rule written to catch copying cannot score the thing being copied. Discounting those it is ~11%. The remaining 11 are lines carrying no `CONCEPT_VOCAB` word, a real if small gap in `DeterministicCoach`) |
 
 > ⚠️ **Not collected in this run** — these rows are absent, not clean:
 >

@@ -24,11 +24,13 @@ class DefaultAiCoachOrchestrator(
 ) : AiCoachOrchestrator {
 
     override fun explainMoveStreaming(request: MoveCoachRequest): Flow<MoveCoachEvent> = flow {
+        benchProbe.onRouteStart()
         val context = runCatching { contextProvider() }.getOrElse {
             emit(complete(MoveCoachResult.Failed("context snapshot failed: ${it.message}")))
             return@flow
         }
         val decision = AiRoutePolicyDecider.decide(request.policy, context)
+        benchProbe.onRouteDecided()
         when (decision) {
             is AiRoutePolicyDecider.Decision.RunOnDevice -> emit(runOnDevice(request, decision.route))
             is AiRoutePolicyDecider.Decision.RunCloud -> emit(complete(MoveCoachResult.Failed("Cloud route not supported in onDeviceAi orchestrator")))

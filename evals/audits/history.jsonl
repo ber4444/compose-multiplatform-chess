@@ -1,0 +1,1 @@
+{"recordedOn":"2026-12-12","surface":"move-coach","modelIdentifiers":["FoundationModels"],"baselineNames":["DeterministicCoach"],"source":"../build/bench/results.jsonl","reviewers":["claude-opus-5-5"],"reviewed":50,"modelWins":27,"baselineWins":10,"ties":13,"modelHallucinations":4,"baselineHallucinations":0,"verdict":"INCOMPLETE"}

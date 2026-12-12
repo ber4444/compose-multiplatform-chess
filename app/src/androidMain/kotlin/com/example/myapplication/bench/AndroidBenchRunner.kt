@@ -85,6 +85,8 @@ private suspend fun runBench(
         var fallbackReason: String? = null
         var rawOutput: String? = null
         var tokens = 0
+        var routeStart = 0L
+        var routeDecided = 0L
 
         val probe = object : BenchProbe {
             override fun onInitStart() { initStart = System.currentTimeMillis() }
@@ -98,6 +100,8 @@ private suspend fun runBench(
                 fallback = true; fallbackReason = reason.description
             }
             override fun onRawOutput(text: String) { rawOutput = text }
+            override fun onRouteStart() { routeStart = System.currentTimeMillis() }
+            override fun onRouteDecided() { routeDecided = System.currentTimeMillis() }
         }
         
         probe.onInitStart()
@@ -163,7 +167,9 @@ private suspend fun runBench(
             fallbackTriggered = fallback,
             isEmulator = isEmulator,
             fallbackReason = fallbackReason,
-            rawOutput = rawOutput
+            rawOutput = rawOutput,
+            routeStartMs = routeStart,
+            routeDecidedMs = routeDecided,
         )
 
         val jsonLine = GoldenFixtures.jsonLine(fixture, result)

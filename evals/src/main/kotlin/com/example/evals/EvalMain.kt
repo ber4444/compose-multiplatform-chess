@@ -101,6 +101,11 @@ fun main() {
         "Grounding/diagnostic violations detected: ${regressions.joinToString { "${it.route}=${it.groundingViolations}/${it.diagRetrievalViolations}/${it.diagTerminalViolations}/${it.diagCorpusViolations}" }}"
     }
 
+    val routingViolations = stats.firstOrNull { it.route == "route-selection" && it.available }?.fallbacks ?: 0
+    check(routingViolations == 0) {
+        "Layer 2 routing invariant violations detected: $routingViolations"
+    }
+
     val templateChat = stats.firstOrNull { it.route == "local-template-chat" }
     if (templateChat != null && templateChat.available) {
         check(templateChat.diagnosticsCollected > 0) {
@@ -350,13 +355,14 @@ private suspend fun evaluateFake(cases: List<GoldenCase>): RouteStats {
 private suspend fun evaluateOpeningRoute(
     name: String,
     cases: List<GoldenCase>,
+    layer: EvalLayer = EvalLayer.ROUTING_RETRIEVAL_GROUNDING,
     collection: CollectionMode = CollectionMode.AUTOMATED,
     score: (GoldenCase, OpeningExplainRequest, OpeningExplainResponse) -> OutputScore = { case, _, response ->
         EvalScorer.scoreOpening(case, response.text, passageText = openingConceptsPassage(case.expectedConcepts))
     },
     request: suspend (OpeningExplainRequest) -> OpeningExplainResponse,
 ): RouteStats {
-    val stats = RouteStats(route = name, collection = collection)
+    val stats = RouteStats(route = name, layer = layer, collection = collection)
     cases.forEach { case ->
         val openingRequest = case.toOpeningRequest()
         val response = request(openingRequest)
@@ -386,18 +392,35 @@ private fun OpeningExplainResponse.fellBack(): Boolean =
  * deterministic template composer neither retries nor falls back, so a violation here is a real
  * regression in the chat grounding path.
  */
+private data class StreamedChatTurn(
+    val events: List<ChatStreamEvent>,
+    val ttftMs: Long,
+    val completeMs: Long,
+    val tokenEvents: Int,
+    val timing: ChatStreamTiming,
+)
+
 private suspend fun evaluateChatRoute(
     name: String,
     transcripts: List<ChatTranscript>,
     client: HttpClient,
 ): RouteStats {
     val stats = RouteStats(route = name, collection = CollectionMode.AUTOMATED)
+    val ttftSamples = mutableListOf<Long>()
+    val completeSamples = mutableListOf<Long>()
+    val tokenCounts = mutableListOf<Int>()
+    val streamTimings = mutableListOf<ChatStreamTiming>()
     transcripts.forEach { transcript ->
         transcript.turns.forEachIndexed { turnIndex, turn ->
-            val events = streamChat(client, transcript.toRequest(turnIndex))
+            val streamed = streamChat(client, transcript.toRequest(turnIndex))
+            val events = streamed.events
             val text = events.accumulateTurnText()
             val diagEvent = events.lastOrNull { it.type == ChatStreamEvent.TYPE_DIAGNOSTICS }
             val diagnosticScore = diagEvent?.diagnostics?.let { EvalScorer.scoreDiagnostics(transcript.case.eco, it) }
+            ttftSamples += streamed.ttftMs
+            completeSamples += streamed.completeMs
+            tokenCounts += streamed.tokenEvents
+            streamTimings += streamed.timing
             stats.record(
                 EvalScorer.scoreChat(turn, text),
                 retried = false,
@@ -406,13 +429,42 @@ private suspend fun evaluateChatRoute(
             )
         }
     }
+    writeChatTimingSummary(name, ttftSamples, completeSamples, tokenCounts, streamTimings)
     return stats
 }
 
-/** Streams one chat turn over the in-process server, collecting the SSE [ChatStreamEvent]s. */
-private suspend fun streamChat(client: HttpClient, request: PositionChatRequest): List<ChatStreamEvent> {
+private fun writeChatTimingSummary(
+    route: String,
+    ttftSamples: List<Long>,
+    completeSamples: List<Long>,
+    tokenCounts: List<Int>,
+    streamTimings: List<ChatStreamTiming>,
+) {
+    if (ttftSamples.isEmpty()) return
+    val sortedTtft = ttftSamples.sorted()
+    val sortedComplete = completeSamples.sorted()
+    val sortedTokens = tokenCounts.sorted()
+    val summary = buildString {
+        appendLine("route=$route turns=${ttftSamples.size}")
+        appendLine("ttft_ms p50=${nearestRankPercentile(sortedTtft, 0.50)} p95=${nearestRankPercentile(sortedTtft, 0.95)}")
+        appendLine("complete_ms p50=${nearestRankPercentile(sortedComplete, 0.50)} p95=${nearestRankPercentile(sortedComplete, 0.95)}")
+        // Nearest-rank like the two lines above; `sorted[size / 2]` picked the upper median, so the
+        // three p50s in this file were computed two different ways.
+        val tokenP50 = nearestRankPercentile(sortedTokens.map { it.toLong() }, 0.50)
+        appendLine("token_events min=${sortedTokens.first()} p50=$tokenP50 max=${sortedTokens.last()}")
+        ChatStreamTiming.summaryLines(streamTimings).forEach { appendLine(it) }
+    }
+    java.io.File("build/$route-timings.txt").apply { parentFile?.mkdirs() }.writeText(summary)
+}
+
+/** Streams one chat turn over the in-process server, collecting the SSE [ChatStreamEvent]s and timing. */
+private suspend fun streamChat(client: HttpClient, request: PositionChatRequest): StreamedChatTurn {
     val events = mutableListOf<ChatStreamEvent>()
     val json = Json { ignoreUnknownKeys = true }
+    val startNs = System.nanoTime()
+    var firstTokenNs: Long? = null
+    var tokenEvents = 0
+    val tokenArrivalNs = mutableListOf<Long>()
     client.preparePost("/v1/positions/chat/stream") {
         contentType(ContentType.Application.Json)
         setBody(request)
@@ -426,6 +478,14 @@ private suspend fun streamChat(client: HttpClient, request: PositionChatRequest)
             if (payload.isEmpty()) continue
             val event = runCatching { json.decodeFromString(ChatStreamEvent.serializer(), payload) }.getOrNull()
                 ?: continue
+            if (event.type == ChatStreamEvent.TYPE_TOKEN) {
+                tokenEvents++
+                val now = System.nanoTime()
+                tokenArrivalNs += now
+                if (firstTokenNs == null) firstTokenNs = now
+            } else if (firstTokenNs == null && (event.type == ChatStreamEvent.TYPE_FALLBACK || event.type == ChatStreamEvent.TYPE_DONE)) {
+                firstTokenNs = System.nanoTime()
+            }
             events.add(event)
             if (event.type == ChatStreamEvent.TYPE_DONE ||
                 event.type == ChatStreamEvent.TYPE_FALLBACK ||
@@ -433,13 +493,23 @@ private suspend fun streamChat(client: HttpClient, request: PositionChatRequest)
             ) break
         }
     }
-    return events
+    val endNs = System.nanoTime()
+    val ttftMs = ((firstTokenNs ?: endNs) - startNs) / 1_000_000L
+    val completeMs = (endNs - startNs) / 1_000_000L
+    return StreamedChatTurn(
+        events = events,
+        ttftMs = ttftMs.coerceAtLeast(0L),
+        completeMs = completeMs.coerceAtLeast(0L),
+        tokenEvents = tokenEvents,
+        timing = ChatStreamTiming.of(tokenArrivalNs),
+    )
 }
 
 private suspend fun evaluateDeployed(cases: List<GoldenCase>): RouteStats {
     val baseUrl = System.getenv("COACH_DEPLOYED_URL")?.trim()?.trimEnd('/')
         ?: return RouteStats(
             route = "deployed-cloud",
+            layer = EvalLayer.PRODUCT_QUALITY,
             collection = CollectionMode.OPTIONAL,
             available = false,
             note = "COACH_DEPLOYED_URL not set",
@@ -468,6 +538,7 @@ private suspend fun evaluateDeployed(cases: List<GoldenCase>): RouteStats {
         evaluateOpeningRoute(
             name = "deployed-cloud",
             cases = cases,
+            layer = EvalLayer.PRODUCT_QUALITY,
             collection = CollectionMode.OPTIONAL,
             // The live corpus decides what comes back, and the response says what that was. Score
             // against it: the fixture passage states concepts the live corpus does not.
@@ -517,6 +588,7 @@ private suspend fun evaluateDeployed(cases: List<GoldenCase>): RouteStats {
     } catch (exception: Exception) {
         RouteStats(
             route = "deployed-cloud",
+            layer = EvalLayer.PRODUCT_QUALITY,
             collection = CollectionMode.OPTIONAL,
             available = false,
             note = "unreachable: ${exception::class.simpleName}",
@@ -556,6 +628,7 @@ private suspend fun evaluateLlmComposed(cases: List<GoldenCase>): RouteStats {
     if (composer !is LlmComposer) {
         return RouteStats(
             route = "local-llm-compose",
+            layer = EvalLayer.PRODUCT_QUALITY,
             collection = CollectionMode.OPTIONAL,
             available = false,
             note = "COACH_LLM_API_KEY or token prices not set",
@@ -571,7 +644,11 @@ private suspend fun evaluateLlmComposed(cases: List<GoldenCase>): RouteStats {
                 "model=${environment["COACH_LLM_MODEL"]} url=${environment["COACH_LLM_API_URL"]}",
         )
     }
-    val stats = RouteStats(route = "local-llm-compose", collection = CollectionMode.OPTIONAL)
+    val stats = RouteStats(
+        route = "local-llm-compose",
+        layer = EvalLayer.PRODUCT_QUALITY,
+        collection = CollectionMode.OPTIONAL,
+    )
     val (_, passagesByCase) = caseSpecificRetrieval(cases)
     val composedByCase = mapCasesConcurrently(cases) { case ->
         // LlmComposer.compose() does a blocking java.net.http.HttpClient.send() to a real LLM
@@ -600,6 +677,27 @@ private suspend fun evaluateLlmComposed(cases: List<GoldenCase>): RouteStats {
             diagnosticScore = null // Local LLM compose skips the HTTP layer
         )
     }
+    // Blind-audit input (Layer 4): each accepted LLM answer beside what TemplateComposer writes
+    // from the same passages — the text the product shows without a provider. Feed it to
+    // `./gradlew :evals:exportAuditPack -Psurface=pairs -Pfile=build/audit-input/local-llm-compose-pairs.jsonl`.
+    val template = TemplateComposer()
+    AuditCandidates.writePairsFile(
+        composedByCase.filter { (_, composed) -> composed.composerId == LlmComposer.ID }.map { (case, composed) ->
+            AuditCandidate(
+                caseId = case.id,
+                surface = "opening-explainer",
+                modelText = composed.text,
+                baselineText = template.compose(case.toOpeningRequest(), passagesByCase[case.id].orEmpty()).text,
+                baselineName = "TemplateComposer",
+                modelIdentifier = environment["COACH_LLM_MODEL"].orEmpty(),
+                context = buildMap {
+                    case.eco?.let { put("eco", it) }
+                    put("moves", case.movesSan.joinToString(" "))
+                },
+            )
+        },
+        Path.of("build/audit-input/local-llm-compose-pairs.jsonl"),
+    )
     // Same reason: the attempt log is sorted back into case order so two runs of the same build
     // produce a diffable file.
     val caseOrder = cases.withIndex().associate { (index, case) -> case.id to index }
@@ -797,6 +895,7 @@ data class RouteStats(
     val route: String,
     val collection: CollectionMode,
     val available: Boolean = true,
+    val layer: EvalLayer = EvalLayer.ROUTING_RETRIEVAL_GROUNDING,
     // var, not val: the LLM route can only explain its fallback rate after the run.
     var note: String = "",
     var cases: Int = 0,
@@ -865,12 +964,16 @@ object ScorecardWriter {
         appendLine()
         appendLine("> Candidate dataset: $totalCases total cases, $openingCases opening cases. Owner hand-review is still required before article publication.")
         appendLine()
-        appendLine("| Route | Cases | Grounding violation | Diag retrieval | Diag terminal | Diag corpus | Reading grade | Fluency violation | Retry | Fallback | Length violation | Collection |")
-        appendLine("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|")
+        appendLine(EvalLayer.renderOverviewTable())
+        appendLine()
+        appendLine("## Route scorecard")
+        appendLine()
+        appendLine("| Route | Layer | Cases | Grounding violation | Diag retrieval | Diag terminal | Diag corpus | Reading grade | Fluency violation | Retry | Fallback | Length violation | Collection |")
+        appendLine("|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|")
         stats.forEach { stat ->
             if (stat.available) {
                 appendLine(
-                    "| ${stat.route} | ${stat.cases} | ${percent(stat.groundingViolations, stat.cases)} | " +
+                    "| ${stat.route} | ${stat.layer.code} | ${stat.cases} | ${percent(stat.groundingViolations, stat.cases)} | " +
                         // "—", not "0.0%", when the row never collected a diagnostic. A row that was
                         // not measured must not read as a clean row — the same rule the absent-row
                         // banner already applies at row granularity, applied at column granularity.
@@ -892,7 +995,7 @@ object ScorecardWriter {
                         "${stat.collection.name.lowercase()}${stat.note.takeIf(String::isNotBlank)?.let { " ($it)" }.orEmpty()} |",
                 )
             } else {
-                appendLine("| ${stat.route} | — | — | — | — | — | — | — | — | — | — | ${stat.collection.name.lowercase()} (${stat.note}) |")
+                appendLine("| ${stat.route} | ${stat.layer.code} | — | — | — | — | — | — | — | — | — | — | ${stat.collection.name.lowercase()} (${stat.note}) |")
             }
         }
         MANUAL_ROWS.forEach { appendLine(it.render()) }
@@ -958,9 +1061,10 @@ object ScorecardWriter {
         val note: String,
         val fluencyViolation: String = "—",
         val readingGrade: String = "—",
+        val layer: EvalLayer = EvalLayer.PRODUCT_QUALITY,
     ) {
         fun render(): String =
-            "| $route | $cases | $groundingViolation | — | — | — | $readingGrade | $fluencyViolation | " +
+            "| $route | ${layer.code} | $cases | $groundingViolation | — | — | — | $readingGrade | $fluencyViolation | " +
                 "$retry | $fallback | $lengthViolation | manual ($note) |"
     }
 
