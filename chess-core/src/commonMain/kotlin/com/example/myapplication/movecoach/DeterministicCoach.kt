@@ -6,6 +6,7 @@ import com.example.myapplication.MoveClass
 import com.example.myapplication.MotifDetector
 import com.example.myapplication.Set
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 object DeterministicCoach {
 
@@ -180,7 +181,7 @@ object DeterministicCoach {
             ?: run {
                 val winLost = assessment.winPercentLost(playerSide)
                 if (winLost >= 1.0) {
-                    "It drops your winning chances by ${winLost.toInt()}%."
+                    "It drops your winning chances by ${winLost.roundToInt()}%."
                 } else {
                     "It is a solid, positional move."
                 }
