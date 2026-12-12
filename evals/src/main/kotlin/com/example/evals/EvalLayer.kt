@@ -20,7 +20,7 @@ enum class EvalLayer(
     ENGINE_AND_ML(
         code = "L1",
         title = "Engine & Non-LLM ML",
-        scope = "Legal moves, Stockfish MoveAssessor/MotifDetector, Maia-3 parity & rating-band calibration",
+        scope = "Legal moves, Stockfish MoveAssessor/MotifDetector, Maia-3 parity with PyTorch per rating band",
         suitesAndCommands = "`:chess-core:check`, `*Perft*`, `PerftDeepTest`, `MaiaEncoderTest`, `MaiaOnDeviceTest`",
         ciGate = "Required (`android-tests.yml` + nightly deep perft)",
     ),
@@ -34,7 +34,7 @@ enum class EvalLayer(
     ON_DEVICE_PERFORMANCE(
         code = "L3",
         title = "On-Device & System Perf",
-        scope = "Startup/idle 3D power (Perfetto), TTFT/complete latency, native heap, thermal/ErrorCode 30, server RSS & SpendLedger",
+        scope = "Startup/idle 3D power (Perfetto), TTFT/complete & end-to-end latency, native heap, thermal/ErrorCode 30, server RSS & SpendLedger",
         suitesAndCommands = "`:macrobenchmark:connectedBenchmarkReleaseAndroidTest`, `bench/run_android.sh`, `iosAppUITests`, `:server:test`",
         ciGate = "Manual device benches + `:server:test` spend/usage gates",
     ),
@@ -42,7 +42,7 @@ enum class EvalLayer(
         code = "L4",
         title = "Product & Coaching Quality",
         scope = "Readability/tone (`FluencyScorer`), hand-audited semantic hallucination, blind preference vs. deterministic baseline, user-perceived latency & typed fallbacks",
-        suitesAndCommands = "`:evals:run` (`FluencyScorer`), `:evals:scoreDeviceRun`, `EVAL_CALIBRATION=1`, human hand-review",
+        suitesAndCommands = "`:evals:run` (`FluencyScorer`), `:evals:scoreDeviceRun`, `EVAL_CALIBRATION=1`, `:evals:exportAuditPack` / `:evals:scoreAudit` (human review)",
         ciGate = "Scored in `:evals:run`; human audit gates attaching any LLM",
     );
 
