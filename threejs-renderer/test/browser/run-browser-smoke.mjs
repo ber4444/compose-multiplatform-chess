@@ -17,6 +17,7 @@ const types = {
 }
 
 const server = createServer(async (req, res) => {
+  if (req.url === '/favicon.ico') { res.writeHead(204).end(); return }
   const path = normalize(join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname)))
   if (!path.startsWith(root.endsWith(sep) ? root : root + sep)) { res.writeHead(403).end(); return }
   try {

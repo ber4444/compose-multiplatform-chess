@@ -112,9 +112,12 @@ export function createChess3DRenderer(options = {}) {
     },
 
     async init(canvas, context, w, h) {
+      if (initialized || disposed) {
+        // A caller mistake, not a renderer failure: the instance keeps working as before.
+        console.warn(`[chess3d] init() ignored: the renderer is already ${disposed ? 'disposed' : 'initialized'}; create a new instance`)
+        return false
+      }
       try {
-        if (disposed) throw new Error('renderer has been disposed')
-        if (initialized) throw new Error('init() may only be called once per instance; create a new renderer instead')
         if (!canvas || !context || !(w > 0) || !(h > 0)) throw new Error('invalid canvas, context, or dimensions')
         initialized = true
         canvasElement = canvas
@@ -377,9 +380,10 @@ export function createChess3DRenderer(options = {}) {
     lost = false
     if (disposed || !renderer) return
     renderer.resetState()
-    const old = scene.environment
+    // The old environment map and pipeline targets belonged to the lost context. Drop them without
+    // dispose(): their GL handles are already gone, and deleting them raises INVALID_OPERATION.
     scene.environment = iblSource ? prefilter(iblSource) : roomEnvironment()
-    old?.dispose()
+    composer = null
     lastScene = null
     buildPipeline()
     options.onContextRestored?.()

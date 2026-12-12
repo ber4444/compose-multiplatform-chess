@@ -75,7 +75,8 @@ export interface Chess3DRenderer {
   readonly capabilities: Chess3DCapabilities
   /**
    * Initialize with the host's canvas, existing WebGL2 context, and pixel dimensions.
-   * Resolves false on failure (see lastError). May be called once per instance.
+   * Resolves false on failure (see lastError). May be called once per instance; a second call is
+   * ignored and resolves false.
    */
   init(canvas: HTMLCanvasElement | OffscreenCanvas, context: WebGL2RenderingContext, width: number, height: number): Promise<boolean>
   /** Set compact Board3DScene.encode() data (scene contract v1). Identical strings are skipped. */

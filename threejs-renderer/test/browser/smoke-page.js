@@ -94,6 +94,7 @@ for (const q of ['performance', 'minimal']) {
 {
   // A second init on the same instance is refused rather than leaking a second scene.
   check('init twice is refused', !(await main.renderer.init(main.canvas, main.gl, 256, 256)))
+  check('a refused init leaves the renderer working', main.renderer.ready && main.renderer.lastError === null)
 }
 
 {
