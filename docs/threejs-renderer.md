@@ -30,6 +30,7 @@ Checked against the pinned Three.js 0.169.0 source.
 - The last scene and camera are held by the scene graph, so the first frame after restore shows the same board.
 - Three.js's old geometry, texture and binding-state managers leave a `dispose` listener on every object they uploaded. Run later, each deletes a buffer, vertex array, texture or framebuffer of the lost context, which WebGL rejects with `INVALID_OPERATION: delete: object does not belong to this context`. The rebuild frame removes those listeners from the renderer's own geometries, materials, textures and present target before anything is uploaded again. The post-processing passes all draw one fullscreen triangle that Three.js shares across the page, so for that one the renderer records the listeners its own frames added and removes only those (#221).
 - The browser smoke test forces a loss and restore with `WEBGL_lose_context` and checks that the restored board is still lit.
+- In the Compose web app this restore path never runs. Compose's Skia shares the context and cannot recover it (CMP-10898), so the app reloads the page on `webglcontextlost` and resumes the autosaved game (`app/src/wasmJsMain/.../WebGlContextLoss.kt`). The path matters to a host that can redraw its own content after a restore.
 
 ## Asset conventions
 

@@ -25,7 +25,15 @@ import co.touchlab.kermit.Logger
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
     document.title = "Chess"
-    ComposeViewport("ComposeTarget") {
+    ComposeViewport(COMPOSE_TARGET_ID) {
+        // A lost WebGL context leaves Compose's canvas blank for good (CMP-10898), so the page
+        // reloads and resumes from the autosave below. Installed from inside the content because
+        // ComposeViewport builds the shadow root holding its canvas asynchronously.
+        DisposableEffect(Unit) {
+            val stopListening = document.getElementById(COMPOSE_TARGET_ID)
+                ?.let(::installWebGlContextLossRecovery)
+            onDispose { stopListening?.invoke() }
+        }
         // One Settings backing store shared by AppSettings and the autosave store (Phase 2).
         val settings = remember { createSettings("chess") }
         val currentGameStore = remember { CurrentGameStore(settings) }
@@ -97,6 +105,9 @@ fun main() {
         )
     }
 }
+
+/** The element in `index.html` that `ComposeViewport` renders into. */
+private const val COMPOSE_TARGET_ID = "ComposeTarget"
 
 /** `?coach=1` on the page URL opts in to the on-device coach. */
 private fun isCoachEnabled(): Boolean =
