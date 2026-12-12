@@ -47,10 +47,66 @@ function stats(gl, fb, w, h) {
   return { mean, std: Math.sqrt(Math.max(0, sumSq / n - mean * mean)) }
 }
 
+// Share of the centred size×size window with a strong red or blue cast: one channel more than 90
+// above the mean of the other two. Marble, frame and sky reflections stay well below that; the
+// highlight colours do not.
+function centreTintShare(gl, w, h, size) {
+  const x0 = Math.floor((w - size) / 2), y0 = Math.floor((h - size) / 2)
+  const pixels = new Uint8Array(size * size * 4)
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+  gl.readPixels(x0, y0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+  let tinted = 0
+  for (let i = 0; i < pixels.length; i += 4) {
+    const [r, g, b] = [pixels[i], pixels[i + 1], pixels[i + 2]]
+    if (Math.max(r - (g + b) / 2, b - (r + g) / 2) > 90) tinted++
+  }
+  return tinted / (size * size)
+}
+
+// GL calls that change state. init() must make none: Compose's Skia shares the context and resets
+// its state cache only after its own render block, so it draws its next frame on whatever init()
+// left bound (it logged INVALID_OPERATION when init() still ran the PMREM prefilter).
+const STATE_CHANGING_GL_CALLS = [
+  'activeTexture', 'bindBuffer', 'bindFramebuffer', 'bindRenderbuffer', 'bindTexture', 'bindVertexArray',
+  'blendEquation', 'blendEquationSeparate', 'blendFunc', 'blendFuncSeparate', 'bufferData', 'bufferSubData',
+  'clear', 'clearColor', 'clearDepth', 'colorMask', 'cullFace', 'depthFunc', 'depthMask', 'disable',
+  'drawArrays', 'drawBuffers', 'drawElements', 'enable', 'enableVertexAttribArray', 'framebufferTexture2D',
+  'frontFace', 'pixelStorei', 'scissor', 'stencilFunc', 'stencilMask', 'stencilOp', 'texImage2D',
+  'texImage3D', 'texParameteri', 'texStorage2D', 'useProgram', 'vertexAttribPointer', 'viewport',
+]
+
+// Records state-changing calls on this context until the returned function is called.
+function recordStateChanges(gl) {
+  const calls = []
+  for (const name of STATE_CHANGING_GL_CALLS) {
+    const original = gl[name]
+    gl[name] = function (...args) { calls.push(name); return original.apply(this, args) }
+  }
+  return () => {
+    for (const name of STATE_CHANGING_GL_CALLS) delete gl[name]
+    return calls
+  }
+}
+
+// A framebuffer the host owns, like the one Compose's rememberWebGLRenderTarget hands the renderer.
+function makeHostFramebuffer(gl, w, h) {
+  const tex = gl.createTexture()
+  gl.bindTexture(gl.TEXTURE_2D, tex)
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h)
+  const depth = gl.createRenderbuffer()
+  gl.bindRenderbuffer(gl.RENDERBUFFER, depth)
+  gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH24_STENCIL8, w, h)
+  const fb = gl.createFramebuffer()
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb)
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0)
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, depth)
+  return { fb, release() { gl.deleteFramebuffer(fb); gl.deleteRenderbuffer(depth); gl.deleteTexture(tex) } }
+}
+
 const looksLikeABoard = s => s.mean > 12 && s.std > 6
 const fmt = s => `mean ${s.mean.toFixed(1)}, std ${s.std.toFixed(1)}`
 
-async function makeRenderer(quality, w = 256, h = 256) {
+async function makeRenderer(quality, w = 256, h = 256, label = quality) {
   const { canvas, gl } = makeCanvas(w, h)
   const counters = { invalidations: 0, restored: 0 }
   const renderer = createChess3DRenderer({
@@ -60,8 +116,11 @@ async function makeRenderer(quality, w = 256, h = 256) {
     onInvalidate: () => counters.invalidations++,
     onContextRestored: () => counters.restored++,
   })
+  const stopRecording = recordStateChanges(gl)
   const ok = await renderer.init(canvas, gl, w, h)
-  check(`${quality}: init`, ok, renderer.lastError ?? '')
+  const calls = stopRecording()
+  check(`${label}: init`, ok, renderer.lastError ?? '')
+  check(`${label}: init() changes no GL state`, calls.length === 0, [...new Set(calls)].join(', '))
   // The skybox loads after init and asks for a frame; wait so every measurement sees it.
   await waitFor(() => counters.invalidations > 0, 15000)
   renderer.setScene(SCENE)
@@ -98,19 +157,22 @@ for (const q of ['performance', 'minimal']) {
 }
 
 {
+  // chess.glb carries the four highlight template quads the Filament backends instance, all at the
+  // board's centre. Left visible, they drew a red and white patch across d4-e5 on every frame.
+  const { gl, renderer } = main
+  renderer.setScene('')   // no pieces, no highlights
+  renderer.render()
+  const share = centreTintShare(gl, 256, 256, 32)
+  check('no highlight template at the board centre', share < 0.02, `${(share * 100).toFixed(1)}% of centre pixels tinted`)
+  renderer.setScene(SCENE)
+}
+
+{
   // Host-owned framebuffer smaller than the canvas, as Compose's rememberWebGLRenderTarget gives.
   const { gl, renderer, canvas } = main
   const w = 128, h = 96
-  const tex = gl.createTexture()
-  gl.bindTexture(gl.TEXTURE_2D, tex)
-  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h)
-  const depth = gl.createRenderbuffer()
-  gl.bindRenderbuffer(gl.RENDERBUFFER, depth)
-  gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH24_STENCIL8, w, h)
-  const fb = gl.createFramebuffer()
-  gl.bindFramebuffer(gl.FRAMEBUFFER, fb)
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0)
-  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, depth)
+  const host = makeHostFramebuffer(gl, w, h)
+  const fb = host.fb
   // Dirty state the way another renderer might leave it.
   gl.enable(gl.BLEND)
   gl.enable(gl.SCISSOR_TEST)
@@ -127,7 +189,23 @@ for (const q of ['performance', 'minimal']) {
   check('canvas size untouched by resize', canvas.width === 256 && canvas.height === 256, `${canvas.width}x${canvas.height}`)
   const s = stats(gl, fb, w, h)
   check('draws a board into the host framebuffer', looksLikeABoard(s), fmt(s))
-  gl.deleteFramebuffer(fb); gl.deleteRenderbuffer(depth); gl.deleteTexture(tex)
+  host.release()
+}
+
+{
+  // Compose's very first frame goes into its own framebuffer. setSize() disposes a target whose
+  // size changes, and Three.js deletes the framebuffer of any target it set up itself. If it set up
+  // presentTarget, which carries the host's framebuffer, a resize deleted Compose's framebuffer and
+  // the board vanished on every window resize. Needs a fresh instance: Three.js drops that dispose
+  // listener after the first dispose.
+  const r = await makeRenderer('minimal', 128, 96, 'host first frame')
+  const host = makeHostFramebuffer(r.gl, 128, 96)
+  r.renderer.renderInto(host.fb)
+  r.renderer.resize(160, 96)
+  check('resize leaves the host framebuffer alive', r.gl.isFramebuffer(host.fb))
+  host.release()
+  r.renderer.dispose()
+  r.canvas.remove()
 }
 
 {

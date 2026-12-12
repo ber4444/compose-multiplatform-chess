@@ -17,17 +17,22 @@
 
 Checked against the pinned Three.js 0.169.0 source.
 
+- **Only frames change GL state.** `init()` only queries the context (capabilities, anisotropy) and downloads assets. The first `renderInto()` builds the `WebGLRenderer`, prefilters the PMREM environment map and builds the post-processing chain, and a context restore leaves the same rebuild to the next frame. Compose's Skia shares the context and resets its state cache only after its `render {}` block, so GL work anywhere else left it drawing on state it no longer owned: `init()` used to run the PMREM prefilter, and Chrome logged `INVALID_OPERATION` from Skia's next frame on most loads. The `WebGLRenderer` constructor also binds textures and turns on depth testing and face culling. The smoke test records every state-changing call during `init()` and expects none.
 - **On entry** `renderInto(fb)` assumes nothing. It calls `renderer.resetState()`, which drops Three.js's cached GL state, so state changed by Skia or other host code is not trusted.
-- **Framebuffer** The composer's last pass draws to Three.js's "screen" target. A wrapper maps that to an internal `presentTarget`, and `setRenderTargetFramebuffer(presentTarget, fb)` makes Three.js bind the host's framebuffer for it, with the viewport taken from `presentTarget`'s size. That size is the one passed to `init()`/`resize()`, so the host framebuffer must be at least that big.
+- **Framebuffer** The composer's last pass draws to Three.js's "screen" target. A wrapper maps that to an internal `presentTarget`, and `setRenderTargetFramebuffer(presentTarget, fb)` makes Three.js bind the host's framebuffer for it, with the viewport taken from `presentTarget`'s size. That size is the one passed to `init()`/`resize()`, so the host framebuffer must be at least that big. The wrapper maps "screen" only while the composer draws. Anything else that ends with `setRenderTarget(null)` (PMREM does) would otherwise make Three.js set `presentTarget` up as its own target, and Three.js deletes the framebuffer of such a target when it is disposed, which `setSize()` does on every size change. That was the host's framebuffer: the Compose board vanished on the first window resize.
 - **On exit** the context is in WebGL's default state: `resetState()` again (no program; blending, depth and scissor tests off; default masks and viewport), the pixel-store flags Three.js sets for texture uploads reset (`UNPACK_FLIP_Y`, `UNPACK_PREMULTIPLY_ALPHA`, alignments, WebGL2 row and skip settings), no vertex array bound, and `FRAMEBUFFER` bound to `fb`. Texture-unit bindings are not restored.
 - **Compose** `rememberWebGLRenderTarget` (Compose Multiplatform 1.13, experimental) binds its framebuffer before the `render {}` block and calls Skia's `DirectContext.resetAll()` after it. Leaving its framebuffer bound and the rest at defaults is what that block expects.
 
 ## Context loss
 
 - On `webglcontextlost` the renderer marks itself lost and `renderInto()` is a no-op.
-- On `webglcontextrestored` Three.js's own listener (registered first) rebuilds its GL tables, so geometry and image textures upload again on next use. GPU-generated content does not come back, so the renderer rebuilds the PMREM environment map from the HDR it kept, rebuilds the post-processing chain, re-arms the GL error check and calls `onContextRestored` and `onInvalidate`.
+- On `webglcontextrestored` Three.js's own listener rebuilds its GL tables, so geometry and image textures upload again on next use. GPU-generated content does not come back. The renderer drops the old environment map and post-processing chain and calls `onContextRestored` and `onInvalidate`; the next frame prefilters a new environment map from the HDR it kept, builds a new chain and re-arms the GL error check.
 - The last scene and camera are held by the scene graph, so the first frame after restore shows the same board.
 - The browser smoke test forces a loss and restore with `WEBGL_lose_context` and checks that the restored board is still lit.
+
+## Asset conventions
+
+`chess.glb` carries more than the board: six piece templates, a `Plane` shadow catcher and four highlight template quads (`Highlight`, `HighlightGood`, `HighlightInaccurate`, `HighlightBad`, `ChessSetConventions.HIGHLIGHT_NODE_NAMES`) that the Filament backends instance per square. All of them sit at the origin, and the renderer hides them by name (`HIDDEN_NODES`); it draws its own highlight planes. Shown, the highlight templates z-fought into a red and white patch across d4–e5 on every frame (in 0.1.0 too). The smoke test draws an empty scene and checks the board's centre for highlight colours.
 
 ## Scene contract (version 1)
 
@@ -97,7 +102,7 @@ Every profile renders into an offscreen target and ends with an `OutputPass`, wh
 ## Tests
 
 - `npm test` (Node): scene contract and fixture, ordinals, portrait FOV rule, profile selection and step-down.
-- `npm run test:browser`: headless Chrome with SwiftShader WebGL2. Each profile draws a board at similar brightness; a host framebuffer smaller than the canvas; GL state on exit; canvas size untouched; portrait resize; forced context loss and restore; a 240-frame soak; double `dispose()`.
+- `npm run test:browser`: headless Chrome with SwiftShader WebGL2. Each profile draws a board at similar brightness, with no GL state changed during `init()`; no highlight template at the board's centre; a host framebuffer smaller than the canvas; GL state on exit; canvas size untouched; a host framebuffer that survives a resize after the first frame went into it; portrait resize; forced context loss and restore; a 240-frame soak; double `dispose()`.
 - `Board3DSceneContractTest` (chess-core desktop): the Kotlin encoder still produces the fixture.
 - `.github/workflows/threejs-renderer.yml` runs both npm suites on changes under `threejs-renderer/` and the Kotlin scene files.
 

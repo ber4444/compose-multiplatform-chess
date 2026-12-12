@@ -15,6 +15,10 @@
 // - renderInto() assumes nothing about GL state on entry (it calls resetState()). On return the
 //   context is in WebGL's default state, except that FRAMEBUFFER is bound to the framebuffer the
 //   host passed in. Texture-unit bindings are not restored.
+// - GL state changes only inside renderInto()/render(). init() and the context-restore handler only
+//   query the context; the WebGLRenderer, the PMREM environment map and the post-processing chain
+//   are built by the next frame. A host that shares the context (Compose's Skia) resets its own
+//   state cache after its render block, and does not know about GL work done anywhere else.
 
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -44,8 +48,11 @@ const WHITE_MEAN = [0.427, 0.361, 0.263]
 const BLACK_MEAN = [0.176, 0.114, 0.075]
 const GRAIN_STRENGTH = 0.5   // 1 = full grain; 0 = flat colour.
 const PIECE_ROUGHNESS = 0.4
-// Piece templates (geometry sources) and the stray "Plane" shadow catcher Android also hides.
-const HIDDEN_NODES = new Set([...PIECE_KINDS, 'plane'])
+// Piece templates (geometry sources), the stray "Plane" shadow catcher Android also hides, and the
+// four highlight template quads (ChessSetConventions.HIGHLIGHT_NODE_NAMES), which sit at the board's
+// centre. Every Filament backend hides those too; this renderer draws its own highlight planes.
+const HIGHLIGHT_TEMPLATE_NODES = ['highlight', 'highlightgood', 'highlightinaccurate', 'highlightbad']
+const HIDDEN_NODES = new Set([...PIECE_KINDS, 'plane', ...HIGHLIGHT_TEMPLATE_NODES])
 // Indexed by HighlightTone ordinal: NEUTRAL, GOOD, INACCURATE, BAD.
 const HIGHLIGHT_COLORS = [0x278dd2, 0x20b26b, 0xf0b72e, 0xd94b4b]
 const MAX_HIGHLIGHTS = 4
@@ -76,12 +83,16 @@ export function createChess3DRenderer(options = {}) {
   let renderer = null, scene = null, camera = null, gl = null, canvasElement = null
   let caps = null, profile = null
   let composer = null, presentTarget = null, originalSetRenderTarget = null
+  let presenting = false     // true only while composer.render() draws a frame for the host
   let width = 1, height = 1
   let baseFov = 45
   let iblSource = null       // equirect HDR, kept so the PMREM map can be rebuilt after context loss
   let lastScene = null       // last scene string applied
   let errorCheckFramesLeft = 0
   let initialized = false, ready = false, lost = false, disposed = false
+  // GPU-side setup still owed to the next frame: 'build' before the first one, 'rebuild' after a
+  // context restore, null when done. See gpuSetup().
+  let pendingGpuSetup = 'build'
   let lastError = null
   const pieceTemplates = {}
   const piecePool = []       // { holder: Object3D | null, kind, color }, reused by index
@@ -128,16 +139,9 @@ export function createChess3DRenderer(options = {}) {
         profile = selectProfile(requestedQuality, caps)
         if (profile.downgradedFrom) console.info(`[chess3d] using the ${profile.name} profile: ${profile.reasons.join('; ')}`)
 
-        renderer = new THREE.WebGLRenderer({ canvas, context, antialias: false, alpha: false })
-        // Never call renderer.setSize() or setPixelRatio(): both write canvas.width/height, which
-        // belongs to the host (in Compose it is the whole app's canvas). Every draw goes through
-        // render targets sized here, so Three.js's own drawing-buffer size is never used.
-        // Android has no cast shadows; it is lit purely by the papermill IBL.
-        renderer.shadowMap.enabled = false
-        renderer.toneMapping = THREE.ACESFilmicToneMapping
-        renderer.toneMappingExposure = 1.0
-        renderer.outputColorSpace = THREE.SRGBColorSpace
-
+        // No WebGLRenderer yet: its constructor binds textures and enables depth testing and face
+        // culling, which a host sharing the context would draw with until its next reset. The
+        // first renderInto() builds it (gpuSetup()).
         scene = new THREE.Scene()
         scene.background = new THREE.Color(FALLBACK_BACKGROUND)
         camera = new THREE.PerspectiveCamera(45, width / height, 0.05, 200)
@@ -148,13 +152,8 @@ export function createChess3DRenderer(options = {}) {
         if (!glbOk) throw new Error(`${assets.glb} could not be loaded`)
         createHighlights()
 
+        // A render target allocates nothing on the GPU until Three.js first draws into it.
         presentTarget = new THREE.WebGLRenderTarget(width, height, { depthBuffer: false })
-        // The composer's last pass draws to the "screen" (render target null). Route that to the
-        // host framebuffer through presentTarget, whose framebuffer renderInto() swaps in.
-        originalSetRenderTarget = renderer.setRenderTarget.bind(renderer)
-        renderer.setRenderTarget = (target, ...args) =>
-          originalSetRenderTarget(target === null ? presentTarget : target, ...args)
-        buildPipeline()
 
         canvas.addEventListener('webglcontextlost', onContextLost, false)
         canvas.addEventListener('webglcontextrestored', onContextRestored, false)
@@ -226,7 +225,8 @@ export function createChess3DRenderer(options = {}) {
     },
 
     resize(w, h) {
-      if (!renderer || disposed || !(w > 0) || !(h > 0)) return
+      // Works while init() is loading too: the targets built afterwards take the latest size.
+      if (!camera || disposed || !(w > 0) || !(h > 0)) return
       width = w | 0; height = h | 0
       applyProjection(width / height)
       presentTarget?.setSize(width, height)
@@ -234,12 +234,15 @@ export function createChess3DRenderer(options = {}) {
     },
 
     renderInto(hostFramebuffer) {
-      if (!ready || lost || disposed || !composer) return
+      if (!ready || lost || disposed) return
+      if (pendingGpuSetup && !gpuSetup()) return
+      if (!composer) return
       const checkErrors = errorCheckFramesLeft > 0
       if (checkErrors) drainGlErrors()
       renderer.resetState()
       renderer.setRenderTargetFramebuffer(presentTarget, hostFramebuffer)
-      composer.render()
+      presenting = true
+      try { composer.render() } finally { presenting = false }
       restoreHostState(hostFramebuffer)
       if (checkErrors) {
         errorCheckFramesLeft--
@@ -373,21 +376,60 @@ export function createChess3DRenderer(options = {}) {
     lost = true
   }
 
-  // Three.js registers its own restore listener first (in its constructor) and rebuilds its GL
-  // tables there, so buffers and image textures re-upload on next use. GPU-generated content does
-  // not come back: rebuild the PMREM environment map and the pipeline, then ask for a frame.
+  // Three.js rebuilds its GL tables in its own restore listener, so buffers and image textures
+  // re-upload on next use. GPU-generated content does not come back: the next frame rebuilds the
+  // PMREM environment map and the pipeline, after both listeners have run.
   function onContextRestored() {
     lost = false
-    if (disposed || !renderer) return
-    renderer.resetState()
+    if (disposed) return
     // The old environment map and pipeline targets belonged to the lost context. Drop them without
     // dispose(): their GL handles are already gone, and deleting them raises INVALID_OPERATION.
-    scene.environment = iblSource ? prefilter(iblSource) : roomEnvironment()
-    composer = null
+    // The next frame prefilters a new map and builds a new pipeline (gpuSetup()).
+    if (renderer) {
+      scene.environment = null
+      composer = null
+      pendingGpuSetup = 'rebuild'
+    }
     lastScene = null
-    buildPipeline()
     options.onContextRestored?.()
     invalidate()
+  }
+
+  // GPU work that changes GL state, run at the start of a frame so it lands inside the host's GL
+  // scope. Returns false if the context cannot be used; lastError says why.
+  function gpuSetup() {
+    try {
+      if (pendingGpuSetup === 'build') {
+        renderer = new THREE.WebGLRenderer({ canvas: canvasElement, context: gl, antialias: false, alpha: false })
+        // Never call renderer.setSize() or setPixelRatio(): both write canvas.width/height, which
+        // belongs to the host (in Compose it is the whole app's canvas). Every draw goes through
+        // render targets sized here, so Three.js's own drawing-buffer size is never used.
+        // Android has no cast shadows; it is lit purely by the papermill IBL.
+        renderer.shadowMap.enabled = false
+        renderer.toneMapping = THREE.ACESFilmicToneMapping
+        renderer.toneMappingExposure = 1.0
+        renderer.outputColorSpace = THREE.SRGBColorSpace
+        // The composer's last pass draws to the "screen" (render target null). Route that to the
+        // host framebuffer through presentTarget, whose framebuffer renderInto() swaps in. Only
+        // while presenting: PMREM ends with setRenderTarget(null), and routing that made Three.js
+        // set presentTarget up as its own target, with a dispose listener that deleted the host's
+        // framebuffer (Compose's) on the next resize.
+        originalSetRenderTarget = renderer.setRenderTarget.bind(renderer)
+        renderer.setRenderTarget = (target, ...args) =>
+          originalSetRenderTarget(target === null && presenting ? presentTarget : target, ...args)
+      }
+      renderer.resetState()
+      scene.environment = iblSource ? prefilter(iblSource) : roomEnvironment()
+      buildPipeline()
+      pendingGpuSetup = null
+      return true
+    } catch (e) {
+      lastError = String(e?.message ?? e)
+      console.error('[chess3d] GPU setup failed', e)
+      options.onError?.(e)
+      ready = false
+      return false
+    }
   }
 
   function prefilter(equirect) {
@@ -405,16 +447,15 @@ export function createChess3DRenderer(options = {}) {
   }
 
   // The IBL is the only light source, so the board is not shown until it (or the fallback) is in.
+  // Only the download happens here; gpuSetup() prefilters it, or uses RoomEnvironment without it.
   async function loadLighting() {
     try {
       const ibl = await new RGBELoader().loadAsync(resolveAsset(assets.ibl), e => progress('ibl', e))
       if (disposed) { ibl.dispose(); return }
       ibl.mapping = THREE.EquirectangularReflectionMapping
       iblSource = ibl
-      scene.environment = prefilter(ibl)
     } catch (e) {
       console.warn('[chess3d] papermill IBL failed to load; using RoomEnvironment', e)
-      if (!disposed) scene.environment = roomEnvironment()
     }
   }
 
@@ -466,7 +507,9 @@ export function createChess3DRenderer(options = {}) {
 
     // Marble tiles and frame alias at grazing angles without anisotropic filtering, which Filament
     // enables by default.
-    const maxAniso = renderer.capabilities.getMaxAnisotropy()
+    // Queried from the context directly, since the WebGLRenderer does not exist yet.
+    const anisoExt = gl.getExtension('EXT_texture_filter_anisotropic')
+    const maxAniso = anisoExt ? gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT) : 1
     const seen = new Set()
     gltf.scene.traverse(o => {
       if (!o.isMesh) return
