@@ -73,7 +73,7 @@ class RulesQaFactCheckTest {
     }
 
     @Test
-    fun `correct restatements, including negated ones, pass`() {
+    fun `correct restatements including negated ones pass`() {
         val cases = listOf(
             "promotion" to "Yes. A pawn reaching the last rank can become a queen, rook, bishop or knight, even if you still have your queen.",
             "promotion" to "Promotion is not limited to pieces that were captured.",

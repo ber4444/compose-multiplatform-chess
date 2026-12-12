@@ -784,7 +784,7 @@ class MoveCoachResponseValidatorTest {
     }
 
     @Test
-    fun `every diagonal claim in the text is checked, not just the first`() {
+    fun `every diagonal claim in the text is checked and not just the first`() {
         assertEquals(
             "unsupported claim: opens the a1-h8 diagonal",
             MoveCoachResponseValidator.validateDiagonalClaim(
