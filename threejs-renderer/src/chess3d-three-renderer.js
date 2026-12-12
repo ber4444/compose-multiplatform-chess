@@ -266,23 +266,7 @@ export function createChess3DRenderer(options = {}) {
       disposePipeline()
       presentTarget?.dispose()
       presentTarget = null
-      const geometries = new Set(), materials = new Set(), textures = new Set()
-      const addMaterial = m => {
-        if (!m) return
-        materials.add(m)
-        for (const value of Object.values(m)) if (value?.isTexture) textures.add(value)
-      }
-      // Piece templates are hidden children of the glb scene, so this reaches their geometry too.
-      scene?.traverse(object => {
-        if (!object.isMesh) return
-        if (object.geometry) geometries.add(object.geometry)
-        for (const m of (Array.isArray(object.material) ? object.material : [object.material])) addMaterial(m)
-      })
-      addMaterial(whiteMat)
-      addMaterial(blackMat)
-      if (scene?.environment) textures.add(scene.environment)
-      if (scene?.background?.isTexture) textures.add(scene.background)
-      if (iblSource) textures.add(iblSource)
+      const { geometries, materials, textures } = ownedResources()
       geometries.forEach(g => g.dispose())
       materials.forEach(m => m.dispose())
       textures.forEach(t => t.dispose())
@@ -295,6 +279,46 @@ export function createChess3DRenderer(options = {}) {
       renderer?.dispose()
       renderer = scene = camera = gl = canvasElement = null
     },
+  }
+
+  // Every geometry, material and texture the scene owns. Piece templates are hidden children of the
+  // glb scene, so the traversal reaches their geometry too.
+  function ownedResources() {
+    const geometries = new Set(), materials = new Set(), textures = new Set()
+    const addMaterial = m => {
+      if (!m) return
+      materials.add(m)
+      for (const value of Object.values(m)) if (value?.isTexture) textures.add(value)
+    }
+    scene?.traverse(object => {
+      if (!object.isMesh) return
+      if (object.geometry) geometries.add(object.geometry)
+      for (const m of (Array.isArray(object.material) ? object.material : [object.material])) addMaterial(m)
+    })
+    addMaterial(whiteMat)
+    addMaterial(blackMat)
+    if (scene?.environment) textures.add(scene.environment)
+    if (scene?.background?.isTexture) textures.add(scene.background)
+    if (iblSource) textures.add(iblSource)
+    return { geometries, materials, textures }
+  }
+
+  // On a restore, WebGLRenderer replaces its geometry, texture and binding-state managers. The old
+  // managers' 'dispose' listeners stay on every object they uploaded, and a later dispose() would
+  // run them: each deletes a buffer, vertex array, texture or framebuffer of the lost context, and
+  // WebGL rejects each one with "object does not belong to this context" (256 of them filled
+  // Chrome's per-context warning cap, #221). Remove those listeners before anything is uploaded to
+  // the new context; the new managers add their own on first use. EventDispatcher keeps listeners
+  // in _listeners, which three 0.169.0 (pinned in package.json) has no public way to enumerate.
+  function dropLostContextDisposeListeners() {
+    const { geometries, materials, textures } = ownedResources()
+    const owners = [...geometries, ...materials, ...textures]
+    if (presentTarget) owners.push(presentTarget, ...presentTarget.textures)
+    for (const owner of owners) {
+      const listeners = owner._listeners?.dispose
+      if (!listeners) continue
+      for (const listener of [...listeners]) owner.removeEventListener('dispose', listener)
+    }
   }
 
   function applyProjection(aspect) {
@@ -417,6 +441,10 @@ export function createChess3DRenderer(options = {}) {
         originalSetRenderTarget = renderer.setRenderTarget.bind(renderer)
         renderer.setRenderTarget = (target, ...args) =>
           originalSetRenderTarget(target === null && presenting ? presentTarget : target, ...args)
+      } else {
+        // 'rebuild': Three.js's own restore handler has run by now, and nothing has been uploaded
+        // to the new context yet.
+        dropLostContextDisposeListeners()
       }
       renderer.resetState()
       scene.environment = iblSource ? prefilter(iblSource) : roomEnvironment()

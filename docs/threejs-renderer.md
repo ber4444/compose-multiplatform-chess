@@ -28,6 +28,7 @@ Checked against the pinned Three.js 0.169.0 source.
 - On `webglcontextlost` the renderer marks itself lost and `renderInto()` is a no-op.
 - On `webglcontextrestored` Three.js's own listener rebuilds its GL tables, so geometry and image textures upload again on next use. GPU-generated content does not come back. The renderer drops the old environment map and post-processing chain and calls `onContextRestored` and `onInvalidate`; the next frame prefilters a new environment map from the HDR it kept, builds a new chain and re-arms the GL error check.
 - The last scene and camera are held by the scene graph, so the first frame after restore shows the same board.
+- Three.js's old geometry, texture and binding-state managers leave a `dispose` listener on every object they uploaded. Run later, each deletes a buffer, vertex array, texture or framebuffer of the lost context, which WebGL rejects with `INVALID_OPERATION: delete: object does not belong to this context`. The rebuild frame removes those listeners from the renderer's own geometries, materials, textures and present target before anything is uploaded again (#221).
 - The browser smoke test forces a loss and restore with `WEBGL_lose_context` and checks that the restored board is still lit.
 
 ## Asset conventions
@@ -102,7 +103,7 @@ Every profile renders into an offscreen target and ends with an `OutputPass`, wh
 ## Tests
 
 - `npm test` (Node): scene contract and fixture, ordinals, portrait FOV rule, profile selection and step-down.
-- `npm run test:browser`: headless Chrome with SwiftShader WebGL2. Each profile draws a board at similar brightness, with no GL state changed during `init()`; no highlight template at the board's centre; a host framebuffer smaller than the canvas; GL state on exit; canvas size untouched; a host framebuffer that survives a resize after the first frame went into it; portrait resize; forced context loss and restore; a 240-frame soak; double `dispose()`.
+- `npm run test:browser`: headless Chrome with SwiftShader WebGL2. Each profile draws a board at similar brightness, with no GL state changed during `init()`; no highlight template at the board's centre; a host framebuffer smaller than the canvas; GL state on exit; canvas size untouched; a host framebuffer that survives a resize after the first frame went into it; portrait resize; forced context loss and restore; a 240-frame soak; double `dispose()`. Any `WebGL:` console warning fails the run, since Chrome stops reporting a context's WebGL errors after its cap.
 - `Board3DSceneContractTest` (chess-core desktop): the Kotlin encoder still produces the fixture.
 - `.github/workflows/threejs-renderer.yml` runs both npm suites on changes under `threejs-renderer/` and the Kotlin scene files.
 
