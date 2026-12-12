@@ -12,11 +12,13 @@ import kotlin.random.Random
 import kotlin.system.exitProcess
 
 /**
- * Layer 4 blind pairwise preference + semantic-hallucination hand audit.
+ * Layer 4 blind pairwise preference + semantic-hallucination audit, reviewed by Claude.
  *
  * Validators catch claims a fact table rules out; they cannot say whether an answer is *useful*,
  * or catch a contradiction nobody wrote a rule for (a motif reattached to the better move, a Game
- * Summary that narrates the wrong ply). Those need a person. This turns a recorded run into a
+ * Summary that narrates the wrong ply). Those need a reader. The reader is Claude, working from the
+ * sheet and [AuditHarness.RUBRIC] alone: the owner does not hand-audit, so Claude's review is the
+ * ship gate, and the reviewer must not be the model under test. This turns a recorded run into a
  * blinded `n = 100` review sheet — model text against the deterministic baseline the product would
  * otherwise show, sides randomised, no model name in the sheet — and scores the filled-in sheet
  * against an explicit ship bar ([AuditReport.verdict]).
@@ -26,7 +28,7 @@ import kotlin.system.exitProcess
  * `TemplateComposer` when a provider key is set).
  *
  *     ./gradlew :evals:exportAuditPack -Pfile=../build/bench/results.jsonl [-Psurface=coach] [-Pn=100]
- *     # reviewers fill in build/audit/audit-review.jsonl following build/audit/audit-rubric.md
+ *     # Claude fills in build/audit/audit-review.jsonl following build/audit/audit-rubric.md
  *     ./gradlew :evals:scoreAudit [-Precord=true]
  */
 
@@ -59,6 +61,7 @@ data class AuditReviewEntry(
     val hallucinationA: Boolean = false,
     val hallucinationB: Boolean = false,
     val notes: String = "",
+    /** Who reviewed the row: the reviewing model's id, e.g. `claude-opus-5-5`. */
     val reviewer: String = "",
 )
 
@@ -105,6 +108,8 @@ data class AuditReport(
     val modelHallucinations: Int,
     val baselineHallucinations: Int,
     val notedRows: List<String>,
+    /** The distinct `reviewer` values on the reviewed rows, so a verdict always says who gave it. */
+    val reviewers: List<String> = emptyList(),
     /** Reviewed pairs below which no verdict is given. */
     val minReviewed: Int = AuditHarness.AUDIT_SAMPLE_SIZE,
 ) {
@@ -134,8 +139,9 @@ data class AuditReport(
     val passesShipBar: Boolean get() = verdict == AuditVerdict.PASS
 
     fun render(): String = buildString {
-        appendLine("[L4 Blind Pairwise Preference & Hand-Audit]")
+        appendLine("[L4 Blind Pairwise Preference & Audit]")
         appendLine("  pairs:                   $totalPairs (reviewed $reviewed, unscored $unscored)")
+        appendLine("  reviewed by:             ${reviewers.joinToString(", ").ifEmpty { "(unsigned)" }}")
         appendLine("  preference (M / B / T):  $modelWins / $baselineWins / $ties")
         appendLine(
             "  model preference rate:   " +
@@ -165,6 +171,8 @@ data class AuditHistoryRecord(
     val modelIdentifiers: List<String>,
     val baselineNames: List<String>,
     val source: String,
+    /** Who gave the verdict ([AuditReport.reviewers]); empty on records written before it was kept. */
+    val reviewers: List<String> = emptyList(),
     val reviewed: Int,
     val modelWins: Int,
     val baselineWins: Int,
@@ -297,7 +305,7 @@ object AuditCandidates {
 }
 
 object AuditHarness {
-    /** The hand-audit size the ship bar asks for. */
+    /** The audit size the ship bar asks for. */
     const val AUDIT_SAMPLE_SIZE = 100
     const val DEFAULT_SEED = 0xC0FFEEL
     const val REVIEW_FILE = "audit-review.jsonl"
@@ -383,6 +391,7 @@ object AuditHarness {
         var modelHallucinations = 0
         var baselineHallucinations = 0
         val notedRows = mutableListOf<String>()
+        val reviewers = linkedSetOf<String>()
 
         for (entry in reviewEntries) {
             val key = keysById[entry.auditId]
@@ -398,6 +407,7 @@ object AuditHarness {
                 continue
             }
             reviewed++
+            entry.reviewer.trim().takeIf { it.isNotEmpty() }?.let { reviewers += it }
             when (choice) {
                 "A" -> if (key.optionASource == AuditSource.MODEL) modelWins++ else baselineWins++
                 "B" -> if (key.optionBSource == AuditSource.MODEL) modelWins++ else baselineWins++
@@ -425,6 +435,7 @@ object AuditHarness {
             modelHallucinations = modelHallucinations,
             baselineHallucinations = baselineHallucinations,
             notedRows = notedRows,
+            reviewers = reviewers.toList(),
             minReviewed = minReviewed,
         )
     }
@@ -436,6 +447,7 @@ object AuditHarness {
             modelIdentifiers = key.entries.map { it.modelIdentifier }.filter { it.isNotBlank() }.distinct(),
             baselineNames = key.entries.map { it.baselineName }.filter { it.isNotBlank() }.distinct(),
             source = key.source,
+            reviewers = report.reviewers,
             reviewed = report.reviewed,
             modelWins = report.modelWins,
             baselineWins = report.baselineWins,
@@ -459,9 +471,13 @@ object AuditHarness {
     val RUBRIC: String = """
         # Blind audit rubric
 
+        The reviewer is Claude: the owner does not hand-audit, so this review is the Layer 4 ship
+        gate. The reviewer must not be the model under test.
+
         Each line of `$REVIEW_FILE` is one position or question with two answers, A and B. One was
         written by a model and one by the app's deterministic layer; which is which is in
-        `$KEY_FILE`. Do not open the key until every line is filled in.
+        `$KEY_FILE`. Until every line is filled in, read only this rubric and the sheet: not the
+        key, not the run's results file, not any LLM judge's output for the run.
 
         For each line, edit only these fields:
 
@@ -473,9 +489,13 @@ object AuditHarness {
           `context` contradicts or does not support — an invented motif, a piece or file or diagonal
           that is not involved, the better move credited with the played move's motif, a win-chance
           loss read as a gain, a rule stated wrongly. Judge each answer separately; both, one or
-          neither may be flagged. Vague is not a hallucination; false is.
+          neither may be flagged. Vague is not a hallucination; false is. Judge from the context
+          and the rules of chess: a move credited with creating a pin on a line it neither lands on
+          nor uncovers (no discovered attack is listed) is false.
+          The Move Coach prompt rounds win-chance loss down to a whole percent, so `4%` for a
+          context's `4.9` is not a flag.
         - `notes`: one line on any flag, so the next validator rule can be written from it.
-        - `reviewer`: your initials.
+        - `reviewer`: the reviewing model's id, e.g. `claude-opus-5-5`.
 
         A line left with `preferred` empty is reported as unscored. The ship bar is a model
         preference above 50% of decided (non-tie) pairs **and** a model hallucination rate no higher

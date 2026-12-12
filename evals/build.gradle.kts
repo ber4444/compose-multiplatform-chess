@@ -91,7 +91,7 @@ tasks.register<JavaExec>("scoreDeviceRun") {
 }
 
 /**
- * Layer 4 hand audit: a blinded A/B sheet of model text against the deterministic baseline the
+ * Layer 4 blind audit, reviewed by Claude: a blinded A/B sheet of model text against the deterministic baseline the
  * product would otherwise show, plus a rubric and the unblinding key, from a recorded run.
  *
  *     ./gradlew :evals:exportAuditPack -Pfile=../build/bench/results.jsonl [-Psurface=coach|summary|rules-qa|pairs] [-Pn=100] [-PoutDir=build/audit] [-Pseed=…]

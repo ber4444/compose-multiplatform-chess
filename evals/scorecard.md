@@ -12,7 +12,7 @@
 | **L1: Engine & Non-LLM ML** | Legal moves, Stockfish MoveAssessor/MotifDetector, Maia-3 parity with PyTorch per rating band | `:chess-core:check`, `*Perft*`, `PerftDeepTest`, `MaiaEncoderTest`, `MaiaOnDeviceTest` | Required (`android-tests.yml` + nightly deep perft) |
 | **L2: Routing, Retrieval & Grounding** | AiRoutePolicyDecider invariants, BM25/book retrieval, prompt/validator grounding, diagnostics | `:evals:test`, `:evals:run`, `:server:test`, `:ondeviceai:check`, `:evals:scoreDeviceRun` | Required (`ai-coach-evals.yml` + `:evals:run`) |
 | **L3: On-Device & System Perf** | Startup/idle 3D power (Perfetto), TTFT/complete & end-to-end latency, native heap, thermal/ErrorCode 30, server RSS & SpendLedger | `:macrobenchmark:connectedBenchmarkReleaseAndroidTest`, `bench/run_android.sh`, `iosAppUITests`, `:server:test` | Manual device benches + `:server:test` spend/usage gates |
-| **L4: Product & Coaching Quality** | Readability/tone (`FluencyScorer`), hand-audited semantic hallucination, blind preference vs. deterministic baseline, user-perceived latency & typed fallbacks | `:evals:run` (`FluencyScorer`), `:evals:scoreDeviceRun`, `EVAL_CALIBRATION=1`, `:evals:exportAuditPack` / `:evals:scoreAudit` (human review) | Scored in `:evals:run`; human audit gates attaching any LLM |
+| **L4: Product & Coaching Quality** | Readability/tone (`FluencyScorer`), Claude-audited semantic hallucination, blind preference vs. deterministic baseline, user-perceived latency & typed fallbacks | `:evals:run` (`FluencyScorer`), `:evals:scoreDeviceRun`, `EVAL_CALIBRATION=1`, `:evals:exportAuditPack` / `:evals:scoreAudit` (Claude review) | Scored in `:evals:run`; Claude's blind audit gates attaching any LLM |
 
 ## Route scorecard
 

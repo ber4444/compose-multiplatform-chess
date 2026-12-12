@@ -126,6 +126,22 @@ class AuditHarnessTest {
     }
 
     @Test
+    fun `the report and its history record say who reviewed`() {
+        val pack = AuditHarness.exportBlindAuditPack(candidates(3), sampleSize = 3, seed = 7L)
+        val signed = pack.reviewEntries.mapIndexed { i, entry ->
+            // An unreviewed row's signature does not count: it gave no verdict.
+            if (i == 2) entry.copy(reviewer = "someone-else") else entry.copy(preferred = "TIE", reviewer = " claude-opus-5-5 ")
+        }
+        val report = AuditHarness.scoreBlindAudit(signed, pack.keyEntries, minReviewed = 2)
+        assertEquals(listOf("claude-opus-5-5"), report.reviewers)
+        assertTrue("reviewed by:             claude-opus-5-5" in report.render())
+        assertEquals(listOf("claude-opus-5-5"), AuditHarness.historyRecord(report, pack.key).reviewers)
+
+        val unsigned = AuditHarness.scoreBlindAudit(pack.reviewEntries.map { it.copy(preferred = "A") }, pack.keyEntries)
+        assertTrue("(unsigned)" in unsigned.render())
+    }
+
+    @Test
     fun `fewer reviewed pairs than the audit size is incomplete, never a pass`() {
         val (reviews, keys) = reviewedPack(4, modelWins = true)
         val report = AuditHarness.scoreBlindAudit(reviews, keys)
@@ -200,6 +216,7 @@ class AuditHarnessTest {
             val lines = Files.readAllLines(history)
             assertEquals(2, lines.size)
             assertTrue(lines.first().contains("\"recordedOn\":\"2026-12-11\""))
+            assertTrue(lines.first().contains("\"reviewers\":[]"))
         } finally {
             dir.toFile().deleteRecursively()
         }

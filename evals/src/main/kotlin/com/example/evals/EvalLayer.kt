@@ -41,9 +41,9 @@ enum class EvalLayer(
     PRODUCT_QUALITY(
         code = "L4",
         title = "Product & Coaching Quality",
-        scope = "Readability/tone (`FluencyScorer`), hand-audited semantic hallucination, blind preference vs. deterministic baseline, user-perceived latency & typed fallbacks",
-        suitesAndCommands = "`:evals:run` (`FluencyScorer`), `:evals:scoreDeviceRun`, `EVAL_CALIBRATION=1`, `:evals:exportAuditPack` / `:evals:scoreAudit` (human review)",
-        ciGate = "Scored in `:evals:run`; human audit gates attaching any LLM",
+        scope = "Readability/tone (`FluencyScorer`), Claude-audited semantic hallucination, blind preference vs. deterministic baseline, user-perceived latency & typed fallbacks",
+        suitesAndCommands = "`:evals:run` (`FluencyScorer`), `:evals:scoreDeviceRun`, `EVAL_CALIBRATION=1`, `:evals:exportAuditPack` / `:evals:scoreAudit` (Claude review)",
+        ciGate = "Scored in `:evals:run`; Claude's blind audit gates attaching any LLM",
     );
 
     companion object {
