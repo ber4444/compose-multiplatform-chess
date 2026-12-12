@@ -706,6 +706,17 @@ The version is the tag with the `chess-core-v` prefix stripped. Consumers (the R
 Kotlin project) add the GitHub Packages Maven repo (auth: PAT with `read:packages`) and depend on
 `io.github.ber4444:chess-core:<version>`.
 
+### Publishing the Three.js renderer
+
+The reusable renderer is published as the npm package `@ber4444/chess-three-renderer` to GitHub
+Packages. Bump `version` in `threejs-renderer/package.json`, then push a
+`chess-three-renderer-v<version>` tag (for example `chess-three-renderer-v0.2.0`) or run
+`.github/workflows/publish-chess-three-renderer.yml` manually with that version. Consumers
+configure the `@ber4444` scope for `https://npm.pkg.github.com` and authenticate with a token that
+has `read:packages` (the RN repository uses its existing `CHESS_PACKAGES_TOKEN` secret).
+`cd threejs-renderer && npm ci && npm test && npm run test:browser` runs the package's tests; the
+second needs a local Chrome. See `docs/threejs-renderer.md` for the host contract.
+
 ### Publishing `onDeviceAi` & `coachApi`
 
 Both artifacts publish together from one tag (`:onDeviceAi` depends on `:coachApi` for wire models),

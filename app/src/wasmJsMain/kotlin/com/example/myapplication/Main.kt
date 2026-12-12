@@ -85,13 +85,14 @@ fun main() {
         AppRoot(
             viewModel = viewModel,
             settings = appSettings,
-            board3D = com.example.myapplication.board3d.wasmBoard3DSupport(viewModel),
+            board3D = com.example.myapplication.board3d.wasmBoard3DSupport(viewModel, appSettings),
             gameHistory = gameHistory,
             pgnSharer = pgnSharer,
             moveCoachManager = moveCoachManager,
             // Chat and the Opening Explainer are billed per request on the coach server; the web
             // page points at the mobile apps instead.
             aiAssistantsEnabled = false,
+            webRendererChoice = true,
             belowBoard = { MobileAppLinks() },
         )
     }

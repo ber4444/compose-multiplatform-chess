@@ -1,0 +1,61 @@
+name: Publish chess Three.js renderer
+
+# Publishes @ber4444/chess-three-renderer to GitHub Packages' npm registry.
+# Push chess-three-renderer-v0.1.0, or dispatch with an explicit version.
+on:
+  push:
+    tags:
+      - 'chess-three-renderer-v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to publish (for example 0.1.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    name: Publish to GitHub Packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          registry-url: 'https://npm.pkg.github.com'
+          scope: '@ber4444'
+
+      - name: Resolve version
+        id: ver
+        shell: bash
+        run: |
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            version="$INPUT_VERSION"
+          else
+            version="${GITHUB_REF_NAME#chess-three-renderer-v}"
+          fi
+          node -e 'if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(process.argv[1])) process.exit(1)' "$version"
+          npm pkg set "version=$version" --prefix threejs-renderer
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+
+      - name: Publish package
+        working-directory: threejs-renderer
+        run: npm publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Summary
+        run: |
+          echo "### Published \`@ber4444/chess-three-renderer@${{ steps.ver.outputs.version }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Registry: \`https://npm.pkg.github.com\` (consumer token requires \`read:packages\`)." >> "$GITHUB_STEP_SUMMARY"

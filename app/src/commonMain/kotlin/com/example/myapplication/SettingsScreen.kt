@@ -27,6 +27,7 @@ import com.example.myapplication.board3d.Board3DSupport
 import com.example.myapplication.explorer.RatingBand
 import com.example.myapplication.persistence.LocalAppSettings
 import com.example.myapplication.persistence.Opponent
+import com.example.myapplication.persistence.Web3DRenderer
 import game.app.generated.resources.Res
 import game.app.generated.resources.board_3d_toggle_label
 import org.jetbrains.compose.resources.stringResource
@@ -64,6 +65,8 @@ fun SettingsScreen(
      * shown at all, and Stockfish's difficulty is the only strength control.
      */
     maiaAvailable: Boolean = false,
+    /** Shown only on Web, where Filament and Three.js are both available. */
+    webRendererChoice: Boolean = false,
     /** Whether this build has the cloud pair, Opening Explainer and Position Chat (not the web). */
     cloudAiFeatures: Boolean = false,
     /** Whether Rules Q&A has a model behind it (Android, iOS), rather than the rulebook alone. */
@@ -72,6 +75,7 @@ fun SettingsScreen(
     val settings = LocalAppSettings.current
         ?: error("SettingsScreen requires AppSettings. Render it under AppRoot.")
     val board3DEnabled by settings.board3DEnabled.collectAsState()
+    val web3DRenderer by settings.web3DRenderer.collectAsState()
     val engineDifficulty by settings.engineDifficulty.collectAsState()
     val aiFeaturesEnabled by settings.aiFeaturesEnabled.collectAsState()
     val aiCoachEnabled by settings.aiCoachEnabled.collectAsState()
@@ -190,6 +194,26 @@ fun SettingsScreen(
                 )
                 Text(stringResource(Res.string.board_3d_toggle_label))
             }
+        }
+
+        if (webRendererChoice) {
+            Text(
+                text = "Web 3D renderer",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
+            )
+            Column(modifier = Modifier.fillMaxWidth().selectableGroup()) {
+                ChoiceRow("Filament", web3DRenderer == Web3DRenderer.FILAMENT, "settings_web_renderer_filament") {
+                    settings.setWeb3DRenderer(Web3DRenderer.FILAMENT)
+                }
+                ChoiceRow("Three.js", web3DRenderer == Web3DRenderer.THREE_JS, "settings_web_renderer_threejs") {
+                    settings.setWeb3DRenderer(Web3DRenderer.THREE_JS)
+                }
+            }
+            Text(
+                "Desktop Chrome checks: Filament used less whole-page JS heap (~35 MB vs ~77 MB) and showed the board sooner (~1.1 s vs ~1.3 s). Both ran near 60 fps; GPU/Wasm memory and mobile performance were not measured.",
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
 
         if (onOpenLicenses != null) {

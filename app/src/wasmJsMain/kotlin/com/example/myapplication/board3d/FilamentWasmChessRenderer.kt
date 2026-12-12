@@ -251,6 +251,7 @@ window.chess3dFrameLoopGate = {
 
 window.chess3dFilament = {
     isReady: false,
+    assetsLoaded: false,
     engine: null,
     scene: null,
     camera: null,
@@ -277,7 +278,7 @@ window.chess3dFilament = {
     loopActive: false,
 
     init(canvas) {
-        Filament.init(['${ChessSetConventions.GLB_ASSET}', '${ChessSetConventions.IBL_ASSET}', '${ChessSetConventions.SKYBOX_ASSET_BLURRED}'], () => {
+        const createEngine = () => {
             try {
                 this.engine = Filament.Engine.create(canvas);
                 // Only after Engine.create: getContext with the same type returns the context it
@@ -326,7 +327,17 @@ window.chess3dFilament = {
             } catch (e) {
                 console.error('[filament] init failed', e.stack || e);
             }
-        });
+        };
+        // Filament.init loads the named assets once per document. A renderer can be disposed and
+        // recreated when switching 2D/3D or Web backends; reuse the loaded asset map for later Engines.
+        if (this.assetsLoaded) {
+            createEngine();
+        } else {
+            Filament.init(['${ChessSetConventions.GLB_ASSET}', '${ChessSetConventions.IBL_ASSET}', '${ChessSetConventions.SKYBOX_ASSET_BLURRED}'], () => {
+                this.assetsLoaded = true;
+                createEngine();
+            });
+        }
     },
 
     // Instance 0 shows board tiles + frame and hides the 6 piece templates + the "Plane" ground;
