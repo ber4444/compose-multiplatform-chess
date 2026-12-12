@@ -20,4 +20,7 @@ data class BenchResult(
     val isEmulator: Boolean,
     val fallbackReason: String? = null,
     val rawOutput: String? = null,
+    /** BenchProbe.onRouteStart / onRouteDecided, epoch ms; 0 when the probe never fired them. */
+    val routeStartMs: Long = 0L,
+    val routeDecidedMs: Long = 0L,
 )

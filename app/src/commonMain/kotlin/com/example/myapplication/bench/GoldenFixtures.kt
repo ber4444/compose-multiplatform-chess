@@ -6,6 +6,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlin.time.TimeSource
 
 /**
  * The golden set, parsed and assessed the same way on every platform.
@@ -70,6 +71,13 @@ data class GoldenCaseFixture(
      * [assessGoldenCase].
      */
     val factsPopulated: Boolean = false,
+    /**
+     * Wall time of this case's engine assessment on this device, in ms — the stand-in for
+     * `runIdleAnalysis`'s searches, which a player waits through before the coach can start.
+     * `:evals:scoreDeviceRun` adds it to routing and generation time for the end-to-end latency.
+     * 0 when nothing was searched here (pre-assessed, built-in or unassessed cases).
+     */
+    val assessmentMs: Long = 0L,
 )
 
 data class GoldenFixtureLoad(
@@ -132,6 +140,7 @@ object GoldenFixtures {
         val unassessed = mutableListOf<String>()
         for (case in cases) {
             val display = case.movesSan.lastOrNull() ?: case.bestMoveUci
+            val assessmentStart = TimeSource.Monotonic.markNow()
             val assessed = if (case.fen != null && engine != null) {
                 runCatching {
                     assessGoldenCase(
@@ -160,6 +169,7 @@ object GoldenFixtures {
                     engineDifficultyName = "Hard",
                 ),
                 factsPopulated = assessed != null,
+                assessmentMs = if (assessed != null) assessmentStart.elapsedNow().inWholeMilliseconds else 0L,
             )
         }
         return GoldenFixtureLoad(fixtures, unassessed, isFallback = false)
@@ -264,7 +274,9 @@ object GoldenFixtures {
             """"peakMemoryBytes":${result.peakMemoryBytes},"thermalStatusBefore":${result.thermalStatusBefore},""" +
             """"thermalStatusAfter":${result.thermalStatusAfter},"fallbackTriggered":${result.fallbackTriggered},""" +
             """"isEmulator":${result.isEmulator},"fallbackReason":${jsonStringOrNull(result.fallbackReason)},""" +
-            """"rawOutput":${jsonStringOrNull(result.rawOutput)}}"""
+            """"rawOutput":${jsonStringOrNull(result.rawOutput)},""" +
+            """"assessmentMs":${fixture.assessmentMs},"routeStartMs":${result.routeStartMs},""" +
+            """"routeDecidedMs":${result.routeDecidedMs}}"""
     }
 
     private fun jsonString(s: String): String =

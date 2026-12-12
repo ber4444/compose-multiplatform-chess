@@ -62,6 +62,15 @@ data class DeviceBenchRow(
     val peakMemoryBytes: Long = 0L,
     val thermalStatusBefore: Int = 0,
     val thermalStatusAfter: Int = 0,
+    /**
+     * End-to-end columns, absent from runs recorded before they existed (they read as 0 and the
+     * end-to-end lines render n/a). `assessmentMs` is the on-device engine assessment of the case —
+     * the bench's stand-in for `runIdleAnalysis`; `routeStartMs`/`routeDecidedMs` bracket the
+     * orchestrator's context snapshot and route decision (BenchProbe.onRouteStart/onRouteDecided).
+     */
+    val assessmentMs: Long = 0L,
+    val routeStartMs: Long = 0L,
+    val routeDecidedMs: Long = 0L,
 ) {
     /** The device's own validator verdict, or null when it never got a text to validate. */
     val deviceAcceptedText: Boolean?
@@ -159,6 +168,21 @@ data class DeviceRunReport(
     val ttftP95Ms: Long? = null,
     val completeP50Ms: Long? = null,
     val completeP95Ms: Long? = null,
+    /** Context snapshot + route decision, from BenchProbe's route marks. */
+    val routingP50Ms: Long? = null,
+    val routingP95Ms: Long? = null,
+    /** The engine assessment a player waits through before the coach can start. */
+    val assessmentP50Ms: Long? = null,
+    /**
+     * What a player waits for: assessment + routing + time to the first streamed text (or to the
+     * whole answer), over rows that carry all three. Model warmup is excluded — the app warms the
+     * model once, not per move, and init p50 reports it separately.
+     */
+    val e2eFirstTextP50Ms: Long? = null,
+    val e2eFirstTextP95Ms: Long? = null,
+    val e2eCompleteP50Ms: Long? = null,
+    val e2eCompleteP95Ms: Long? = null,
+    val e2eSamples: Int = 0,
     val peakMemoryMb: Double? = null,
     val thermalEscalations: Int = 0,
 ) {
@@ -180,6 +204,10 @@ data class DeviceRunReport(
         appendLine("    init p50:          ${initP50Ms?.let { "$it ms" } ?: "n/a"}")
         appendLine("    TTFT p50 / p95:    ${ttftP50Ms?.let { "${it} / ${ttftP95Ms} ms" } ?: "n/a"}")
         appendLine("    complete p50/p95:  ${completeP50Ms?.let { "${it} / ${completeP95Ms} ms" } ?: "n/a"}")
+        appendLine("    routing p50/p95:   ${routingP50Ms?.let { "${it} / ${routingP95Ms} ms" } ?: "n/a"}")
+        appendLine("    assessment p50:    ${assessmentP50Ms?.let { "$it ms" } ?: "n/a"}")
+        appendLine("    e2e first text p50/p95: ${e2eFirstTextP50Ms?.let { "${it} / ${e2eFirstTextP95Ms} ms (n=$e2eSamples)" } ?: "n/a"}")
+        appendLine("    e2e complete p50/p95:   ${e2eCompleteP50Ms?.let { "${it} / ${e2eCompleteP95Ms} ms" } ?: "n/a"}")
         appendLine("    peak memory max:   ${peakMemoryMb?.let { "%.1f MiB".format(it) } ?: "n/a"}")
         appendLine("    thermal spikes:    $thermalEscalations")
         appendLine("  [L4 Product Quality & Baseline Comparison]")
@@ -218,6 +246,10 @@ fun scoreDeviceRun(rows: List<DeviceBenchRow>, cases: List<GoldenCase>): DeviceR
     val initSamples = mutableListOf<Long>()
     val ttftSamples = mutableListOf<Long>()
     val completeSamples = mutableListOf<Long>()
+    val routingSamples = mutableListOf<Long>()
+    val assessmentSamples = mutableListOf<Long>()
+    val e2eFirstTextSamples = mutableListOf<Long>()
+    val e2eCompleteSamples = mutableListOf<Long>()
     var maxMemoryBytes = 0L
     var thermalEscalations = 0
 
@@ -231,6 +263,9 @@ fun scoreDeviceRun(rows: List<DeviceBenchRow>, cases: List<GoldenCase>): DeviceR
         if (row.thermalStatusAfter > row.thermalStatusBefore) {
             thermalEscalations++
         }
+        val routed = row.routeStartMs > 0L && row.routeDecidedMs >= row.routeStartMs
+        if (routed) routingSamples += row.routeDecidedMs - row.routeStartMs
+        if (row.assessmentMs > 0L) assessmentSamples += row.assessmentMs
 
         val case = byId[row.caseId] ?: continue
         val request = row.toMoveCoachRequest(case)
@@ -254,6 +289,16 @@ fun scoreDeviceRun(rows: List<DeviceBenchRow>, cases: List<GoldenCase>): DeviceR
         if (row.generateStartMs > 0L && row.completeMs >= row.generateStartMs) {
             completeSamples += row.completeMs - row.generateStartMs
         }
+        // Only rows that carry every leg: a pre-assessed or pre-route-mark row would understate
+        // the wait by exactly the leg it lacks.
+        if (routed && row.assessmentMs > 0L) {
+            if (row.firstTokenMs >= row.routeStartMs) {
+                e2eFirstTextSamples += row.assessmentMs + (row.firstTokenMs - row.routeStartMs)
+            }
+            if (row.completeMs >= row.routeStartMs) {
+                e2eCompleteSamples += row.assessmentMs + (row.completeMs - row.routeStartMs)
+            }
+        }
 
         scored++
         val score = EvalScorer.scoreMove(request, text)
@@ -269,6 +314,9 @@ fun scoreDeviceRun(rows: List<DeviceBenchRow>, cases: List<GoldenCase>): DeviceR
     val sortedInit = initSamples.sorted()
     val sortedTtft = ttftSamples.sorted()
     val sortedComplete = completeSamples.sorted()
+    val sortedRouting = routingSamples.sorted()
+    val sortedE2eFirst = e2eFirstTextSamples.sorted()
+    val sortedE2eComplete = e2eCompleteSamples.sorted()
 
     return DeviceRunReport(
         file = "",
@@ -298,6 +346,14 @@ fun scoreDeviceRun(rows: List<DeviceBenchRow>, cases: List<GoldenCase>): DeviceR
         ttftP95Ms = nearestRankPercentile(sortedTtft, 0.95),
         completeP50Ms = nearestRankPercentile(sortedComplete, 0.50),
         completeP95Ms = nearestRankPercentile(sortedComplete, 0.95),
+        routingP50Ms = nearestRankPercentile(sortedRouting, 0.50),
+        routingP95Ms = nearestRankPercentile(sortedRouting, 0.95),
+        assessmentP50Ms = nearestRankPercentile(assessmentSamples.sorted(), 0.50),
+        e2eFirstTextP50Ms = nearestRankPercentile(sortedE2eFirst, 0.50),
+        e2eFirstTextP95Ms = nearestRankPercentile(sortedE2eFirst, 0.95),
+        e2eCompleteP50Ms = nearestRankPercentile(sortedE2eComplete, 0.50),
+        e2eCompleteP95Ms = nearestRankPercentile(sortedE2eComplete, 0.95),
+        e2eSamples = sortedE2eFirst.size,
         peakMemoryMb = maxMemoryBytes.takeIf { it > 0L }?.let { it / (1024.0 * 1024.0) },
         thermalEscalations = thermalEscalations,
     )

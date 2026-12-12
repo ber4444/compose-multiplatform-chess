@@ -74,6 +74,8 @@ suspend fun runIosBench(engine: ChessEngine?, iterations: Int) {
         var fallbackReason: String? = null
         var rawOutput: String? = null
         var tokens = 0
+        var routeStart = 0L
+        var routeDecided = 0L
 
         val probe = object : BenchProbe {
             override fun onInitStart() { initStart = nowEpochMillis() }
@@ -86,6 +88,8 @@ suspend fun runIosBench(engine: ChessEngine?, iterations: Int) {
                 fallback = true; fallbackReason = reason.description
             }
             override fun onRawOutput(text: String) { rawOutput = text }
+            override fun onRouteStart() { routeStart = nowEpochMillis() }
+            override fun onRouteDecided() { routeDecided = nowEpochMillis() }
         }
 
         probe.onInitStart()
@@ -133,7 +137,9 @@ suspend fun runIosBench(engine: ChessEngine?, iterations: Int) {
             fallbackTriggered = fallback,
             isEmulator = isEmulator,
             fallbackReason = fallbackReason,
-            rawOutput = rawOutput
+            rawOutput = rawOutput,
+            routeStartMs = routeStart,
+            routeDecidedMs = routeDecided,
         )
 
         appendToFile(resultsFile, GoldenFixtures.jsonLine(fixture, result) + "\n")
