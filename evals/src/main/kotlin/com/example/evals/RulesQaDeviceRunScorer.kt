@@ -60,7 +60,7 @@ internal data class RulesQaDeviceRunReport(
         appendLine("  contradictions:   ${contradictions.size}/$modelOutputs")
         contradictions.forEach { appendLine("    $it") }
         appendLine("  fallback reasons: $fallbackReasons")
-        appendLine("  fallback states:  ${fallbackUiStates.entries.associate { it.key.label to it.value }}")
+        appendLine("  fallback states:  ${FallbackTaxonomy.render(fallbackUiStates)}")
         appendLine("  p95 turn latency: $p95Ms ms")
     }
 }
@@ -99,10 +99,9 @@ internal fun scoreRulesQaDeviceRun(path: Path): RulesQaDeviceRunReport {
                 ?.let { "${row.question} — $it" }
         },
         fallbackReasons = rows.mapNotNull { it.fallbackReason }.groupingBy { it }.eachCount(),
-        fallbackUiStates = FallbackTaxonomy.countStates(
-            rows.filter { it.kind == "FellBack" || it.kind == "Grounded" || it.fallbackReason != null }
-                .map { it.fallbackReason },
-        ),
+        // Every row with a reason: "Fallback" (the runner's kind for RulesQaResult.FellBack) and
+        // "Grounded" (the model's wording was refused and the passage shown instead) both record one.
+        fallbackUiStates = FallbackTaxonomy.countStates(rows.mapNotNull { it.fallbackReason }),
         p95Ms = nearestRankPercentile(elapsed, 0.95) ?: 0L,
     )
 }

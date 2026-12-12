@@ -142,6 +142,8 @@ class DeviceRunScorerTest {
         assertEquals(5229L, report.completeP95Ms)
         assertEquals(0, report.thermalEscalations)
         assertTrue((report.peakMemoryMb ?: 0.0) > 130.0)
+        // One validator veto and one ErrorCode 30 background block: both silent in the app.
+        assertEquals(mapOf(FallbackUiState.SILENT to 2), report.fallbackUiStates)
         val rendered = report.render()
         assertTrue("[L2 Grounding & Validator Parity]" in rendered)
         assertTrue("[L3 Inference & Device Resources]" in rendered)
@@ -171,6 +173,8 @@ class DeviceRunScorerTest {
             assertEquals(1, report.inventedCitationRows)
             assertEquals(listOf("game-001"), report.disagreements)
             assertEquals(10500L, report.p95Ms)
+            // kind FellBack with no recorded reason still counts, as Silent.
+            assertEquals(mapOf(FallbackUiState.SILENT to 1), report.fallbackUiStates)
         } finally {
             java.nio.file.Files.delete(path)
         }

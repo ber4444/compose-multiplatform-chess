@@ -56,7 +56,7 @@ internal data class SummaryDeviceRunReport(
         appendLine("  p95 turn latency:    ${p95Ms?.let { "$it ms" } ?: "n/a"}")
         appendLine("  model rejections:    $rejections")
         appendLine("  no completed output: $missingOutput")
-        appendLine("  fallback UI states:  ${fallbackUiStates.entries.associate { it.key.label to it.value }}")
+        appendLine("  fallback UI states:  ${FallbackTaxonomy.render(fallbackUiStates)}")
         appendLine("  device verdict disagreements: ${disagreements.size} $disagreements")
     }
 }

@@ -185,7 +185,7 @@ data class DeviceRunReport(
         appendLine("  [L4 Product Quality & Baseline Comparison]")
         appendLine("    length violations: $modelLengthViolations")
         appendLine("    fluency violations:$modelFluencyViolations")
-        appendLine("    fallback UI states:${fallbackUiStates.entries.associate { it.key.label to it.value }}")
+        appendLine("    fallback UI states: ${FallbackTaxonomy.render(fallbackUiStates)}")
         appendLine("    move classes:      $moveClasses")
         appendLine("    rows citing a better move: $withBetterMove")
     }

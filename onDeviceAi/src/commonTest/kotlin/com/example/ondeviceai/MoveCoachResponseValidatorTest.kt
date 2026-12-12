@@ -708,7 +708,8 @@ class MoveCoachResponseValidatorTest {
     @Test
     fun `rejects opening a named diagonal the move never left`() {
         val result = MoveCoachResponseValidator.validate(
-            "h3 is a strong move that opens up the a1-h8 diagonal for the bishop.",
+            // No piece named: "for the bishop" would be rejected first, by validatePieceType.
+            "h3 is a strong move that opens up the a1-h8 diagonal.",
             request.copy(moveUci = "h2h3", moveDisplay = "h3", motifs = listOf("pawn-push")),
         )
         assertIs<MoveCoachResponseValidator.Result.Invalid>(result)

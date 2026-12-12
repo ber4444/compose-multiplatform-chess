@@ -20,6 +20,7 @@ class RulesQaDeviceRunScorerTest {
             assertEquals(listOf("What rating?"), report.inventedCitations)
             assertEquals(1, report.rescued)
             assertEquals(20000L, report.p95Ms)
+            assertEquals(mapOf(FallbackUiState.SILENT to 1), report.fallbackUiStates)
         } finally {
             Files.delete(path)
         }
