@@ -397,6 +397,7 @@ private data class StreamedChatTurn(
     val ttftMs: Long,
     val completeMs: Long,
     val tokenEvents: Int,
+    val timing: ChatStreamTiming,
 )
 
 private suspend fun evaluateChatRoute(
@@ -408,6 +409,7 @@ private suspend fun evaluateChatRoute(
     val ttftSamples = mutableListOf<Long>()
     val completeSamples = mutableListOf<Long>()
     val tokenCounts = mutableListOf<Int>()
+    val streamTimings = mutableListOf<ChatStreamTiming>()
     transcripts.forEach { transcript ->
         transcript.turns.forEachIndexed { turnIndex, turn ->
             val streamed = streamChat(client, transcript.toRequest(turnIndex))
@@ -418,6 +420,7 @@ private suspend fun evaluateChatRoute(
             ttftSamples += streamed.ttftMs
             completeSamples += streamed.completeMs
             tokenCounts += streamed.tokenEvents
+            streamTimings += streamed.timing
             stats.record(
                 EvalScorer.scoreChat(turn, text),
                 retried = false,
@@ -426,7 +429,7 @@ private suspend fun evaluateChatRoute(
             )
         }
     }
-    writeChatTimingSummary(name, ttftSamples, completeSamples, tokenCounts)
+    writeChatTimingSummary(name, ttftSamples, completeSamples, tokenCounts, streamTimings)
     return stats
 }
 
@@ -435,6 +438,7 @@ private fun writeChatTimingSummary(
     ttftSamples: List<Long>,
     completeSamples: List<Long>,
     tokenCounts: List<Int>,
+    streamTimings: List<ChatStreamTiming>,
 ) {
     if (ttftSamples.isEmpty()) return
     val sortedTtft = ttftSamples.sorted()
@@ -444,7 +448,11 @@ private fun writeChatTimingSummary(
         appendLine("route=$route turns=${ttftSamples.size}")
         appendLine("ttft_ms p50=${nearestRankPercentile(sortedTtft, 0.50)} p95=${nearestRankPercentile(sortedTtft, 0.95)}")
         appendLine("complete_ms p50=${nearestRankPercentile(sortedComplete, 0.50)} p95=${nearestRankPercentile(sortedComplete, 0.95)}")
-        appendLine("token_events min=${sortedTokens.first()} p50=${sortedTokens[sortedTokens.size / 2]} max=${sortedTokens.last()}")
+        // Nearest-rank like the two lines above; `sorted[size / 2]` picked the upper median, so the
+        // three p50s in this file were computed two different ways.
+        val tokenP50 = nearestRankPercentile(sortedTokens.map { it.toLong() }, 0.50)
+        appendLine("token_events min=${sortedTokens.first()} p50=$tokenP50 max=${sortedTokens.last()}")
+        ChatStreamTiming.summaryLines(streamTimings).forEach { appendLine(it) }
     }
     java.io.File("build/$route-timings.txt").apply { parentFile?.mkdirs() }.writeText(summary)
 }
@@ -456,6 +464,7 @@ private suspend fun streamChat(client: HttpClient, request: PositionChatRequest)
     val startNs = System.nanoTime()
     var firstTokenNs: Long? = null
     var tokenEvents = 0
+    val tokenArrivalNs = mutableListOf<Long>()
     client.preparePost("/v1/positions/chat/stream") {
         contentType(ContentType.Application.Json)
         setBody(request)
@@ -471,7 +480,9 @@ private suspend fun streamChat(client: HttpClient, request: PositionChatRequest)
                 ?: continue
             if (event.type == ChatStreamEvent.TYPE_TOKEN) {
                 tokenEvents++
-                if (firstTokenNs == null) firstTokenNs = System.nanoTime()
+                val now = System.nanoTime()
+                tokenArrivalNs += now
+                if (firstTokenNs == null) firstTokenNs = now
             } else if (firstTokenNs == null && (event.type == ChatStreamEvent.TYPE_FALLBACK || event.type == ChatStreamEvent.TYPE_DONE)) {
                 firstTokenNs = System.nanoTime()
             }
@@ -490,6 +501,7 @@ private suspend fun streamChat(client: HttpClient, request: PositionChatRequest)
         ttftMs = ttftMs.coerceAtLeast(0L),
         completeMs = completeMs.coerceAtLeast(0L),
         tokenEvents = tokenEvents,
+        timing = ChatStreamTiming.of(tokenArrivalNs),
     )
 }
 
