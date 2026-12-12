@@ -661,8 +661,12 @@ The `allowLocal = false` flag on `openingExplainer` and `positionChat` policies 
 > `(fromQuestion + refined).take(2)` — sized for the removed gemma3-270m — which meant the refined
 > query never reached the prompt, and a draw-specific "Yes — … drawn" example the model copied. On a
 > Pixel 10 Pro XL that produced four factually wrong, validator-approved answers in every pass; the
-> fix leaves one. The validator checks provenance, not truth, so this is not visible from its pass
-> rate. See `docs/benchmarks/on-device-ai/rules-qa-2026-11.md`.
+> fix leaves one. The validator then checked provenance, not truth, so this was not visible from its
+> pass rate. `RulesQaFactCheck` now adds a conservative truth check — a table of statements each
+> passage rules out (wrong counts, negated rules, wrong piece movement), matched against every
+> passage the model was given — and `:evals:scoreDeviceRun -Psurface=rules-qa` re-validates recorded
+> answers and lists them as `contradictions`. It does not catch a contradiction it has no row for.
+> See `docs/benchmarks/on-device-ai/rules-qa-2026-11.md`.
 >
 > **Two questions are deliberately open here.** The answer turn still asks the model to
 > reproduce `[id]` in prose rather than emitting a structured answer envelope; and nothing yet

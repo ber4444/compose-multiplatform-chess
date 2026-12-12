@@ -66,6 +66,20 @@ question. Measured one variable at a time, one pass each:
 The interleaving scores the same as question-first; it is kept because it is the only variant in
 which the refinement turn — a full model call — can influence the prompt.
 
+### Since this run: a contradiction check
+
+Every wrong answer above passed `RulesQaResponseValidator`, which checked provenance (an `[id]` or
+shared words) and not truth. `RulesQaFactCheck` now rejects an answer that plainly contradicts a
+passage the model was given: a table of statements each passage rules out, such as "you cannot have
+a second queen" against `promotion` or "a knight cannot jump" against `knight-movement`, with a
+negation just before or inside the claim cancelling it. It is deliberately narrow — no rulebook
+passage may trip it (`RulesQaFactCheckTest`), and an answer it rejects is replaced by the retrieved
+passage, not by the fallback text. `./gradlew :evals:scoreDeviceRun -Psurface=rules-qa` re-validates
+each recorded model answer and lists the rejections under `contradictions`, so this run's JSONL can
+be re-scored without a phone. The exact wording of the surviving "second queen" answer (*"No… Each
+player starts with only one queen"*) states a true fact about the starting position, and the check
+does not reject it; only the "No" is wrong.
+
 ## iOS — Foundation Models, iOS 27.0 simulator (iPhone 18 Pro), one pass, unchanged code
 
 The iOS tool ranks the corpus with `NLEmbedding` and returns four passages for a model-written
