@@ -17,11 +17,12 @@ bounded conversation history. Nothing identifies a user.
 | `POST /v1/openings/explain` | Identifies the opening from the moves and composes a 2–3 sentence explanation |
 | `POST /v1/positions/chat/stream` | Answers a chat turn as server-sent events |
 
-[`openapi.yaml`](openapi.yaml) is the hand-written contract for `/health` and the explain endpoint,
-and a swagger-request-validator test in `:server:test` checks real responses against it. It is
-written by hand because a spec generated from the routing tree can't catch the server drifting from
-it. The chat stream isn't in it yet
-([#235](https://github.com/ber4444/compose-multiplatform-chess/issues/235)).
+[`openapi.yaml`](openapi.yaml) is the hand-written contract for all three endpoints, and a
+swagger-request-validator test in `:server:test` (`OpenApiContractTest`) checks real responses
+against it. For the chat stream it posts a turn to the in-process server and checks every `data:`
+payload against the `ChatStreamEvent` schema, for a template, an LLM, a fallback and an error
+stream. The spec is written by hand because a spec generated from the routing tree can't catch the
+server drifting from it.
 
 ### Chat stream
 
@@ -34,6 +35,7 @@ and a message of at most 500 characters. The response is a stream of `data: <jso
 | `token` | Append `text` to the reply in progress |
 | `done` | The turn is complete and validated. `composerId` names the producer (`llm-chat-v1` or `template-chat-v1`) |
 | `fallback` | Validation failed: replace the streamed tokens with the deterministic `text` |
+| `diagnostics` | Sent once, right before the terminal event, with the same `CloudDiagnostics` the explain endpoint returns |
 | `error` | The stream failed before producing any validated text |
 
 `StreamingChatComposer` runs `LlmChatComposer` (the provider), then `PositionChatValidator`, then
