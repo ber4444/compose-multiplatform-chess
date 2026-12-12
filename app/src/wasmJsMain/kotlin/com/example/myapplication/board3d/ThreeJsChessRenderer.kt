@@ -25,8 +25,18 @@ internal interface ComposeWebGlFrameRenderer {
     fun renderInto(framebuffer: WebGLFramebuffer)
 }
 
-/** Three.js renderer adapted from the archived Web renderer to draw into Compose's WebGL target. */
-enum class ThreeJsQuality { PERFORMANCE, BALANCED }
+/**
+ * Requested render profile; the renderer lowers it if the browser cannot support it (see
+ * threejs-renderer/src/quality-profile.js). Every profile tone-maps and encodes sRGB.
+ */
+enum class ThreeJsQuality(internal val jsName: String) {
+    /** 8-bit target without MSAA or post effects. */
+    MINIMAL("minimal"),
+    /** 8-bit target with MSAA, no bloom or SMAA. */
+    PERFORMANCE("performance"),
+    /** HDR target, MSAA, bloom and SMAA: the Android reference look. */
+    BALANCED("balanced"),
+}
 
 data class ThreeJsRendererConfig(
     val resolutionScale: Float = 1f,
@@ -52,6 +62,9 @@ class ThreeJsChessRenderer(
     private var isReady = false
     private var isDisposed = false
     private var jsRenderer: JsAny? = null
+    // Latest drawing size; a resize can arrive while the asynchronous init is still loading assets.
+    private var widthPx = 1
+    private var heightPx = 1
 
     private val driver = Board3DAnimationDriver(
         scope = scope,
@@ -67,14 +80,7 @@ class ThreeJsChessRenderer(
         if (isDisposed) return
         val wasmSurface = surface as? WasmChess3DSurface ?: return
         if (this.surface?.canvas === wasmSurface.canvas) {
-            if (isReady) {
-                camera = camera.copy(
-                    aspect = wasmSurface.widthPx.toFloat() / wasmSurface.heightPx.coerceAtLeast(1),
-                )
-                jsResize(jsRenderer!!, wasmSurface.widthPx, wasmSurface.heightPx)
-                applyCamera()
-            }
-            requestFrame()
+            resizeTo(wasmSurface.widthPx, wasmSurface.heightPx)
             return
         }
 
@@ -82,24 +88,27 @@ class ThreeJsChessRenderer(
         if (jsRenderer != null) jsDispose(jsRenderer!!)
         jsRenderer = null
         this.surface = wasmSurface
+        widthPx = wasmSurface.widthPx.coerceAtLeast(1)
+        heightPx = wasmSurface.heightPx.coerceAtLeast(1)
         isReady = false
         mutableFailureMessage.value = null
         initJob = scope.launch {
             try {
                 val context = wasmSurface.context
                     ?: error("Three.js requires the Compose-owned WebGL context")
+                val initWidth = widthPx
+                val initHeight = heightPx
                 jsRenderer = createRenderer(
                     wasmSurface.canvas,
                     context,
-                    wasmSurface.widthPx,
-                    wasmSurface.heightPx,
-                    config.quality == ThreeJsQuality.PERFORMANCE,
-                    onContextRestored = ::requestFrame,
+                    initWidth,
+                    initHeight,
+                    config.quality.jsName,
+                    onInvalidate = ::requestFrame,
                 )
                 isReady = true
-                camera = camera.copy(
-                    aspect = wasmSurface.widthPx.toFloat() / wasmSurface.heightPx.coerceAtLeast(1),
-                )
+                if (widthPx != initWidth || heightPx != initHeight) jsResize(jsRenderer!!, widthPx, heightPx)
+                camera = camera.copy(aspect = widthPx.toFloat() / heightPx)
                 applyCamera()
                 driver.setPosition(runCatching { Board3DSceneMapper.fromFen(pendingFen) }.getOrNull(), null)
                 driver.refresh()
@@ -145,15 +154,7 @@ class ThreeJsChessRenderer(
                 driver.markDirty()
                 requestFrame()
             }
-            is Board3DInput.Resize -> {
-                if (event.widthPx > 0 && event.heightPx > 0) {
-                    camera = camera.copy(aspect = event.widthPx.toFloat() / event.heightPx)
-                    if (isReady) jsResize(jsRenderer!!, event.widthPx, event.heightPx)
-                    applyCamera()
-                    driver.markDirty()
-                    requestFrame()
-                }
-            }
+            is Board3DInput.Resize -> resizeTo(event.widthPx, event.heightPx)
             else -> Unit
         }
     }
@@ -171,6 +172,17 @@ class ThreeJsChessRenderer(
         scope.cancel()
         if (jsRenderer != null) jsDispose(jsRenderer!!)
         jsRenderer = null
+    }
+
+    private fun resizeTo(width: Int, height: Int) {
+        if (width <= 0 || height <= 0) return
+        widthPx = width
+        heightPx = height
+        camera = camera.copy(aspect = width.toFloat() / height)
+        if (isReady) jsResize(jsRenderer!!, width, height)
+        applyCamera()
+        driver.markDirty()
+        requestFrame()
     }
 
     private fun applyCamera() {
@@ -195,21 +207,23 @@ private suspend fun createRenderer(
     context: WebGLRenderingContext,
     width: Int,
     height: Int,
-    performanceQuality: Boolean,
-    onContextRestored: () -> Unit,
+    quality: String,
+    onInvalidate: () -> Unit,
 ): JsAny = suspendCancellableCoroutine { continuation ->
-    jsCreateRenderer(canvas, context, width, height, performanceQuality, onContextRestored, { renderer ->
+    jsCreateRenderer(canvas, context, width, height, quality, onInvalidate, { renderer ->
         if (continuation.isActive) continuation.resume(renderer) else jsDispose(renderer)
     }, { message ->
         if (continuation.isActive) continuation.resumeWithException(IllegalStateException(message))
     })
 }
 
-@JsFun("(canvas, context, width, height, performanceQuality, onContextRestored, onReady, onError) => { import(/* webpackIgnore: true */ new URL('chess3d-three-renderer.js', document.baseURI).href).then(m => { const api = m.createChess3DRenderer({ quality: performanceQuality ? 'performance' : 'balanced', onContextRestored }); return api.init(canvas, context, width, height).then(ok => { if (ok) onReady(api); else { api.dispose(); onError('Three.js renderer initialization failed'); } }); }).catch(error => onError(String(error))); }")
+// onInvalidate covers every frame the renderer asks for on its own: the skybox arriving after the
+// board, context restoration, and a profile step-down after GL errors.
+@JsFun("(canvas, context, width, height, quality, onInvalidate, onReady, onError) => { import(/* webpackIgnore: true */ new URL('chess3d-three-renderer.js', document.baseURI).href).then(m => { const api = m.createChess3DRenderer({ quality, onInvalidate }); return api.init(canvas, context, width, height).then(ok => { if (ok) onReady(api); else { const reason = api.lastError; api.dispose(); onError(reason ? 'Three.js renderer initialization failed: ' + reason : 'Three.js renderer initialization failed'); } }); }).catch(error => onError(String(error))); }")
 private external fun jsCreateRenderer(
     canvas: HTMLCanvasElement, context: WebGLRenderingContext, width: Int, height: Int,
-    performanceQuality: Boolean,
-    onContextRestored: () -> Unit, onReady: (JsAny) -> Unit, onError: (String) -> Unit,
+    quality: String,
+    onInvalidate: () -> Unit, onReady: (JsAny) -> Unit, onError: (String) -> Unit,
 )
 
 @JsFun("(renderer, s) => renderer.setScene(s)")

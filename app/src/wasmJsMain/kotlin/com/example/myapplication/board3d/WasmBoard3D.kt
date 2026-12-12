@@ -114,8 +114,11 @@ private fun ThreeJsWasmBoard3DSurface(
             return@BoxWithConstraints
         }
 
-        val widthPx = target.size.width.coerceAtLeast(1)
-        val heightPx = target.size.height.coerceAtLeast(1)
+        // Size the renderer from requestedSize, not target.size: target.size stays IntSize.Zero until
+        // the first render, and render {} reallocates the framebuffer to requestedSize before it
+        // runs the block, so requestedSize is what renderInto() actually draws into.
+        val widthPx = requestedSize.width
+        val heightPx = requestedSize.height
         val frameRenderer = renderer as? ComposeWebGlFrameRenderer
         val failureFlow: kotlinx.coroutines.flow.StateFlow<String?> =
             frameRenderer?.failureMessage ?: remember { MutableStateFlow<String?>(null) }
@@ -123,6 +126,11 @@ private fun ThreeJsWasmBoard3DSurface(
         DisposableEffect(renderer, target) {
             renderer.attach(WasmChess3DSurface(target.htmlCanvas, widthPx, heightPx, target.webGLContext))
             onDispose { renderer.detach() }
+        }
+        // The target object survives size changes (window resize, rotation, panel changes), so the
+        // attach above runs once. Pass later sizes on so the viewport and aspect follow the texture.
+        LaunchedEffect(renderer, widthPx, heightPx) {
+            renderer.onUserInteraction(Board3DInput.Resize(widthPx, heightPx))
         }
 
         LaunchedEffect(renderer, target) {
