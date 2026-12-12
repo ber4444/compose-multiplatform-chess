@@ -665,6 +665,27 @@ private suspend fun evaluateLlmComposed(cases: List<GoldenCase>): RouteStats {
             diagnosticScore = null // Local LLM compose skips the HTTP layer
         )
     }
+    // Blind-audit input (Layer 4): each accepted LLM answer beside what TemplateComposer writes
+    // from the same passages — the text the product shows without a provider. Feed it to
+    // `./gradlew :evals:exportAuditPack -Psurface=pairs -Pfile=build/audit-input/local-llm-compose-pairs.jsonl`.
+    val template = TemplateComposer()
+    AuditCandidates.writePairsFile(
+        composedByCase.filter { (_, composed) -> composed.composerId == LlmComposer.ID }.map { (case, composed) ->
+            AuditCandidate(
+                caseId = case.id,
+                surface = "opening-explainer",
+                modelText = composed.text,
+                baselineText = template.compose(case.toOpeningRequest(), passagesByCase[case.id].orEmpty()).text,
+                baselineName = "TemplateComposer",
+                modelIdentifier = environment["COACH_LLM_MODEL"].orEmpty(),
+                context = buildMap {
+                    case.eco?.let { put("eco", it) }
+                    put("moves", case.movesSan.joinToString(" "))
+                },
+            )
+        },
+        Path.of("build/audit-input/local-llm-compose-pairs.jsonl"),
+    )
     // Same reason: the attempt log is sorted back into case order so two runs of the same build
     // produce a diffable file.
     val caseOrder = cases.withIndex().associate { (index, case) -> case.id to index }

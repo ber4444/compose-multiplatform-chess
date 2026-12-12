@@ -90,27 +90,53 @@ tasks.register<JavaExec>("scoreDeviceRun") {
     }
 }
 
+/**
+ * Layer 4 hand audit: a blinded A/B sheet of model text against the deterministic baseline the
+ * product would otherwise show, plus a rubric and the unblinding key, from a recorded run.
+ *
+ *     ./gradlew :evals:exportAuditPack -Pfile=../build/bench/results.jsonl [-Psurface=coach|summary|rules-qa|pairs] [-Pn=100] [-PoutDir=build/audit] [-Pseed=…]
+ *
+ * `-Psurface=pairs` reads a generic pairs JSONL, which `:evals:run` writes to
+ * `build/audit-input/local-llm-compose-pairs.jsonl` (LlmComposer vs TemplateComposer) when a provider
+ * key is set. No default file: exporting the test fixture by accident would look like a real pack.
+ */
 tasks.register<JavaExec>("exportAuditPack") {
     group = "verification"
-    description = "Export a blind pairwise preference + semantic-audit pack (-Pfile=..., [-Pn=100], [-PoutDir=build/audit])."
+    description = "Export a blind pairwise preference + semantic-audit pack (-Pfile=..., [-Psurface=coach], [-Pn=100], [-PoutDir=build/audit])."
     mainClass.set("com.example.evals.AuditHarnessKt")
     classpath = sourceSets["main"].runtimeClasspath
     argumentProviders.add {
-        val file = providers.gradleProperty("file").orNull ?: "src/test/resources/device-run-fixture.jsonl"
-        val n = providers.gradleProperty("n").getOrElse("100")
-        val outDir = providers.gradleProperty("outDir").getOrElse("build/audit")
-        listOf("export", file, n, outDir)
+        val file = providers.gradleProperty("file").orNull
+            ?: error("exportAuditPack needs -Pfile=<results.jsonl> (paths resolve against evals/)")
+        listOf(
+            "export",
+            file,
+            providers.gradleProperty("surface").getOrElse("coach"),
+            providers.gradleProperty("n").getOrElse("100"),
+            providers.gradleProperty("outDir").getOrElse("build/audit"),
+            providers.gradleProperty("seed").getOrElse(""),
+        )
     }
 }
 
+/**
+ * Unblinds a filled-in audit sheet and checks the ship bar; fails the build unless it is PASS
+ * (`-Pgate=false` to only print). `-Precord=true` appends the result to `audits/history.jsonl`
+ * (`-Phistory=…` for another file), the record periodic audits are compared against.
+ */
 tasks.register<JavaExec>("scoreAudit") {
     group = "verification"
-    description = "Unblind and score a completed Layer 4 audit (-Preview=..., -Pkey=...)."
+    description = "Unblind and score a completed Layer 4 audit (-Preview=..., -Pkey=..., [-Pgate=true], [-Precord=true])."
     mainClass.set("com.example.evals.AuditHarnessKt")
     classpath = sourceSets["main"].runtimeClasspath
     argumentProviders.add {
-        val review = providers.gradleProperty("review").getOrElse("build/audit/audit-review.jsonl")
-        val key = providers.gradleProperty("key").getOrElse("build/audit/audit-key.json")
-        listOf("score", review, key)
+        val record = providers.gradleProperty("record").getOrElse("false").toBoolean()
+        listOf(
+            "score",
+            providers.gradleProperty("review").getOrElse("build/audit/audit-review.jsonl"),
+            providers.gradleProperty("key").getOrElse("build/audit/audit-key.json"),
+            providers.gradleProperty("gate").getOrElse("true"),
+            providers.gradleProperty("history").orNull ?: if (record) "audits/history.jsonl" else "",
+        )
     }
 }
