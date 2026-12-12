@@ -1,5 +1,9 @@
 # Coaching grounded in verified game facts
 
+> **Historical note (#237):** Cactus is no longer part of `:onDeviceAi`. `VendorRoute.CactusLocal`
+> and the unused Firebase BOM were removed, and `VendorRoute.MlKitPrompt` is the only Android route left.
+> Where this document describes Cactus as live, read it as a record of the plan at the time.
+
 > Status: in-progress. (RAG-1 through RAG-3 are completed). **Revision 2.** Revision 1 covered only the on-device move
 > coach. This revision folds in the game-summary redesign, memory/habits, chat scoping, and the
 > grounding-substrate switch — after two rounds of on-device and deployed-server evidence showed the

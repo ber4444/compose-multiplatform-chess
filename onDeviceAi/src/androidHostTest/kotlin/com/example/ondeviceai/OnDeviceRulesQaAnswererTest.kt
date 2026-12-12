@@ -43,7 +43,7 @@ class OnDeviceRulesQaAnswererTest {
         )
         coEvery { generator.release() } returns Unit
 
-        val output = answerer.answer(question, VendorRoute.CactusLocal())
+        val output = answerer.answer(question, VendorRoute.MlKitPrompt())
 
         assertTrue(output.text.contains("It is a draw [draw]."))
         assertEquals(listOf("draw"), output.retrievedPassageIds)
@@ -69,7 +69,7 @@ class OnDeviceRulesQaAnswererTest {
         )
         coEvery { generator.release() } returns Unit
 
-        val output = answerer.answer(question, VendorRoute.CactusLocal())
+        val output = answerer.answer(question, VendorRoute.MlKitPrompt())
 
         // An unparseable refinement must leave the question's own passages in play -- it may not
         // clear them, and the answer turn still has to produce a grounded answer.
@@ -100,7 +100,7 @@ class OnDeviceRulesQaAnswererTest {
         )
         coEvery { generator.release() } returns Unit
 
-        val output = answerer.answer(question, VendorRoute.CactusLocal())
+        val output = answerer.answer(question, VendorRoute.MlKitPrompt())
 
         // Never RulesQaFallback: retrieval succeeded, so the user gets the rule.
         assertTrue(output.text.contains("A game is drawn when neither player can win."))
@@ -130,7 +130,7 @@ class OnDeviceRulesQaAnswererTest {
         )
         coEvery { generator.release() } returns Unit
 
-        val output = answerer.answer(question, VendorRoute.CactusLocal())
+        val output = answerer.answer(question, VendorRoute.MlKitPrompt())
 
         assertTrue(output.text.contains("It is a draw [draw2]."))
         assertEquals(listOf("draw", "draw2"), output.retrievedPassageIds)
@@ -161,7 +161,7 @@ class OnDeviceRulesQaAnswererTest {
         )
         coEvery { generator.release() } returns Unit
 
-        val output = answerer.answer(question, VendorRoute.CactusLocal())
+        val output = answerer.answer(question, VendorRoute.MlKitPrompt())
 
         assertTrue(output.text.contains("It is a draw [draw2]."))
         assertEquals(listOf("draw", "draw2"), output.retrievedPassageIds)
@@ -191,7 +191,7 @@ class OnDeviceRulesQaAnswererTest {
         }
         coEvery { generator.release() } returns Unit
 
-        val output = answerer.answer(question, VendorRoute.CactusLocal())
+        val output = answerer.answer(question, VendorRoute.MlKitPrompt())
 
         // Should fall back to the ungrounded text built from passages
         assertTrue(output.text.contains("A game is drawn when neither player can win."))
@@ -221,7 +221,7 @@ class OnDeviceRulesQaAnswererTest {
         )
         coEvery { generator.release() } returns Unit
 
-        val output = answerer.answer(question, VendorRoute.CactusLocal())
+        val output = answerer.answer(question, VendorRoute.MlKitPrompt())
 
         assertTrue(output.text.contains("It is a draw [draw2]."))
         assertEquals(listOf("draw", "draw2"), output.retrievedPassageIds)
@@ -250,7 +250,7 @@ class OnDeviceRulesQaAnswererTest {
         )
         coEvery { generator.release() } returns Unit
 
-        val output = answerer.answer(question, VendorRoute.CactusLocal())
+        val output = answerer.answer(question, VendorRoute.MlKitPrompt())
 
         // Hallucinated id causes ungrounded to fail, fallback to passage directly
         assertTrue(output.text.contains("A game is drawn when neither player can win."))
@@ -281,7 +281,7 @@ class OnDeviceRulesQaAnswererTest {
         )
         coEvery { generator.release() } returns Unit
 
-        val output = answerer.answer(question, VendorRoute.CactusLocal())
+        val output = answerer.answer(question, VendorRoute.MlKitPrompt())
 
         assertTrue("promotion" in output.retrievedPassageIds)
         assertTrue(output.text.contains("[promotion]"))

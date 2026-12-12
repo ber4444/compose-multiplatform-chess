@@ -77,7 +77,7 @@ class AiRoutePolicyDeciderTest {
     @Test
     fun `move coach can never route to cloud across runtime contexts`() {
         val contexts = buildList {
-            for (vendors in listOf(emptyList(), listOf(VendorRoute.LiteRtLm()), listOf(VendorRoute.CactusLocal()))) {
+            for (vendors in listOf(emptyList(), listOf(VendorRoute.LiteRtLm()), listOf(VendorRoute.MlKitPrompt()))) {
                 for (hasNetwork in listOf(false, true)) {
                     for (setting in AiUserSetting.entries) {
                         for (thermal in ThermalState.entries) {
@@ -114,7 +114,7 @@ class AiRoutePolicyDeciderTest {
         // allowCloud(policy) && hasNetwork && !backgrounded && thermal != CRITICAL && underCostCeiling
         // AND the user hasn't pinned OFFLINE_ONLY. Because allowLocal = false, it will route to cloud even if a local model is present.
         val contexts = buildList {
-            for (vendors in listOf(emptyList(), listOf(VendorRoute.LiteRtLm()), listOf(VendorRoute.CactusLocal()))) {
+            for (vendors in listOf(emptyList(), listOf(VendorRoute.LiteRtLm()), listOf(VendorRoute.MlKitPrompt()))) {
                 for (hasNetwork in listOf(false, true)) {
                     for (setting in AiUserSetting.entries) {
                         for (thermal in ThermalState.entries) {
@@ -451,7 +451,6 @@ class AiRoutePolicyDeciderTest {
      */
     private val allVendorRoutes: List<VendorRoute> = listOf(
         VendorRoute.MlKitPrompt(),
-        VendorRoute.CactusLocal(),
         VendorRoute.AppleFoundationModels(),
         VendorRoute.LiteRtLm(),
     )
@@ -463,7 +462,6 @@ class AiRoutePolicyDeciderTest {
         allVendorRoutes.forEach { route ->
             val expected = when (route) {
                 is VendorRoute.MlKitPrompt -> false
-                is VendorRoute.CactusLocal -> false
                 is VendorRoute.AppleFoundationModels -> false
                 is VendorRoute.LiteRtLm -> false
             }
@@ -557,7 +555,7 @@ class AiRoutePolicyDeciderTest {
     @Test
     fun `a policy with allowLocal=false never routes on-device even with vendors available`() {
         val vendorRichContext = AiContextSnapshot(
-            availableLocalVendors = listOf(VendorRoute.MlKitPrompt(), VendorRoute.CactusLocal()),
+            availableLocalVendors = listOf(VendorRoute.MlKitPrompt(), VendorRoute.LiteRtLm()),
             isNetworkAvailable = true,
             isAppForegrounded = true,
             userSetting = AiUserSetting.ALLOW_CLOUD,
@@ -582,7 +580,7 @@ class AiRoutePolicyDeciderTest {
     @Test
     fun `the same policy with allowLocal=true does prefer an available local vendor`() {
         val vendorRichContext = AiContextSnapshot(
-            availableLocalVendors = listOf(VendorRoute.CactusLocal()),
+            availableLocalVendors = listOf(VendorRoute.MlKitPrompt()),
             isNetworkAvailable = true,
             isAppForegrounded = true,
             userSetting = AiUserSetting.ALLOW_CLOUD,
@@ -594,6 +592,6 @@ class AiRoutePolicyDeciderTest {
             vendorRichContext,
         )
         assertIs<AiRoutePolicyDecider.Decision.RunOnDevice>(decision)
-        assertEquals(VendorRoute.CactusLocal(), decision.route)
+        assertEquals(VendorRoute.MlKitPrompt(), decision.route)
     }
 }
