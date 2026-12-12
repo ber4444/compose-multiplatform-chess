@@ -83,6 +83,11 @@ export function createChess3DRenderer(options = {}) {
   let renderer = null, scene = null, camera = null, gl = null, canvasElement = null
   let caps = null, profile = null
   let composer = null, presentTarget = null, originalSetRenderTarget = null
+  // The fullscreen triangle every post-processing pass draws. Pass.js shares one instance across the
+  // page, so its 'dispose' listeners can belong to other renderers too; quadListeners holds the
+  // ones this renderer's draws added (see dropLostContextDisposeListeners()).
+  let quadGeometry = null
+  const quadListeners = new Set()
   let presenting = false     // true only while composer.render() draws a frame for the host
   let width = 1, height = 1
   let baseFov = 45
@@ -242,7 +247,11 @@ export function createChess3DRenderer(options = {}) {
       renderer.resetState()
       renderer.setRenderTargetFramebuffer(presentTarget, hostFramebuffer)
       presenting = true
+      const quadBefore = disposeListeners(quadGeometry)
       try { composer.render() } finally { presenting = false }
+      for (const listener of disposeListeners(quadGeometry)) {
+        if (!quadBefore.includes(listener)) quadListeners.add(listener)
+      }
       restoreHostState(hostFramebuffer)
       if (checkErrors) {
         errorCheckFramesLeft--
@@ -315,10 +324,17 @@ export function createChess3DRenderer(options = {}) {
     const owners = [...geometries, ...materials, ...textures]
     if (presentTarget) owners.push(presentTarget, ...presentTarget.textures)
     for (const owner of owners) {
-      const listeners = owner._listeners?.dispose
-      if (!listeners) continue
-      for (const listener of [...listeners]) owner.removeEventListener('dispose', listener)
+      for (const listener of disposeListeners(owner)) owner.removeEventListener('dispose', listener)
     }
+    // The passes' shared fullscreen triangle went with the old composer, but the next pipeline
+    // draws the same object, and its dispose() would run the old managers' listener too. Remove
+    // only the listeners this renderer added: another renderer's are still live.
+    for (const listener of quadListeners) quadGeometry?.removeEventListener('dispose', listener)
+    quadListeners.clear()
+  }
+
+  function disposeListeners(owner) {
+    return [...(owner?._listeners?.dispose ?? [])]
   }
 
   function applyProjection(aspect) {
@@ -344,6 +360,7 @@ export function createChess3DRenderer(options = {}) {
     if (profile.smaa) composer.addPass(new SMAAPass(width, height))
     composer.addPass(new OutputPass())
     composer.setSize(width, height)
+    quadGeometry = composer.copyPass.fsQuad._mesh.geometry
     errorCheckFramesLeft = ERROR_CHECK_FRAMES
   }
 
