@@ -1,5 +1,7 @@
 package com.example.ondeviceai
 
+import kotlin.math.roundToInt
+
 object MoveCoachPromptBuilder {
 
     /**
@@ -38,7 +40,9 @@ object MoveCoachPromptBuilder {
      */
     internal fun winPercentLossPhrase(winPercentLost: Double?): String? {
         if (winPercentLost == null || winPercentLost < 1.0) return null
-        return "It drops your winning chances by ${winPercentLost.toInt()}%"
+        // Rounded, not truncated: toInt() quoted a 4.96-point loss as "4%". DeterministicCoach rounds
+        // the same way, so the baseline sentence and this fact never disagree by a point.
+        return "It drops your winning chances by ${winPercentLost.roundToInt()}%"
     }
 
     /**

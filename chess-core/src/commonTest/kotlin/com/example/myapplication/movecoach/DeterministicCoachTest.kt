@@ -3,6 +3,7 @@ package com.example.myapplication.movecoach
 import com.example.myapplication.MoveAssessment
 import com.example.myapplication.MoveClass
 import com.example.myapplication.MoveRecord
+import com.example.myapplication.Set
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -113,6 +114,20 @@ class DeterministicCoachTest {
             record(assessment = assessment(motifs = listOf("develops", "hangs-piece"))),
         )
         assertTrue("undefended" in explanation, explanation)
+    }
+
+    @Test
+    fun `the win-probability fallback rounds the loss`() {
+        // 0 to -200 cp loses 17.62 points of win probability; toInt() said 17% (#224). The prompt
+        // builder in :onDeviceAi rounds the same way, so both quote the same number.
+        val explanation = DeterministicCoach.buildExplanation(
+            record(assessment = MoveAssessment(
+                cpBefore = 0, cpPlayed = -200, cpBest = 0, cpLoss = 200,
+                moveClass = MoveClass.MISTAKE, motifs = emptyList()
+            )),
+            playerSide = Set.WHITE,
+        )
+        assertTrue("by 18%" in explanation, explanation)
     }
 
     @Test
