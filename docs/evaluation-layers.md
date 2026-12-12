@@ -16,7 +16,7 @@ The chess app's evaluation suite is organized into four layers tailored to how t
 ## Layer 1 — Engine & Non-LLM ML
 
 * **Legal move generation:** Verified arithmetically by the perft rig (`PerftTest`, `PerftCanonicalGateTest`, `PerftDeepTest`, `PerftVsStockfishTest` in `:chess-core`; see [perft.md](perft.md)).
-* **Per-move assessments & habits:** `MoveAssessor`, `MotifDetector`, `DeterministicCoach`, and `HabitAggregator` ground Move Coach and History habits. Side-aware golden assessments live in `evals/golden/move-coach-facts-2026-11.json` (see [evals/golden/README.md](../evals/golden/README.md)).
+* **Per-move assessments & habits:** `MoveAssessor`, `MotifDetector`, `DeterministicCoach`, and `HabitAggregator` ground Move Coach and History habits. Side-aware golden assessments live in `evals/golden/move-coach-facts-2026-12.json` (see [evals/golden/README.md](../evals/golden/README.md)).
 * **Maia-3 human-move prediction:** Evaluated by distributional parity against PyTorch's top-5 moves at each golden rating band (`BundledMaiaParity`, run by `OnnxMaiaRuntimeTest`, `MaiaLiteRtSimulatorTest` and `MaiaOnDeviceTest`; encoder and band mapping in `MaiaEncoderTest`): the top move must match and every share must be within `FLOAT_SHARE_TOLERANCE = 1e-3` for float exports or `INT8_SHARE_TOLERANCE = 0.02` for the bundled int8 file. It is not scored by Stockfish centipawn loss, because Maia is meant to model human moves at a target rating band rather than engine-optimal play. There is no separate calibration test of predicted versus observed human move frequencies.
 
 ## Layer 2 — Routing, Retrieval & Grounding Gates
