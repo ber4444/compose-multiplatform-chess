@@ -29,6 +29,7 @@ Checked against the pinned Three.js 0.169.0 source.
 - On `webglcontextrestored` Three.js's own listener rebuilds its GL tables, so geometry and image textures upload again on next use. GPU-generated content does not come back. The renderer drops the old environment map and post-processing chain and calls `onContextRestored` and `onInvalidate`; the next frame prefilters a new environment map from the HDR it kept, builds a new chain and re-arms the GL error check.
 - The last scene and camera are held by the scene graph, so the first frame after restore shows the same board.
 - The browser smoke test forces a loss and restore with `WEBGL_lose_context` and checks that the restored board is still lit.
+- In the Compose web app this restore path never runs. Compose's Skia shares the context and cannot recover it (CMP-10898), so the app reloads the page on `webglcontextlost` and resumes the autosaved game (`app/src/wasmJsMain/.../WebGlContextLoss.kt`). The path matters to a host that can redraw its own content after a restore.
 
 ## Asset conventions
 
