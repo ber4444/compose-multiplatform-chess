@@ -687,9 +687,12 @@ object MoveCoachResponseValidator {
      * rephrasing the prompt cannot leave this matching a line that no longer exists. Short lines are
      * skipped: a blank or a two-word line would match ordinary prose by accident.
      *
-     * Note this cannot fire on an answer that merely reuses the *baseline explanation* — the prompt
-     * line carries its `Baseline explanation:` label, so the fingerprints differ. Returning the
-     * baseline in the model's own words is a weak answer, not an echo.
+     * The `Baseline explanation:` line itself never matches an answer, because its label is part of
+     * its fingerprint. Its *content* can, though, whenever the baseline is the win-chance sentence:
+     * that sentence is also a fact line ("It drops your winning chances by 7%."), so an answer that
+     * restates it is rejected here. On the iOS simulator bench, 98 of 99 echo rejections over two
+     * runs matched the win-chance line, and none matched the baseline line
+     * (`docs/benchmarks/on-device-ai/move-coach-baseline-prompt-2026-12.md`).
      */
     private fun isEchoedPrompt(text: String, request: MoveCoachRequest): Boolean {
         val fingerprint = fingerprintOf(text)

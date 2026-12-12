@@ -107,6 +107,10 @@ object MoveCoachPromptBuilder {
      *
      * The deterministic explanation stays in the prompt as the grounding floor: it is what the
      * fallback would have said, so the model's job is to do at least that well with more context.
+     * Removing it was measured (#224, `docs/benchmarks/on-device-ai/move-coach-baseline-prompt-2026-12.md`)
+     * and made Foundation Models worse on every count: fewer answers shown, lower blind-audit
+     * preference, more false claims. The echo rejections it was blamed for match the win-chance
+     * and engine-preferred fact lines, not this one.
      */
     internal fun userPrompt(request: MoveCoachRequest): String = buildString {
         appendLine("The player just played ${request.moveDisplay}.")
