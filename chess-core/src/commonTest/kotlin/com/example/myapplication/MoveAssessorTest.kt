@@ -181,6 +181,33 @@ class MoveAssessorTest {
         assertEquals(motifs, a.motifs)
     }
 
+    // --- motifs the engine contradicts (#222) --------------------------------------------------
+
+    private fun withHangingPiece(cpLoss: Int) = MoveAssessor.assessMove(
+        mover = Set.WHITE, cpBefore = 0, cpPlayed = -cpLoss, cpBest = 0,
+        motifs = listOf(MotifDetector.HANGS_PIECE, MotifDetector.PAWN_PUSH),
+        motifDetails = mapOf(MotifDetector.HANGS_PIECE to "Your pawn on h5 is attacked and nothing defends it."),
+    )
+
+    @Test
+    fun `a move the engine rates GOOD or better does not hang a piece`() {
+        for (loss in listOf(0, 30, 60)) {
+            val a = withHangingPiece(loss)
+            assertTrue(MotifDetector.HANGS_PIECE !in a.motifs, "${a.moveClass} kept hangs-piece: ${a.motifs}")
+            assertTrue(MotifDetector.HANGS_PIECE !in a.motifDetails, "${a.moveClass} kept its sentence")
+            assertEquals(listOf(MotifDetector.PAWN_PUSH), a.motifs)
+        }
+    }
+
+    @Test
+    fun `a costly move keeps its hanging piece`() {
+        for (loss in listOf(61, 150, 400)) {
+            val a = withHangingPiece(loss)
+            assertTrue(MotifDetector.HANGS_PIECE in a.motifs, "${a.moveClass} lost hangs-piece")
+            assertTrue(MotifDetector.HANGS_PIECE in a.motifDetails, "${a.moveClass} lost its sentence")
+        }
+    }
+
     @Test
     fun `motifs default to empty rather than null`() {
         assertTrue(MoveAssessor.assessMove(Set.WHITE, 0, 0, 0).motifs.isEmpty())

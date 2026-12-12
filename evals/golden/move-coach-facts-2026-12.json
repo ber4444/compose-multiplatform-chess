@@ -1,0 +1,1788 @@
+[
+    {
+        "id": "opening-001",
+        "moveUci": "g1h3",
+        "moveDisplay": "Nh3",
+        "deterministicHeadline": "Inaccuracy — develops a piece",
+        "deterministicExplanation": "It drops your winning chances by 8%. e4 was stronger.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "INACCURACY",
+        "motifs": [
+            "develops"
+        ],
+        "winPercentLost": 8.172359580651367,
+        "betterMoveDisplay": "e4"
+    },
+    {
+        "id": "opening-002",
+        "moveUci": "f2f4",
+        "moveDisplay": "f4",
+        "deterministicHeadline": "Best move — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "BEST",
+        "motifs": [
+            "pawn-push",
+            "center-control",
+            "threatens"
+        ],
+        "winPercentLost": 0.8150334357464999,
+        "betterMoveDisplay": "d4"
+    },
+    {
+        "id": "opening-003",
+        "moveUci": "h2g3",
+        "moveDisplay": "hxg3",
+        "deterministicHeadline": "Best move — wins material",
+        "deterministicExplanation": "It wins the pawn on g3.",
+        "tags": [
+            "opening",
+            "king-safety"
+        ],
+        "moveClassName": "BEST",
+        "motifs": [
+            "material-swing",
+            "capture"
+        ],
+        "winPercentLost": -0.7956745770121856,
+        "betterMoveDisplay": null
+    },
+    {
+        "id": "opening-004",
+        "moveUci": "g8f6",
+        "moveDisplay": "Nf6",
+        "deterministicHeadline": "Best move — develops a piece",
+        "deterministicExplanation": "It develops the knight to f6, bringing another piece into play.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "BEST",
+        "motifs": [
+            "develops",
+            "center-control"
+        ],
+        "winPercentLost": -0.3678459016801199,
+        "betterMoveDisplay": "g6"
+    },
+    {
+        "id": "opening-005",
+        "moveUci": "a2a3",
+        "moveDisplay": "a3",
+        "deterministicHeadline": "Good — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "GOOD",
+        "motifs": [
+            "pawn-push"
+        ],
+        "winPercentLost": 3.585569685128185,
+        "betterMoveDisplay": "e4"
+    },
+    {
+        "id": "opening-006",
+        "moveUci": "b2b4",
+        "moveDisplay": "b4",
+        "deterministicHeadline": "Mistake — pushes a pawn",
+        "deterministicExplanation": "It drops your winning chances by 13%. e4 was much stronger.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "MISTAKE",
+        "motifs": [
+            "pawn-push"
+        ],
+        "winPercentLost": 13.985419697923625,
+        "betterMoveDisplay": "e4"
+    },
+    {
+        "id": "opening-007",
+        "moveUci": "f2f3",
+        "moveDisplay": "f3",
+        "deterministicHeadline": "Mistake — pushes a pawn",
+        "deterministicExplanation": "It drops your winning chances by 10%. e4 was much stronger.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "MISTAKE",
+        "motifs": [
+            "pawn-push",
+            "center-control"
+        ],
+        "winPercentLost": 10.253630202896964,
+        "betterMoveDisplay": "e4"
+    },
+    {
+        "id": "opening-008",
+        "moveUci": "d8h4",
+        "moveDisplay": "Qh4#",
+        "deterministicHeadline": "Best move — delivers checkmate",
+        "deterministicExplanation": "It ends the game — that's checkmate.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "BEST",
+        "motifs": [
+            "checkmate",
+            "pin"
+        ],
+        "winPercentLost": 0.0,
+        "betterMoveDisplay": null
+    },
+    {
+        "id": "opening-009",
+        "moveUci": "c2c3",
+        "moveDisplay": "c3",
+        "deterministicHeadline": "Mistake — pushes a pawn",
+        "deterministicExplanation": "It drops your winning chances by 12%. fxe4 was much stronger.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "MISTAKE",
+        "motifs": [
+            "pawn-push",
+            "center-control",
+            "defends"
+        ],
+        "winPercentLost": 12.983420615205674,
+        "betterMoveDisplay": "fxe4"
+    },
+    {
+        "id": "opening-010",
+        "moveUci": "b1c3",
+        "moveDisplay": "Nc3",
+        "deterministicHeadline": "Inaccuracy — develops a piece",
+        "deterministicExplanation": "It drops your winning chances by 6%. fxe4 was stronger.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "INACCURACY",
+        "motifs": [
+            "develops",
+            "center-control",
+            "threatens"
+        ],
+        "winPercentLost": 6.249300119762147,
+        "betterMoveDisplay": "fxe4"
+    },
+    {
+        "id": "opening-011",
+        "moveUci": "e1f2",
+        "moveDisplay": "Kf2",
+        "deterministicHeadline": "Mistake — Kf2",
+        "deterministicExplanation": "It drops your winning chances by 9%. e3 was much stronger.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "MISTAKE",
+        "motifs": [],
+        "winPercentLost": 9.720680172911202,
+        "betterMoveDisplay": "e3"
+    },
+    {
+        "id": "opening-012",
+        "moveUci": "h2h3",
+        "moveDisplay": "h3",
+        "deterministicHeadline": "Good — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "GOOD",
+        "motifs": [
+            "pawn-push"
+        ],
+        "winPercentLost": 3.6799684448203323,
+        "betterMoveDisplay": "e4"
+    },
+    {
+        "id": "opening-013",
+        "moveUci": "g2g4",
+        "moveDisplay": "g4",
+        "deterministicHeadline": "Mistake — pushes a pawn",
+        "deterministicExplanation": "It drops your winning chances by 21%. e4 was much stronger.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "MISTAKE",
+        "motifs": [
+            "pawn-push"
+        ],
+        "winPercentLost": 21.397970060407694,
+        "betterMoveDisplay": "e4"
+    },
+    {
+        "id": "opening-014",
+        "moveUci": "e7e5",
+        "moveDisplay": "e5",
+        "deterministicHeadline": "Best move — opens a discovered attack",
+        "deterministicExplanation": "It uncovers an attack from the piece behind it.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "BEST",
+        "motifs": [
+            "discovered-attack",
+            "pawn-push",
+            "center-control"
+        ],
+        "winPercentLost": -0.45829637723472416,
+        "betterMoveDisplay": null
+    },
+    {
+        "id": "opening-015",
+        "moveUci": "g2g3",
+        "moveDisplay": "g3",
+        "deterministicHeadline": "Best move — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "king-safety"
+        ],
+        "moveClassName": "BEST",
+        "motifs": [
+            "pawn-push"
+        ],
+        "winPercentLost": -0.9881060312737517,
+        "betterMoveDisplay": "Ra2"
+    },
+    {
+        "id": "opening-016",
+        "moveUci": "h2h3",
+        "moveDisplay": "h3",
+        "deterministicHeadline": "Excellent — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "king-safety"
+        ],
+        "moveClassName": "EXCELLENT",
+        "motifs": [
+            "pawn-push"
+        ],
+        "winPercentLost": 2.5467391080826474,
+        "betterMoveDisplay": "Ne2"
+    },
+    {
+        "id": "opening-017",
+        "moveUci": "a2a3",
+        "moveDisplay": "a3",
+        "deterministicHeadline": "Excellent — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "EXCELLENT",
+        "motifs": [
+            "pawn-push"
+        ],
+        "winPercentLost": 2.2058980567121154,
+        "betterMoveDisplay": "c4"
+    },
+    {
+        "id": "opening-018",
+        "moveUci": "g2g4",
+        "moveDisplay": "g4",
+        "deterministicHeadline": "Mistake — pushes a pawn",
+        "deterministicExplanation": "It drops your winning chances by 13%. e4 was much stronger.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "MISTAKE",
+        "motifs": [
+            "pawn-push"
+        ],
+        "winPercentLost": 13.772305846314161,
+        "betterMoveDisplay": "e4"
+    },
+    {
+        "id": "opening-019",
+        "moveUci": "f7f5",
+        "moveDisplay": "f5",
+        "deterministicHeadline": "Mistake — hangs a piece",
+        "deterministicExplanation": "Your pawn on f5 is attacked and nothing defends it. d5 was much stronger.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "MISTAKE",
+        "motifs": [
+            "hangs-piece",
+            "pawn-push",
+            "center-control",
+            "threatens"
+        ],
+        "winPercentLost": 18.23100617395319,
+        "betterMoveDisplay": "d5"
+    },
+    {
+        "id": "opening-020",
+        "moveUci": "g7g5",
+        "moveDisplay": "g5",
+        "deterministicHeadline": "Mistake — pushes a pawn",
+        "deterministicExplanation": "It drops your winning chances by 15%. d5 was much stronger.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "MISTAKE",
+        "motifs": [
+            "pawn-push"
+        ],
+        "winPercentLost": 15.29784342598903,
+        "betterMoveDisplay": "d5"
+    },
+    {
+        "id": "opening-021",
+        "moveUci": "f2f4",
+        "moveDisplay": "f4",
+        "deterministicHeadline": "Mistake — hangs a piece",
+        "deterministicExplanation": "Your pawn on f4 is attacked and nothing defends it. d4 was much stronger.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "MISTAKE",
+        "motifs": [
+            "hangs-piece",
+            "pawn-push",
+            "center-control",
+            "threatens"
+        ],
+        "winPercentLost": 17.672543163415725,
+        "betterMoveDisplay": "d4"
+    },
+    {
+        "id": "opening-022",
+        "moveUci": "f1g2",
+        "moveDisplay": "Bg2",
+        "deterministicHeadline": "Best move — develops a piece",
+        "deterministicExplanation": "It develops the bishop to g2, bringing another piece into play.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "BEST",
+        "motifs": [
+            "develops",
+            "center-control"
+        ],
+        "winPercentLost": -0.8769926936624941,
+        "betterMoveDisplay": "c4"
+    },
+    {
+        "id": "opening-023",
+        "moveUci": "c7c6",
+        "moveDisplay": "c6",
+        "deterministicHeadline": "Good — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "GOOD",
+        "motifs": [
+            "pawn-push",
+            "center-control",
+            "defends"
+        ],
+        "winPercentLost": 3.869201961815776,
+        "betterMoveDisplay": "Bxg4"
+    },
+    {
+        "id": "opening-024",
+        "moveUci": "g4h5",
+        "moveDisplay": "gxh5",
+        "deterministicHeadline": "Best move — captures material",
+        "deterministicExplanation": "It takes the pawn on h5.",
+        "tags": [
+            "opening",
+            "pawn-tension"
+        ],
+        "moveClassName": "BEST",
+        "motifs": [
+            "capture"
+        ],
+        "winPercentLost": 0.6345062142457181,
+        "betterMoveDisplay": "g5"
+    },
+    {
+        "id": "opening-025",
+        "moveUci": "c2c4",
+        "moveDisplay": "c4",
+        "deterministicHeadline": "Best move — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "BEST",
+        "motifs": [
+            "pawn-push",
+            "center-control"
+        ],
+        "winPercentLost": -0.6856623932675348,
+        "betterMoveDisplay": null
+    },
+    {
+        "id": "opening-026",
+        "moveUci": "d8a8",
+        "moveDisplay": "Qxa8",
+        "deterministicHeadline": "Best move — wins material",
+        "deterministicExplanation": "It wins the bishop on a8.",
+        "tags": [
+            "opening",
+            "pawn-tension"
+        ],
+        "moveClassName": "BEST",
+        "motifs": [
+            "material-swing",
+            "capture",
+            "center-control",
+            "threatens"
+        ],
+        "winPercentLost": -0.26636641505331937,
+        "betterMoveDisplay": null
+    },
+    {
+        "id": "opening-027",
+        "moveUci": "c2c3",
+        "moveDisplay": "c3",
+        "deterministicHeadline": "Mistake — pushes a pawn",
+        "deterministicExplanation": "It drops your winning chances by 14%. Qxd4 was much stronger.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "MISTAKE",
+        "motifs": [
+            "pawn-push",
+            "center-control",
+            "threatens"
+        ],
+        "winPercentLost": 14.84068210686938,
+        "betterMoveDisplay": "Qxd4"
+    },
+    {
+        "id": "opening-028",
+        "moveUci": "b2b3",
+        "moveDisplay": "b3",
+        "deterministicHeadline": "Good — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "GOOD",
+        "motifs": [
+            "pawn-push",
+            "threatens"
+        ],
+        "winPercentLost": 4.179035200055139,
+        "betterMoveDisplay": "Na3"
+    },
+    {
+        "id": "opening-029",
+        "moveUci": "c7c6",
+        "moveDisplay": "c6",
+        "deterministicHeadline": "Excellent — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "EXCELLENT",
+        "motifs": [
+            "pawn-push",
+            "center-control",
+            "defends"
+        ],
+        "winPercentLost": 1.9382631448003877,
+        "betterMoveDisplay": "Nc6"
+    },
+    {
+        "id": "opening-030",
+        "moveUci": "g8e7",
+        "moveDisplay": "Ne7",
+        "deterministicHeadline": "Best move — develops a piece",
+        "deterministicExplanation": "It develops the knight to e7, bringing another piece into play.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "BEST",
+        "motifs": [
+            "develops",
+            "center-control",
+            "defends"
+        ],
+        "winPercentLost": -2.0626623887137328,
+        "betterMoveDisplay": null
+    },
+    {
+        "id": "opening-031",
+        "moveUci": "b8c6",
+        "moveDisplay": "Nc6",
+        "deterministicHeadline": "Best move — develops a piece",
+        "deterministicExplanation": "It develops the knight to c6, bringing another piece into play.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "BEST",
+        "motifs": [
+            "develops",
+            "center-control"
+        ],
+        "winPercentLost": -0.34250260148466083,
+        "betterMoveDisplay": null
+    },
+    {
+        "id": "opening-032",
+        "moveUci": "d5d4",
+        "moveDisplay": "d4",
+        "deterministicHeadline": "Inaccuracy — pushes a pawn",
+        "deterministicExplanation": "It drops your winning chances by 5%. c6 was stronger.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "INACCURACY",
+        "motifs": [
+            "pawn-push",
+            "center-control"
+        ],
+        "winPercentLost": 5.791344455075382,
+        "betterMoveDisplay": "c6"
+    },
+    {
+        "id": "opening-033",
+        "moveUci": "g4g5",
+        "moveDisplay": "g5",
+        "deterministicHeadline": "Best move — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "BEST",
+        "motifs": [
+            "pawn-push"
+        ],
+        "winPercentLost": 0.3550312213596385,
+        "betterMoveDisplay": "h3"
+    },
+    {
+        "id": "opening-034",
+        "moveUci": "c2c4",
+        "moveDisplay": "c4",
+        "deterministicHeadline": "Mistake — hangs a piece",
+        "deterministicExplanation": "Your pawn on c4 is attacked and nothing defends it. d4 was much stronger.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "MISTAKE",
+        "motifs": [
+            "hangs-piece",
+            "pawn-push",
+            "center-control"
+        ],
+        "winPercentLost": 9.062233017003777,
+        "betterMoveDisplay": "d4"
+    },
+    {
+        "id": "opening-035",
+        "moveUci": "b1c3",
+        "moveDisplay": "Nc3",
+        "deterministicHeadline": "Best move — develops a piece",
+        "deterministicExplanation": "It develops the knight to c3, bringing another piece into play.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "BEST",
+        "motifs": [
+            "develops",
+            "center-control",
+            "threatens"
+        ],
+        "winPercentLost": 0.34183253841619177,
+        "betterMoveDisplay": null
+    },
+    {
+        "id": "opening-036",
+        "moveUci": "h7h5",
+        "moveDisplay": "h5",
+        "deterministicHeadline": "Best move — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "BEST",
+        "motifs": [
+            "pawn-push"
+        ],
+        "winPercentLost": 0.5209320300844595,
+        "betterMoveDisplay": "Nc6"
+    },
+    {
+        "id": "opening-037",
+        "moveUci": "d2d3",
+        "moveDisplay": "d3",
+        "deterministicHeadline": "Good — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "GOOD",
+        "motifs": [
+            "pawn-push",
+            "center-control",
+            "threatens"
+        ],
+        "winPercentLost": 2.620497136983431,
+        "betterMoveDisplay": "Bg2"
+    },
+    {
+        "id": "opening-038",
+        "moveUci": "g2g3",
+        "moveDisplay": "g3",
+        "deterministicHeadline": "Excellent — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "EXCELLENT",
+        "motifs": [
+            "pawn-push"
+        ],
+        "winPercentLost": 1.3787278276962667,
+        "betterMoveDisplay": "e4"
+    },
+    {
+        "id": "opening-039",
+        "moveUci": "f7f5",
+        "moveDisplay": "f5",
+        "deterministicHeadline": "Mistake — pushes a pawn",
+        "deterministicExplanation": "It drops your winning chances by 11%. Qd5 was much stronger.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "MISTAKE",
+        "motifs": [
+            "pawn-push",
+            "center-control",
+            "threatens"
+        ],
+        "winPercentLost": 11.088791019999924,
+        "betterMoveDisplay": "Qd5"
+    },
+    {
+        "id": "opening-040",
+        "moveUci": "d2d3",
+        "moveDisplay": "d3",
+        "deterministicHeadline": "Best move — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "BEST",
+        "motifs": [
+            "pawn-push",
+            "center-control"
+        ],
+        "winPercentLost": 0.1809936721411276,
+        "betterMoveDisplay": null
+    },
+    {
+        "id": "opening-041",
+        "moveUci": "b2b4",
+        "moveDisplay": "b4",
+        "deterministicHeadline": "Inaccuracy — hangs a piece",
+        "deterministicExplanation": "Your pawn on b4 is attacked and nothing defends it. d3 was stronger.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "INACCURACY",
+        "motifs": [
+            "hangs-piece",
+            "pawn-push"
+        ],
+        "winPercentLost": 9.025503292868684,
+        "betterMoveDisplay": "d3"
+    },
+    {
+        "id": "opening-042",
+        "moveUci": "e7e6",
+        "moveDisplay": "e6",
+        "deterministicHeadline": "Good — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "GOOD",
+        "motifs": [
+            "pawn-push",
+            "center-control",
+            "defends"
+        ],
+        "winPercentLost": 3.588483445831031,
+        "betterMoveDisplay": "e5"
+    },
+    {
+        "id": "opening-043",
+        "moveUci": "f7f5",
+        "moveDisplay": "f5",
+        "deterministicHeadline": "Excellent — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "EXCELLENT",
+        "motifs": [
+            "pawn-push",
+            "center-control"
+        ],
+        "winPercentLost": 2.3860909822124796,
+        "betterMoveDisplay": "e5"
+    },
+    {
+        "id": "opening-044",
+        "moveUci": "g8f6",
+        "moveDisplay": "Nf6",
+        "deterministicHeadline": "Best move — develops a piece",
+        "deterministicExplanation": "It develops the knight to f6, bringing another piece into play.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "BEST",
+        "motifs": [
+            "develops",
+            "center-control"
+        ],
+        "winPercentLost": 0.27595859714656257,
+        "betterMoveDisplay": "d5"
+    },
+    {
+        "id": "opening-045",
+        "moveUci": "g7g5",
+        "moveDisplay": "g5",
+        "deterministicHeadline": "Mistake — pushes a pawn",
+        "deterministicExplanation": "It drops your winning chances by 9%. d5 was much stronger.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "MISTAKE",
+        "motifs": [
+            "pawn-push"
+        ],
+        "winPercentLost": 9.839775932204347,
+        "betterMoveDisplay": "d5"
+    },
+    {
+        "id": "opening-046",
+        "moveUci": "g7g6",
+        "moveDisplay": "g6",
+        "deterministicHeadline": "Best move — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "BEST",
+        "motifs": [
+            "pawn-push",
+            "threatens"
+        ],
+        "winPercentLost": 0.6687338960257421,
+        "betterMoveDisplay": null
+    },
+    {
+        "id": "opening-047",
+        "moveUci": "e1g1",
+        "moveDisplay": "O-O",
+        "deterministicHeadline": "Good — castles",
+        "deterministicExplanation": "It castles kingside, tucking the king to safety.",
+        "tags": [
+            "opening",
+            "king-safety"
+        ],
+        "moveClassName": "GOOD",
+        "motifs": [
+            "castle-kingside"
+        ],
+        "winPercentLost": 5.174497436881673,
+        "betterMoveDisplay": "d4"
+    },
+    {
+        "id": "opening-048",
+        "moveUci": "g1f3",
+        "moveDisplay": "Nf3",
+        "deterministicHeadline": "Excellent — develops a piece",
+        "deterministicExplanation": "It develops the knight to f3, bringing another piece into play.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "EXCELLENT",
+        "motifs": [
+            "develops",
+            "center-control",
+            "threatens"
+        ],
+        "winPercentLost": 2.5766671960492715,
+        "betterMoveDisplay": "c4"
+    },
+    {
+        "id": "opening-049",
+        "moveUci": "b2b4",
+        "moveDisplay": "b4",
+        "deterministicHeadline": "Mistake — hangs a piece",
+        "deterministicExplanation": "Your pawn on b4 is attacked and nothing defends it. d3 was much stronger.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "MISTAKE",
+        "motifs": [
+            "hangs-piece",
+            "pawn-push"
+        ],
+        "winPercentLost": 19.983807482418268,
+        "betterMoveDisplay": "d3"
+    },
+    {
+        "id": "opening-050",
+        "moveUci": "c7c5",
+        "moveDisplay": "c5",
+        "deterministicHeadline": "Excellent — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "EXCELLENT",
+        "motifs": [
+            "pawn-push",
+            "center-control"
+        ],
+        "winPercentLost": 2.30087629355765,
+        "betterMoveDisplay": "e5"
+    },
+    {
+        "id": "opening-051",
+        "moveUci": "f3h4",
+        "moveDisplay": "Nh4",
+        "deterministicHeadline": "Best move — Nh4",
+        "deterministicExplanation": "It is a solid, positional move.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "BEST",
+        "motifs": [],
+        "winPercentLost": 0.7362005613778351,
+        "betterMoveDisplay": null
+    },
+    {
+        "id": "opening-052",
+        "moveUci": "c7c5",
+        "moveDisplay": "c5",
+        "deterministicHeadline": "Best move — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "BEST",
+        "motifs": [
+            "pawn-push",
+            "center-control"
+        ],
+        "winPercentLost": 0.0919079009833439,
+        "betterMoveDisplay": null
+    },
+    {
+        "id": "opening-053",
+        "moveUci": "c7c6",
+        "moveDisplay": "c6",
+        "deterministicHeadline": "Good — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "GOOD",
+        "motifs": [
+            "pawn-push",
+            "center-control",
+            "defends"
+        ],
+        "winPercentLost": 3.312648246753753,
+        "betterMoveDisplay": "e5"
+    },
+    {
+        "id": "opening-054",
+        "moveUci": "g7g6",
+        "moveDisplay": "g6",
+        "deterministicHeadline": "Best move — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "BEST",
+        "motifs": [
+            "pawn-push"
+        ],
+        "winPercentLost": 0.0,
+        "betterMoveDisplay": "d5"
+    },
+    {
+        "id": "opening-055",
+        "moveUci": "h5h4",
+        "moveDisplay": "h4",
+        "deterministicHeadline": "Good — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "GOOD",
+        "motifs": [
+            "pawn-push"
+        ],
+        "winPercentLost": 4.503615157415638,
+        "betterMoveDisplay": "d5"
+    },
+    {
+        "id": "opening-056",
+        "moveUci": "b2b3",
+        "moveDisplay": "b3",
+        "deterministicHeadline": "Inaccuracy — pushes a pawn",
+        "deterministicExplanation": "It drops your winning chances by 6%. Qa4+ was stronger.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "INACCURACY",
+        "motifs": [
+            "pawn-push",
+            "threatens"
+        ],
+        "winPercentLost": 6.937071337992371,
+        "betterMoveDisplay": "Qa4+"
+    },
+    {
+        "id": "opening-057",
+        "moveUci": "h2h4",
+        "moveDisplay": "h4",
+        "deterministicHeadline": "Inaccuracy — pushes a pawn",
+        "deterministicExplanation": "It drops your winning chances by 6%. e4 was stronger.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "INACCURACY",
+        "motifs": [
+            "pawn-push"
+        ],
+        "winPercentLost": 6.0679475451958425,
+        "betterMoveDisplay": "e4"
+    },
+    {
+        "id": "opening-058",
+        "moveUci": "h1h3",
+        "moveDisplay": "Rh3",
+        "deterministicHeadline": "Blunder — Rh3",
+        "deterministicExplanation": "It drops your winning chances by 27%. d4 would have been far better.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "BLUNDER",
+        "motifs": [],
+        "winPercentLost": 27.222241784852763,
+        "betterMoveDisplay": "d4"
+    },
+    {
+        "id": "opening-059",
+        "moveUci": "a7a5",
+        "moveDisplay": "a5",
+        "deterministicHeadline": "Inaccuracy — pushes a pawn",
+        "deterministicExplanation": "It drops your winning chances by 6%. d5 was stronger.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "INACCURACY",
+        "motifs": [
+            "pawn-push"
+        ],
+        "winPercentLost": 6.434193718304414,
+        "betterMoveDisplay": "d5"
+    },
+    {
+        "id": "opening-060",
+        "moveUci": "b2b4",
+        "moveDisplay": "b4",
+        "deterministicHeadline": "Inaccuracy — hangs a piece",
+        "deterministicExplanation": "Your pawn on b4 is attacked and nothing defends it. e4 was stronger.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "INACCURACY",
+        "motifs": [
+            "hangs-piece",
+            "pawn-push",
+            "threatens"
+        ],
+        "winPercentLost": 8.666298568661098,
+        "betterMoveDisplay": "e4"
+    },
+    {
+        "id": "opening-061",
+        "moveUci": "c2c3",
+        "moveDisplay": "c3",
+        "deterministicHeadline": "Best move — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "BEST",
+        "motifs": [
+            "pawn-push",
+            "center-control",
+            "threatens"
+        ],
+        "winPercentLost": 0.18249024786685908,
+        "betterMoveDisplay": null
+    },
+    {
+        "id": "opening-062",
+        "moveUci": "c2c3",
+        "moveDisplay": "c3",
+        "deterministicHeadline": "Inaccuracy — pushes a pawn",
+        "deterministicExplanation": "It drops your winning chances by 5%. Qxd4 was stronger.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "INACCURACY",
+        "motifs": [
+            "pawn-push",
+            "center-control",
+            "threatens"
+        ],
+        "winPercentLost": 5.743217354903216,
+        "betterMoveDisplay": "Qxd4"
+    },
+    {
+        "id": "opening-063",
+        "moveUci": "e2e4",
+        "moveDisplay": "e4",
+        "deterministicHeadline": "Best move — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "BEST",
+        "motifs": [
+            "pawn-push",
+            "center-control"
+        ],
+        "winPercentLost": -0.18290098456659365,
+        "betterMoveDisplay": "e3"
+    },
+    {
+        "id": "opening-064",
+        "moveUci": "g7g5",
+        "moveDisplay": "g5",
+        "deterministicHeadline": "Blunder — hangs a piece",
+        "deterministicExplanation": "Your pawn on g5 is attacked and nothing defends it. d5 would have been far better.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "BLUNDER",
+        "motifs": [
+            "hangs-piece",
+            "pawn-push"
+        ],
+        "winPercentLost": 26.50316036454035,
+        "betterMoveDisplay": "d5"
+    },
+    {
+        "id": "opening-065",
+        "moveUci": "d2d3",
+        "moveDisplay": "d3",
+        "deterministicHeadline": "Best move — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "BEST",
+        "motifs": [
+            "pawn-push",
+            "center-control",
+            "threatens"
+        ],
+        "winPercentLost": 0.0920456562219556,
+        "betterMoveDisplay": null
+    },
+    {
+        "id": "opening-066",
+        "moveUci": "h7h5",
+        "moveDisplay": "h5",
+        "deterministicHeadline": "Excellent — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "EXCELLENT",
+        "motifs": [
+            "pawn-push"
+        ],
+        "winPercentLost": 2.478990767387735,
+        "betterMoveDisplay": "e5"
+    },
+    {
+        "id": "opening-067",
+        "moveUci": "d2d3",
+        "moveDisplay": "d3",
+        "deterministicHeadline": "Excellent — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "EXCELLENT",
+        "motifs": [
+            "pawn-push",
+            "center-control"
+        ],
+        "winPercentLost": 2.3004554415077934,
+        "betterMoveDisplay": "e4"
+    },
+    {
+        "id": "opening-068",
+        "moveUci": "g2g4",
+        "moveDisplay": "g4",
+        "deterministicHeadline": "Inaccuracy — pushes a pawn",
+        "deterministicExplanation": "It drops your winning chances by 6%. c4 was stronger.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "INACCURACY",
+        "motifs": [
+            "pawn-push"
+        ],
+        "winPercentLost": 6.93914949193357,
+        "betterMoveDisplay": "c4"
+    },
+    {
+        "id": "opening-069",
+        "moveUci": "e7e5",
+        "moveDisplay": "e5",
+        "deterministicHeadline": "Excellent — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "EXCELLENT",
+        "motifs": [
+            "pawn-push",
+            "center-control"
+        ],
+        "winPercentLost": 1.472645665041675,
+        "betterMoveDisplay": "d5"
+    },
+    {
+        "id": "opening-070",
+        "moveUci": "g2g3",
+        "moveDisplay": "g3",
+        "deterministicHeadline": "Good — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "GOOD",
+        "motifs": [
+            "pawn-push"
+        ],
+        "winPercentLost": 3.8584971410253104,
+        "betterMoveDisplay": "e4"
+    },
+    {
+        "id": "opening-071",
+        "moveUci": "b2b4",
+        "moveDisplay": "b4",
+        "deterministicHeadline": "Inaccuracy — pushes a pawn",
+        "deterministicExplanation": "It drops your winning chances by 5%. e4 was stronger.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "INACCURACY",
+        "motifs": [
+            "pawn-push"
+        ],
+        "winPercentLost": 5.9751146858239395,
+        "betterMoveDisplay": "e4"
+    },
+    {
+        "id": "opening-072",
+        "moveUci": "d7d5",
+        "moveDisplay": "d5",
+        "deterministicHeadline": "Excellent — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "EXCELLENT",
+        "motifs": [
+            "pawn-push",
+            "center-control"
+        ],
+        "winPercentLost": 1.1022427265696564,
+        "betterMoveDisplay": "e5"
+    },
+    {
+        "id": "opening-073",
+        "moveUci": "g1f3",
+        "moveDisplay": "Nf3",
+        "deterministicHeadline": "Best move — develops a piece",
+        "deterministicExplanation": "It develops the knight to f3, bringing another piece into play.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "BEST",
+        "motifs": [
+            "develops",
+            "center-control"
+        ],
+        "winPercentLost": 0.3678459016801199,
+        "betterMoveDisplay": null
+    },
+    {
+        "id": "opening-074",
+        "moveUci": "c8f5",
+        "moveDisplay": "Bf5",
+        "deterministicHeadline": "Best move — develops a piece",
+        "deterministicExplanation": "It develops the bishop to f5, bringing another piece into play.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "BEST",
+        "motifs": [
+            "develops",
+            "center-control"
+        ],
+        "winPercentLost": 0.18399837549808495,
+        "betterMoveDisplay": "Nf6"
+    },
+    {
+        "id": "opening-075",
+        "moveUci": "c7c5",
+        "moveDisplay": "c5",
+        "deterministicHeadline": "Good — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "GOOD",
+        "motifs": [
+            "pawn-push",
+            "center-control",
+            "threatens"
+        ],
+        "winPercentLost": 5.517492134267634,
+        "betterMoveDisplay": "e5"
+    },
+    {
+        "id": "opening-076",
+        "moveUci": "b4b5",
+        "moveDisplay": "b5",
+        "deterministicHeadline": "Best move — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "BEST",
+        "motifs": [
+            "pawn-push"
+        ],
+        "winPercentLost": -0.18408132966365542,
+        "betterMoveDisplay": null
+    },
+    {
+        "id": "opening-077",
+        "moveUci": "a2a3",
+        "moveDisplay": "a3",
+        "deterministicHeadline": "Best move — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "BEST",
+        "motifs": [
+            "pawn-push",
+            "defends"
+        ],
+        "winPercentLost": 0.7324237222821068,
+        "betterMoveDisplay": "Bb2"
+    },
+    {
+        "id": "opening-078",
+        "moveUci": "d7d6",
+        "moveDisplay": "d6",
+        "deterministicHeadline": "Excellent — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "EXCELLENT",
+        "motifs": [
+            "pawn-push",
+            "center-control",
+            "defends"
+        ],
+        "winPercentLost": 2.5765711972159977,
+        "betterMoveDisplay": "Bxb4"
+    },
+    {
+        "id": "opening-079",
+        "moveUci": "f7f5",
+        "moveDisplay": "f5",
+        "deterministicHeadline": "Good — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "GOOD",
+        "motifs": [
+            "pawn-push",
+            "center-control"
+        ],
+        "winPercentLost": 4.229801938146075,
+        "betterMoveDisplay": "d5"
+    },
+    {
+        "id": "opening-080",
+        "moveUci": "d8d6",
+        "moveDisplay": "Qd6",
+        "deterministicHeadline": "Excellent — takes the centre",
+        "deterministicExplanation": "Your queen covers d5 and e5.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "EXCELLENT",
+        "motifs": [
+            "center-control",
+            "threatens"
+        ],
+        "winPercentLost": 1.3804945924722105,
+        "betterMoveDisplay": "Nf6"
+    },
+    {
+        "id": "opening-081",
+        "moveUci": "b8c6",
+        "moveDisplay": "Nc6",
+        "deterministicHeadline": "Good — develops a piece",
+        "deterministicExplanation": "It develops the knight to c6, bringing another piece into play.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "GOOD",
+        "motifs": [
+            "develops",
+            "center-control",
+            "threatens"
+        ],
+        "winPercentLost": 3.9549620521565174,
+        "betterMoveDisplay": "d5"
+    },
+    {
+        "id": "opening-082",
+        "moveUci": "g8h6",
+        "moveDisplay": "Nh6",
+        "deterministicHeadline": "Good — develops a piece",
+        "deterministicExplanation": "It develops the knight to h6, bringing another piece into play.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "GOOD",
+        "motifs": [
+            "develops"
+        ],
+        "winPercentLost": 4.138428339157343,
+        "betterMoveDisplay": "d5"
+    },
+    {
+        "id": "opening-083",
+        "moveUci": "g7g6",
+        "moveDisplay": "g6",
+        "deterministicHeadline": "Excellent — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "EXCELLENT",
+        "motifs": [
+            "pawn-push"
+        ],
+        "winPercentLost": 1.3805507296610386,
+        "betterMoveDisplay": "d5"
+    },
+    {
+        "id": "opening-084",
+        "moveUci": "e2e4",
+        "moveDisplay": "e4",
+        "deterministicHeadline": "Good — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "GOOD",
+        "motifs": [
+            "pawn-push",
+            "center-control"
+        ],
+        "winPercentLost": 3.033984018182146,
+        "betterMoveDisplay": "c4"
+    },
+    {
+        "id": "opening-085",
+        "moveUci": "d2d4",
+        "moveDisplay": "d4",
+        "deterministicHeadline": "Excellent — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "king-safety"
+        ],
+        "moveClassName": "EXCELLENT",
+        "motifs": [
+            "pawn-push",
+            "center-control"
+        ],
+        "winPercentLost": 1.3804945924722105,
+        "betterMoveDisplay": "Be2"
+    },
+    {
+        "id": "opening-086",
+        "moveUci": "a2a4",
+        "moveDisplay": "a4",
+        "deterministicHeadline": "Excellent — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "EXCELLENT",
+        "motifs": [
+            "pawn-push"
+        ],
+        "winPercentLost": 2.1162325882381694,
+        "betterMoveDisplay": "e3"
+    },
+    {
+        "id": "opening-087",
+        "moveUci": "c7c6",
+        "moveDisplay": "c6",
+        "deterministicHeadline": "Best move — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "BEST",
+        "motifs": [
+            "pawn-push",
+            "center-control"
+        ],
+        "winPercentLost": 0.9203817010854536,
+        "betterMoveDisplay": "d5"
+    },
+    {
+        "id": "opening-088",
+        "moveUci": "b4b5",
+        "moveDisplay": "b5",
+        "deterministicHeadline": "Best move — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "BEST",
+        "motifs": [
+            "pawn-push"
+        ],
+        "winPercentLost": 0.3679256804758211,
+        "betterMoveDisplay": null
+    },
+    {
+        "id": "opening-089",
+        "moveUci": "b7b6",
+        "moveDisplay": "b6",
+        "deterministicHeadline": "Excellent — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "EXCELLENT",
+        "motifs": [
+            "pawn-push"
+        ],
+        "winPercentLost": 2.3007359981387268,
+        "betterMoveDisplay": "d5"
+    },
+    {
+        "id": "opening-090",
+        "moveUci": "a7a6",
+        "moveDisplay": "a6",
+        "deterministicHeadline": "Best move — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "BEST",
+        "motifs": [
+            "pawn-push",
+            "threatens"
+        ],
+        "winPercentLost": 0.6441580248328407,
+        "betterMoveDisplay": "d5"
+    },
+    {
+        "id": "opening-091",
+        "moveUci": "b2a1",
+        "moveDisplay": "Bxa1",
+        "deterministicHeadline": "Best move — wins material",
+        "deterministicExplanation": "It wins the rook on a1.",
+        "tags": [
+            "opening",
+            "pawn-tension"
+        ],
+        "moveClassName": "BEST",
+        "motifs": [
+            "material-swing",
+            "capture",
+            "center-control"
+        ],
+        "winPercentLost": 0.09205189599892805,
+        "betterMoveDisplay": null
+    },
+    {
+        "id": "opening-092",
+        "moveUci": "e2e3",
+        "moveDisplay": "e3",
+        "deterministicHeadline": "Best move — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "BEST",
+        "motifs": [
+            "pawn-push",
+            "center-control"
+        ],
+        "winPercentLost": 0.5521192317141796,
+        "betterMoveDisplay": "Nf3"
+    },
+    {
+        "id": "opening-093",
+        "moveUci": "e2e4",
+        "moveDisplay": "e4",
+        "deterministicHeadline": "Best move — opens a discovered attack",
+        "deterministicExplanation": "It uncovers an attack from the piece behind it.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "BEST",
+        "motifs": [
+            "discovered-attack",
+            "pawn-push",
+            "center-control"
+        ],
+        "winPercentLost": -0.4597793382878237,
+        "betterMoveDisplay": null
+    },
+    {
+        "id": "opening-094",
+        "moveUci": "b7b5",
+        "moveDisplay": "b5",
+        "deterministicHeadline": "Good — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "GOOD",
+        "motifs": [
+            "pawn-push"
+        ],
+        "winPercentLost": 3.220375845041403,
+        "betterMoveDisplay": "e5"
+    },
+    {
+        "id": "opening-095",
+        "moveUci": "e2e4",
+        "moveDisplay": "e4",
+        "deterministicHeadline": "Inaccuracy — pushes a pawn",
+        "deterministicExplanation": "It drops your winning chances by 5%. a3 was stronger.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "INACCURACY",
+        "motifs": [
+            "pawn-push",
+            "center-control"
+        ],
+        "winPercentLost": 5.860240294800363,
+        "betterMoveDisplay": "a3"
+    },
+    {
+        "id": "opening-096",
+        "moveUci": "c7c5",
+        "moveDisplay": "c5",
+        "deterministicHeadline": "Good — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "GOOD",
+        "motifs": [
+            "pawn-push",
+            "center-control",
+            "threatens"
+        ],
+        "winPercentLost": 3.1287464842841786,
+        "betterMoveDisplay": "Bxb4"
+    },
+    {
+        "id": "opening-097",
+        "moveUci": "c2c3",
+        "moveDisplay": "c3",
+        "deterministicHeadline": "Excellent — pushes a pawn",
+        "deterministicExplanation": "It gains space and opens lines.",
+        "tags": [
+            "opening",
+            "center-control"
+        ],
+        "moveClassName": "EXCELLENT",
+        "motifs": [
+            "pawn-push",
+            "center-control"
+        ],
+        "winPercentLost": 2.115157621172827,
+        "betterMoveDisplay": "e4"
+    },
+    {
+        "id": "opening-098",
+        "moveUci": "b1a3",
+        "moveDisplay": "Na3",
+        "deterministicHeadline": "Inaccuracy — develops a piece",
+        "deterministicExplanation": "It drops your winning chances by 7%. e4 was stronger.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "INACCURACY",
+        "motifs": [
+            "develops"
+        ],
+        "winPercentLost": 7.707615708549071,
+        "betterMoveDisplay": "e4"
+    },
+    {
+        "id": "opening-099",
+        "moveUci": "a1b1",
+        "moveDisplay": "Rb1",
+        "deterministicHeadline": "Good — Rb1",
+        "deterministicExplanation": "It drops your winning chances by 3%.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "GOOD",
+        "motifs": [],
+        "winPercentLost": 3.0551674456691416,
+        "betterMoveDisplay": "c4"
+    },
+    {
+        "id": "opening-100",
+        "moveUci": "g2g4",
+        "moveDisplay": "g4",
+        "deterministicHeadline": "Mistake — pushes a pawn",
+        "deterministicExplanation": "It drops your winning chances by 10%. e4 was much stronger.",
+        "tags": [
+            "opening",
+            "develops"
+        ],
+        "moveClassName": "MISTAKE",
+        "motifs": [
+            "pawn-push"
+        ],
+        "winPercentLost": 10.602372092812871,
+        "betterMoveDisplay": "e4"
+    }
+]

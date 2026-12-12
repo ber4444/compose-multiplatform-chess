@@ -14,7 +14,7 @@ import kotlin.test.fail
  * prompts without its own engine in the loop.
  *
  * ```
- * CHESS_EXPORT_GOLDEN_FACTS=$PWD/evals/golden/move-coach-facts.json \
+ * CHESS_EXPORT_GOLDEN_FACTS=$PWD/evals/golden/move-coach-facts-<yyyy-mm>.json \
  *   ./gradlew :app:desktopTest --tests "*GoldenFactsExport*"
  * ```
  *

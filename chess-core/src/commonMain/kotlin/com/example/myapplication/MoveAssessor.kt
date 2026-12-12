@@ -26,17 +26,19 @@ object MoveAssessor {
         bestMoveMotifDetails: Map<String, String> = emptyMap(),
     ): MoveAssessment {
         val cpLoss = cpLoss(mover, cpPlayed = cpPlayed, cpBest = cpBest)
+        val moveClass = classifyMove(cpLoss)
+        val refuted = refutedMotifs(moveClass)
 
         return MoveAssessment(
             cpBefore = cpBefore,
             cpPlayed = cpPlayed,
             cpBest = cpBest,
             cpLoss = cpLoss,
-            moveClass = classifyMove(cpLoss),
-            motifs = motifs,
+            moveClass = moveClass,
+            motifs = motifs.filter { it !in refuted },
             bestMoveUci = bestMoveUci,
             bestMoveSan = bestMoveSan,
-            motifDetails = motifDetails,
+            motifDetails = motifDetails.filterKeys { it !in refuted },
             bestMoveMotifs = bestMoveMotifs,
             bestMoveMotifDetails = bestMoveMotifDetails,
         )
@@ -92,6 +94,21 @@ object MoveAssessor {
         val moveClass = classifyMove(cpLoss)
         if (cpLoss == assessment.cpLoss && moveClass == assessment.moveClass) return record
         return record.copy(assessment = assessment.copy(cpLoss = cpLoss, moveClass = moveClass))
+    }
+
+    /**
+     * Motifs the engine's verdict contradicts, so they are dropped from the assessment.
+     *
+     * `hangs-piece` is a static count: the moved piece is attacked and nothing defends it. It does
+     * not ask whether taking it is any good. When the move costs 60 centipawns or less (GOOD or
+     * better), the engine has already found that the piece can't simply be won, since losing even a
+     * pawn would cost more. Keeping the motif then has the coach say "Your pawn on h5 is attacked
+     * and nothing defends it." about a BEST move, as it did for 5 BEST or EXCELLENT moves in the
+     * golden set (#222).
+     */
+    private fun refutedMotifs(moveClass: MoveClass): kotlin.collections.Set<String> = when (moveClass) {
+        MoveClass.BEST, MoveClass.EXCELLENT, MoveClass.GOOD -> setOf(MotifDetector.HANGS_PIECE)
+        MoveClass.INACCURACY, MoveClass.MISTAKE, MoveClass.BLUNDER, MoveClass.BOOK -> emptySet()
     }
 
     /**
