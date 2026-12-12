@@ -706,10 +706,13 @@ Kotlin project) add the GitHub Packages Maven repo (auth: PAT with `read:package
 ### Publishing the Three.js renderer
 
 The reusable renderer is published as the npm package `@ber4444/chess-three-renderer` to GitHub
-Packages. Push a `chess-three-renderer-v0.1.0` tag or run
-`.github/workflows/publish-chess-three-renderer.yml` manually with the package version. Consumers
+Packages. Bump `version` in `threejs-renderer/package.json`, then push a
+`chess-three-renderer-v<version>` tag (for example `chess-three-renderer-v0.2.0`) or run
+`.github/workflows/publish-chess-three-renderer.yml` manually with that version. Consumers
 configure the `@ber4444` scope for `https://npm.pkg.github.com` and authenticate with a token that
 has `read:packages` (the RN repository uses its existing `CHESS_PACKAGES_TOKEN` secret).
+`cd threejs-renderer && npm ci && npm test && npm run test:browser` runs the package's tests; the
+second needs a local Chrome. See `docs/threejs-renderer.md` for the host contract.
 
 ### Publishing `onDeviceAi` & `coachApi`
 

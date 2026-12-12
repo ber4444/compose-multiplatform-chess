@@ -1,6 +1,6 @@
 {
   "name": "@ber4444/chess-three-renderer",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Reusable Three.js chessboard renderer with host-owned WebGL context and framebuffer",
   "publishConfig": {
     "registry": "https://npm.pkg.github.com"
@@ -11,14 +11,26 @@
     "directory": "threejs-renderer"
   },
   "type": "module",
-  "files": ["src/chess3d-three-renderer.js", "src/chess3d-three-renderer.d.ts"],
+  "files": [
+    "src/chess3d-three-renderer.js",
+    "src/chess3d-three-renderer.d.ts",
+    "src/scene-contract.js",
+    "src/quality-profile.js"
+  ],
   "exports": {
     ".": {
       "types": "./src/chess3d-three-renderer.d.ts",
       "import": "./src/chess3d-three-renderer.js"
     }
   },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "test:browser": "node test/browser/run-browser-smoke.mjs"
+  },
   "dependencies": {
     "three": "0.169.0"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.0"
   }
 }
