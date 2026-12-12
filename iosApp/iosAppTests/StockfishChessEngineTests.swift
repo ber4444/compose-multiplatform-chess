@@ -79,6 +79,54 @@ final class StockfishChessEngineTests: XCTestCase {
         }
     }
 
+    // #225. XCTest runs test methods on the main thread, so these calls come from it. Before the
+    // fix the bridge answered nil on the calling (main) thread without searching; now it moves the
+    // call to a background queue. A closed engine answers at once, so this runs on CI too.
+    func testMainThreadCallsAreAnsweredOffTheMainThread() {
+        XCTAssertTrue(Thread.isMainThread)
+        let engine = StockfishChessEngine()
+        engine.close()
+
+        let bestMoveExp = expectation(description: "getBestMove completes")
+        let evaluateExp = expectation(description: "evaluate completes")
+        var bestMoveOnMain: Bool?
+        var evaluateOnMain: Bool?
+
+        engine.getBestMove(fen: startFen, thinkTimeMs: nil) { _, _ in
+            bestMoveOnMain = Thread.isMainThread
+            bestMoveExp.fulfill()
+        }
+        engine.evaluate(fen: startFen, thinkTimeMs: nil) { _, _ in
+            evaluateOnMain = Thread.isMainThread
+            evaluateExp.fulfill()
+        }
+
+        wait(for: [bestMoveExp, evaluateExp], timeout: 60)
+        XCTAssertEqual(bestMoveOnMain, false)
+        XCTAssertEqual(evaluateOnMain, false)
+    }
+
+    // The case #225 describes: an evaluate called on the main thread gets a score. Needs a running
+    // engine, so it is skipped on CI like the other engine searches.
+    func testEvaluateFromMainThreadReturnsAScore() throws {
+        if ProcessInfo.processInfo.environment["CI"] != nil {
+            throw XCTSkip("Flaky on CI - Stockfish initialization timeout")
+        }
+        XCTAssertTrue(Thread.isMainThread)
+        let engine = StockfishChessEngine()
+        defer { engine.close() }
+
+        let exp = expectation(description: "evaluate from the main thread returns a score")
+        var score: KotlinInt?
+        engine.evaluate(fen: startFen, thinkTimeMs: nil) { scoreResult, _ in
+            score = scoreResult
+            exp.fulfill()
+        }
+
+        wait(for: [exp], timeout: 120)
+        XCTAssertNotNil(score)
+    }
+
     func testCloseIsIdempotentAndSafeBeforeReady() {
         let engine = StockfishChessEngine()
         engine.close()
