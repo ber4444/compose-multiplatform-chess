@@ -1,5 +1,6 @@
 // Serves the repository root, opens smoke.html in headless Chrome and fails on any failed check,
-// uncaught page error or console error. Uses the system Chrome (preinstalled on GitHub's Ubuntu
+// uncaught page error, console error or WebGL warning. Chrome reports a WebGL error as a console
+// warning and stops after a per-context cap, so one stray warning type can hide every later one. Uses the system Chrome (preinstalled on GitHub's Ubuntu
 // runners) through playwright-core, so no browser is downloaded. Set CHROME_PATH to override.
 //
 //   cd threejs-renderer && npm ci && npm run test:browser
@@ -46,6 +47,7 @@ try {
   page.on('console', m => {
     const text = m.text()
     if (m.type() === 'error') problems.push(`console error: ${text}`)
+    else if (m.type() === 'warning' && text.startsWith('WebGL:')) problems.push(`WebGL warning: ${text}`)
     else if (m.type() === 'warning' || m.type() === 'info') console.log(`  [page ${m.type()}] ${text}`)
   })
   await page.goto(url)

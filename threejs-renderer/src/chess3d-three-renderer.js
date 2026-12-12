@@ -83,6 +83,11 @@ export function createChess3DRenderer(options = {}) {
   let renderer = null, scene = null, camera = null, gl = null, canvasElement = null
   let caps = null, profile = null
   let composer = null, presentTarget = null, originalSetRenderTarget = null
+  // The fullscreen triangle every post-processing pass draws. Pass.js shares one instance across the
+  // page, so its 'dispose' listeners can belong to other renderers too; quadListeners holds the
+  // ones this renderer's draws added (see dropLostContextDisposeListeners()).
+  let quadGeometry = null
+  const quadListeners = new Set()
   let presenting = false     // true only while composer.render() draws a frame for the host
   let width = 1, height = 1
   let baseFov = 45
@@ -242,7 +247,11 @@ export function createChess3DRenderer(options = {}) {
       renderer.resetState()
       renderer.setRenderTargetFramebuffer(presentTarget, hostFramebuffer)
       presenting = true
+      const quadBefore = disposeListeners(quadGeometry)
       try { composer.render() } finally { presenting = false }
+      for (const listener of disposeListeners(quadGeometry)) {
+        if (!quadBefore.includes(listener)) quadListeners.add(listener)
+      }
       restoreHostState(hostFramebuffer)
       if (checkErrors) {
         errorCheckFramesLeft--
@@ -266,23 +275,7 @@ export function createChess3DRenderer(options = {}) {
       disposePipeline()
       presentTarget?.dispose()
       presentTarget = null
-      const geometries = new Set(), materials = new Set(), textures = new Set()
-      const addMaterial = m => {
-        if (!m) return
-        materials.add(m)
-        for (const value of Object.values(m)) if (value?.isTexture) textures.add(value)
-      }
-      // Piece templates are hidden children of the glb scene, so this reaches their geometry too.
-      scene?.traverse(object => {
-        if (!object.isMesh) return
-        if (object.geometry) geometries.add(object.geometry)
-        for (const m of (Array.isArray(object.material) ? object.material : [object.material])) addMaterial(m)
-      })
-      addMaterial(whiteMat)
-      addMaterial(blackMat)
-      if (scene?.environment) textures.add(scene.environment)
-      if (scene?.background?.isTexture) textures.add(scene.background)
-      if (iblSource) textures.add(iblSource)
+      const { geometries, materials, textures } = ownedResources()
       geometries.forEach(g => g.dispose())
       materials.forEach(m => m.dispose())
       textures.forEach(t => t.dispose())
@@ -295,6 +288,53 @@ export function createChess3DRenderer(options = {}) {
       renderer?.dispose()
       renderer = scene = camera = gl = canvasElement = null
     },
+  }
+
+  // Every geometry, material and texture the scene owns. Piece templates are hidden children of the
+  // glb scene, so the traversal reaches their geometry too.
+  function ownedResources() {
+    const geometries = new Set(), materials = new Set(), textures = new Set()
+    const addMaterial = m => {
+      if (!m) return
+      materials.add(m)
+      for (const value of Object.values(m)) if (value?.isTexture) textures.add(value)
+    }
+    scene?.traverse(object => {
+      if (!object.isMesh) return
+      if (object.geometry) geometries.add(object.geometry)
+      for (const m of (Array.isArray(object.material) ? object.material : [object.material])) addMaterial(m)
+    })
+    addMaterial(whiteMat)
+    addMaterial(blackMat)
+    if (scene?.environment) textures.add(scene.environment)
+    if (scene?.background?.isTexture) textures.add(scene.background)
+    if (iblSource) textures.add(iblSource)
+    return { geometries, materials, textures }
+  }
+
+  // On a restore, WebGLRenderer replaces its geometry, texture and binding-state managers. The old
+  // managers' 'dispose' listeners stay on every object they uploaded, and a later dispose() would
+  // run them: each deletes a buffer, vertex array, texture or framebuffer of the lost context, and
+  // WebGL rejects each one with "object does not belong to this context" (256 of them filled
+  // Chrome's per-context warning cap, #221). Remove those listeners before anything is uploaded to
+  // the new context; the new managers add their own on first use. EventDispatcher keeps listeners
+  // in _listeners, which three 0.169.0 (pinned in package.json) has no public way to enumerate.
+  function dropLostContextDisposeListeners() {
+    const { geometries, materials, textures } = ownedResources()
+    const owners = [...geometries, ...materials, ...textures]
+    if (presentTarget) owners.push(presentTarget, ...presentTarget.textures)
+    for (const owner of owners) {
+      for (const listener of disposeListeners(owner)) owner.removeEventListener('dispose', listener)
+    }
+    // The passes' shared fullscreen triangle went with the old composer, but the next pipeline
+    // draws the same object, and its dispose() would run the old managers' listener too. Remove
+    // only the listeners this renderer added: another renderer's are still live.
+    for (const listener of quadListeners) quadGeometry?.removeEventListener('dispose', listener)
+    quadListeners.clear()
+  }
+
+  function disposeListeners(owner) {
+    return [...(owner?._listeners?.dispose ?? [])]
   }
 
   function applyProjection(aspect) {
@@ -320,6 +360,7 @@ export function createChess3DRenderer(options = {}) {
     if (profile.smaa) composer.addPass(new SMAAPass(width, height))
     composer.addPass(new OutputPass())
     composer.setSize(width, height)
+    quadGeometry = composer.copyPass.fsQuad._mesh.geometry
     errorCheckFramesLeft = ERROR_CHECK_FRAMES
   }
 
@@ -417,6 +458,10 @@ export function createChess3DRenderer(options = {}) {
         originalSetRenderTarget = renderer.setRenderTarget.bind(renderer)
         renderer.setRenderTarget = (target, ...args) =>
           originalSetRenderTarget(target === null && presenting ? presentTarget : target, ...args)
+      } else {
+        // 'rebuild': Three.js's own restore handler has run by now, and nothing has been uploaded
+        // to the new context yet.
+        dropLostContextDisposeListeners()
       }
       renderer.resetState()
       scene.environment = iblSource ? prefilter(iblSource) : roomEnvironment()
