@@ -136,6 +136,18 @@ object MoveCoachResponseValidator {
             return Result.Invalid(moveClassError)
         }
 
+        // Last, so a row an older rule already rejected keeps that rule's reason and device runs
+        // scored before these existed differ only in the rows these add.
+        val betterMoveRankingError = validateBetterMoveRanking(fitted, request)
+        if (betterMoveRankingError != null) {
+            return Result.Invalid(betterMoveRankingError)
+        }
+
+        val tacticClaimError = validateTacticClaim(fitted, request)
+        if (tacticClaimError != null) {
+            return Result.Invalid(tacticClaimError)
+        }
+
         return Result.Valid(fitted)
     }
 
@@ -336,6 +348,104 @@ object MoveCoachResponseValidator {
         }
         return null
     }
+
+    /**
+     * Extends [validateBetterMoveAttribution] to two more claims about the engine's move, both
+     * found by the 2026-12-12 blind audit of Foundation Models
+     * (`docs/benchmarks/on-device-ai/foundation-models-coach-audit-2026-12.md`). It is a separate
+     * function only so that [validate] can run it after the older rules, which keep their reasons.
+     *
+     * - **Ranking it when the move played was graded BEST.** *"The engine found d5 as a better
+     *   option"*, *"h3 was the preferred move"*, *"Bb2 is the better option"*. Inside 10 cp the gap
+     *   is the engine's own search noise, which is why `DeterministicCoach` names no alternative
+     *   there, and on 4 of the 15 audited positions the move played actually scored higher than the
+     *   one named. The audit's reviewer preferred the deterministic line on 22 of the 32 rows that
+     *   did this and the model on none. Unlike the causal rule, a sentence naming both moves is
+     *   still rejected: *"a3 gains space and opens lines, but Bb2 is the better option"* makes the
+     *   claim whichever move it names first, and ranking them the other way is just as far inside
+     *   the noise. Bare "strong" and "best" are not markers, because they describe the move played
+     *   at least as often.
+     * - **Calling it "the next move".** *"The next move c4 might be a better option"*: c4 was the
+     *   engine's alternative to Bg2, from the position before it, never a follow-up. Any move class.
+     */
+    internal fun validateBetterMoveRanking(text: String, request: MoveCoachRequest): String? {
+        val better = request.betterMoveDisplay?.trim()?.lowercase()?.takeIf { it.isNotBlank() } ?: return null
+        val gradedWithinNoise = MoveCoachPromptBuilder.gradedWithinNoise(request.moveClassName)
+        for (sentence in splitSentences(text)) {
+            val lower = sentence.lowercase()
+            if (!containsMoveToken(lower, better)) continue
+            if (callsItTheNextMove(lower, better)) {
+                return "calls the engine's alternative the next move, which it never was"
+            }
+            if (gradedWithinNoise && PREFERENCE_MARKERS.any { lower.contains(it) }) {
+                return "ranks the engine's alternative against a move graded best, inside search noise"
+            }
+        }
+        return null
+    }
+
+    /** Words that rank the engine's move above the one played. "prefer" covers "preferred". */
+    private val PREFERENCE_MARKERS = listOf("better", "stronger", "prefer", "superior")
+
+    /** What may sit between "next move" and the move it names: "the next move is c4". */
+    private val NEXT_MOVE_LINKS = listOf(
+        "is ", "was ", "should be ", "could be ", "would be ", "might be ", "will be ",
+    )
+
+    /** True when [lower] presents [better] as the move after this one: "the next move c4". */
+    private fun callsItTheNextMove(lower: String, better: String): Boolean {
+        val phrase = "next move"
+        var index = lower.indexOf(phrase)
+        while (index >= 0) {
+            var rest = lower.substring(index + phrase.length).trimStart(' ', ',', ':')
+            NEXT_MOVE_LINKS.firstOrNull { rest.startsWith(it) }?.let { rest = rest.substring(it.length) }
+            val after = rest.getOrNull(better.length)
+            if (rest.startsWith(better) && (after == null || !after.isLetterOrDigit())) return true
+            index = lower.indexOf(phrase, index + 1)
+        }
+        return false
+    }
+
+    /**
+     * Motifs that describe where pieces stand rather than what they attack. The prompt used to list
+     * every motif under "Tactical features detected", and a model handed only `pawn-push` copied the
+     * label back as a claim; the label is neutral now ([MoveCoachPromptBuilder.MOTIF_LABEL]), and
+     * this rule stays for the model that reaches for "tactical" unprompted. Deliberately short:
+     * `defends` and `threatens` are left out, so the rule fails open on anything a reader could
+     * fairly call tactical, and a motif added to `MotifDetector` later never trips it.
+     */
+    private val POSITIONAL_MOTIFS = setOf(
+        "pawn-push", "center-control", "develops", "castle-kingside", "castle-queenside", "king-safety",
+    )
+
+    /** Words that, just before "tactic", turn the claim into its denial: "no tactics here". */
+    private val NEGATIONS = setOf("no", "not", "without", "nothing", "never")
+
+    /**
+     * Rejects calling the move tactical when every detected motif is positional.
+     *
+     * Verbatim from the 2026-12-12 audit, five times on two positions whose only motif was
+     * `pawn-push`: *"The move is a pawn push with tactical features."* Conservative on purpose: it
+     * needs facts to be present (no motifs means nothing to contradict), all of them on the
+     * positional list, and an assertion rather than a denial — *"there is no tactic here"* is true
+     * and passes.
+     */
+    internal fun validateTacticClaim(text: String, request: MoveCoachRequest): String? {
+        if (request.motifs.isEmpty() || !request.motifs.all { it in POSITIONAL_MOTIFS }) return null
+        val lower = text.lowercase()
+        var index = lower.indexOf("tactic")
+        while (index >= 0) {
+            val precedingWords = words(lower.substring(0, index)).takeLast(3)
+            val denied = precedingWords.any { it in NEGATIONS || it.endsWith("n't") }
+            if (!denied) return "claims a tactic when every detected motif is positional"
+            index = lower.indexOf("tactic", index + 1)
+        }
+        return null
+    }
+
+    /** Lowercase words, apostrophes kept so "isn't" stays one word, curly ones straightened. */
+    private fun words(text: String): List<String> =
+        text.lowercase().replace('’', '\'').split(Regex("[^a-z']+")).filter { it.isNotEmpty() }
 
     /**
      * True when [move] appears in [text] as a move rather than inside another word — "e4" must not
