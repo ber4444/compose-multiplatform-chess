@@ -131,19 +131,151 @@ object MoveCoachResponseValidator {
             return Result.Invalid(weaknessOwnerError)
         }
 
+        val moveClassError = validateMoveClassWords(fitted, request)
+        if (moveClassError != null) {
+            return Result.Invalid(moveClassError)
+        }
+
         // Last, so a row an older rule already rejected keeps that rule's reason and device runs
-        // scored before these existed differ only in the rows these rules add.
+        // scored before these existed differ only in the rows these add.
+        val betterMoveRankingError = validateBetterMoveRanking(fitted, request)
+        if (betterMoveRankingError != null) {
+            return Result.Invalid(betterMoveRankingError)
+        }
+
         val tacticClaimError = validateTacticClaim(fitted, request)
         if (tacticClaimError != null) {
             return Result.Invalid(tacticClaimError)
         }
 
-        val verdictError = validateVerdictAgainstClass(fitted, request)
-        if (verdictError != null) {
-            return Result.Invalid(verdictError)
-        }
-
         return Result.Valid(fitted)
+    }
+
+    /** The class names a model uses as a verdict, keyed by the `MoveClass` each one asserts. */
+    private val CLASS_WORDS = mapOf(
+        "inaccuracy" to "INACCURACY",
+        "mistake" to "MISTAKE",
+        "blunder" to "BLUNDER",
+    )
+
+    private const val COPULA = """\b(?:is|was|be|been|seems|seemed|looks|looked|'s)\s+"""
+    private const val DEGREE = """(?:(?:a bit|a little|quite|rather|very|too|somewhat|slightly|pretty|really|fairly)\s+)*"""
+
+    /** "g4 was a mistake", "it's a serious blunder": a class word as the verdict of a copula. */
+    private val CLASS_VERDICT = Regex("""$COPULA(?:a|an)\s+(?:[a-z]+\s+)?(inaccuracy|mistake|blunder)\b""")
+
+    /**
+     * "Rh3 was bad", "a6 is risky", "c4 was a weak move", "b4 was a poor choice". The article form
+     * needs a move noun after the word, so "is a bad bishop" and "is a weak square", chess terms
+     * about a piece or a square, never match.
+     */
+    private val BAD_VERDICTS = listOf(
+        Regex("""$COPULA$DEGREE(bad|risky|weak|poor)\b"""),
+        Regex("""$COPULA(?:a|an)\s+$DEGREE(bad|risky|weak|poor)\s+(?:move|choice|idea|decision|option|play)\b"""),
+    )
+
+    /** "which makes the move risky": the object names the move, so there is no subject to check. */
+    private val MAKES_IT_BAD = Regex("""\bmak(?:es|ing|e)\s+(?:it|the move|this move)\s+$DEGREE(bad|risky|weak|poor)\b""")
+
+    /** Classes the board paints green with nothing given up: a verdict of bad there is false. */
+    private val UNFLAWED_CLASSES = setOf("BEST", "EXCELLENT")
+
+    /** Pronouns that stand for the played move as a copula's subject. */
+    private val VERDICT_PRONOUNS = setOf("it", "this", "that", "which")
+
+    /**
+     * Nouns that name the played move as a subject, but only after [MOVE_NOUN_DETERMINERS]: "your
+     * move was a mistake" is the player's, "your opponent's last move was a blunder" is not.
+     */
+    private val MOVE_NOUNS = setOf("move", "push", "choice")
+    private val MOVE_NOUN_DETERMINERS = setOf(
+        "the", "this", "that", "your", "pawn", "knight", "bishop", "rook", "queen", "king",
+    )
+
+    /**
+     * Rejects a verdict word that contradicts the move's grade.
+     *
+     * The prompt states the class ("Engine assessment of that move: blunder."), and the model
+     * restates it in its own words, sometimes as the wrong class. From the December 2026 blind audit
+     * (`docs/benchmarks/on-device-ai/move-coach-baseline-prompt-2026-12.md`), all accepted by every
+     * other rule:
+     *
+     * - *"g5 was a mistake because the pawn is attacked and nothing is defending it."* — a blunder.
+     * - *"g4 was a mistake because it reduces your chances of winning by six percent."* — an
+     *   inaccuracy.
+     * - *"a6 is risky because it creates a pawn push that threatens something."* — the best move.
+     *
+     * Two checks. A class word used as a verdict ("a mistake", "an inaccuracy", "a blunder") must
+     * name the move's own class, so "a mistake" passes for a MISTAKE and is rejected for anything
+     * else, a GOOD move included. And a BEST or EXCELLENT move must not be called bad, risky, weak
+     * or poor, because it gave up little or nothing. GOOD moves are left out of the second check on
+     * purpose: they can cost a few percent, and "risky" about one that leaves a pawn hanging is fair.
+     *
+     * Kept narrow to keep false rejections rare:
+     * - **Verdict shapes only.** The verdict must follow a copula directly, so a negated one ("is not
+     *   a mistake", "wasn't bad") cannot match, nor can "rather than a blunder".
+     * - **About the played move.** The copula's subject must be the move itself or `it`/`this`/
+     *   `which`/`the move`, so "Black's reply was a blunder" and "the pawn on d5 is weak" pass.
+     * - **Not about the engine's move.** A sentence naming the better move and not the played one
+     *   is skipped, as in [validateBetterMoveAttribution].
+     *
+     * Skipped when the request carries no class.
+     */
+    internal fun validateMoveClassWords(text: String, request: MoveCoachRequest): String? {
+        val actual = request.moveClassName?.trim()?.uppercase()?.takeIf { it.isNotEmpty() } ?: return null
+        val better = request.betterMoveDisplay?.trim()?.lowercase()?.takeIf { it.isNotBlank() }
+        val played = request.moveDisplay.trim().lowercase()
+        for (sentence in splitSentences(text)) {
+            // Curly apostrophes, so "it’s" reads like "it's".
+            val lower = sentence.lowercase().replace('’', '\'')
+            if (better != null && containsMoveToken(lower, better) &&
+                !(played.isNotEmpty() && containsMoveToken(lower, played))
+            ) continue
+
+            for (match in CLASS_VERDICT.findAll(lower)) {
+                if (!isAboutPlayedMove(lower, match.range.first, played)) continue
+                val word = match.groupValues[1]
+                if (CLASS_WORDS[word] != actual) return contradiction(word, actual)
+            }
+            if (actual !in UNFLAWED_CLASSES) continue
+            for (pattern in BAD_VERDICTS) {
+                for (match in pattern.findAll(lower)) {
+                    if (isAboutPlayedMove(lower, match.range.first, played)) {
+                        return contradiction(match.groupValues[1], actual)
+                    }
+                }
+            }
+            for (match in MAKES_IT_BAD.findAll(lower)) {
+                if (!isNegated(lower, match.range.first)) return contradiction(match.groupValues[1], actual)
+            }
+        }
+        return null
+    }
+
+    private fun contradiction(word: String, actual: String) =
+        "move-class word contradicts the assessment: '$word' for ${actual.lowercase()}"
+
+    /**
+     * True when the subject of the copula at [copulaAt] is the played move or a word standing for
+     * it: "gxh5 is bad", "It was a mistake", "this pawn push was risky". Only the last word or two
+     * before the copula are read.
+     */
+    private fun isAboutPlayedMove(lower: String, copulaAt: Int, played: String): Boolean {
+        val words = lower.substring(0, copulaAt).split(' ')
+            .map { word -> word.trim { !it.isLetterOrDigit() && it !in "+#=" } }
+            .filter { it.isNotEmpty() }
+        val subject = words.lastOrNull() ?: return false
+        // "'s" is a copula only after a pronoun; "this move's weak point" is a possessive.
+        if (lower[copulaAt] == '\'') return subject == "it" || subject == "that"
+        if (subject in VERDICT_PRONOUNS) return true
+        if (subject in MOVE_NOUNS) return words.getOrNull(words.size - 2) in MOVE_NOUN_DETERMINERS
+        return played.isNotEmpty() && (subject == played || subject == played.trimEnd('+', '#', '!', '?'))
+    }
+
+    /** True when one of the two words before [index] negates what follows: "doesn't make it risky". */
+    private fun isNegated(lower: String, index: Int): Boolean {
+        val before = lower.substring(0, index).split(' ').filter { it.isNotEmpty() }.takeLast(2)
+        return before.any { it == "not" || it == "never" || it.endsWith("n't") }
     }
 
     /** Capture claims that name what was taken. "takes space" is not one of these. */
@@ -202,36 +334,46 @@ object MoveCoachResponseValidator {
      * Scoped to a sentence that names the better move and **not** the move played: a sentence naming
      * both can attach its reason to either, and rejecting that would throw away answers that
      * correctly explain the user's own move while mentioning the alternative.
-     *
-     * Two more claims about the better move are rejected here, both found by the 2026-12-12 blind
-     * audit of Foundation Models (`docs/benchmarks/on-device-ai/foundation-models-coach-audit-2026-12.md`):
-     *
-     * - **Calling it better when the move played was graded BEST.** *"The engine found d5 as a
-     *   better option"*, *"h3 was the preferred move"*, *"Bb2 is the better option"*. Inside 10 cp
-     *   the gap is the engine's own search noise, which is why `DeterministicCoach` names no
-     *   alternative there, and on 4 of the 15 audited positions the move played actually scored
-     *   higher than the one named. The audit's reviewer preferred the deterministic line on 22 of
-     *   the 32 rows that did this and the model on none. Unlike the causal rule, a sentence naming
-     *   both moves is still rejected: *"a3 gains space and opens lines, but Bb2 is the better
-     *   option"* makes the claim whichever move it names first, and ranking them the other way is
-     *   just as far inside the noise. Bare "strong" and "best" are not markers, because they
-     *   describe the move played at least as often.
-     * - **Calling it "the next move".** *"The next move c4 might be a better option"* — c4 was the
-     *   engine's alternative to Bg2, from the position before it, never a follow-up. Any move class.
      */
     internal fun validateBetterMoveAttribution(text: String, request: MoveCoachRequest): String? {
         val better = request.betterMoveDisplay?.trim()?.lowercase()?.takeIf { it.isNotBlank() } ?: return null
         val played = request.moveDisplay.trim().lowercase()
-        val sentences = splitSentences(text).map { it.lowercase() }.filter { containsMoveToken(it, better) }
-        // The causal rule first, so a row it already rejected keeps its reason.
-        for (lower in sentences) {
+        for (sentence in splitSentences(text)) {
+            val lower = sentence.lowercase()
+            if (!containsMoveToken(lower, better)) continue
             if (played.isNotEmpty() && containsMoveToken(lower, played)) continue
             if (CAUSAL_MARKERS.any { lower.contains(it) }) {
                 return "explains why the engine's move was better, which the facts do not say"
             }
         }
+        return null
+    }
+
+    /**
+     * Extends [validateBetterMoveAttribution] to two more claims about the engine's move, both
+     * found by the 2026-12-12 blind audit of Foundation Models
+     * (`docs/benchmarks/on-device-ai/foundation-models-coach-audit-2026-12.md`). It is a separate
+     * function only so that [validate] can run it after the older rules, which keep their reasons.
+     *
+     * - **Ranking it when the move played was graded BEST.** *"The engine found d5 as a better
+     *   option"*, *"h3 was the preferred move"*, *"Bb2 is the better option"*. Inside 10 cp the gap
+     *   is the engine's own search noise, which is why `DeterministicCoach` names no alternative
+     *   there, and on 4 of the 15 audited positions the move played actually scored higher than the
+     *   one named. The audit's reviewer preferred the deterministic line on 22 of the 32 rows that
+     *   did this and the model on none. Unlike the causal rule, a sentence naming both moves is
+     *   still rejected: *"a3 gains space and opens lines, but Bb2 is the better option"* makes the
+     *   claim whichever move it names first, and ranking them the other way is just as far inside
+     *   the noise. Bare "strong" and "best" are not markers, because they describe the move played
+     *   at least as often.
+     * - **Calling it "the next move".** *"The next move c4 might be a better option"*: c4 was the
+     *   engine's alternative to Bg2, from the position before it, never a follow-up. Any move class.
+     */
+    internal fun validateBetterMoveRanking(text: String, request: MoveCoachRequest): String? {
+        val better = request.betterMoveDisplay?.trim()?.lowercase()?.takeIf { it.isNotBlank() } ?: return null
         val gradedWithinNoise = request.moveClassName?.uppercase() in NOISE_CLASSES
-        for (lower in sentences) {
+        for (sentence in splitSentences(text)) {
+            val lower = sentence.lowercase()
+            if (!containsMoveToken(lower, better)) continue
             if (callsItTheNextMove(lower, better)) {
                 return "calls the engine's alternative the next move, which it never was"
             }
@@ -304,48 +446,6 @@ object MoveCoachResponseValidator {
             val denied = precedingWords.any { it in NEGATIONS || it.endsWith("n't") }
             if (!denied) return "claims a tactic when every detected motif is positional"
             index = lower.indexOf("tactic", index + 1)
-        }
-        return null
-    }
-
-    /** Move classes the board paints green, and the prompt calls good or better. */
-    private val GREEN_CLASSES = setOf("BEST", "EXCELLENT", "GOOD", "BOOK")
-
-    /** Verbs that make "bad" a verdict on the move: "it was bad", "which makes it bad". */
-    private val VERDICT_LINKS = setOf("was", "is", "it's", "it", "be", "been", "seems", "looks")
-
-    /** Words that may sit between the verb and "bad" without changing who it is about. */
-    private val INTENSIFIERS = setOf("a", "quite", "really", "very", "pretty", "rather", "so", "too")
-
-    /**
-     * After "a", "bad" describes a noun, and only these nouns make it a verdict on the move:
-     * "it was a bad move" is one, "it was a bad trade for your opponent" is not.
-     */
-    private val VERDICT_NOUNS = setOf("move", "choice", "idea", "decision")
-
-    /**
-     * Rejects calling a move bad when the assessment graded it BEST, EXCELLENT or GOOD.
-     *
-     * The prompt asks *"why d5 was that good or bad"*, so the model has a binary to fill, and in
-     * the 2026-12-12 audit it filled both halves on an EXCELLENT move that lost 1.1%: *"d5 gains
-     * space and opens lines, which is why it was good. It also drops your winning chances by 1%,
-     * which makes it bad."* Only "bad" as a verdict on the move counts — straight after a linking
-     * verb, or as "a bad move/choice/idea" after one — so "it avoids a bad trade" and "your bishop
-     * is a bad bishop" pass, as does any negated form ("not bad", "isn't bad").
-     */
-    internal fun validateVerdictAgainstClass(text: String, request: MoveCoachRequest): String? {
-        val moveClass = request.moveClassName?.uppercase()?.takeIf { it in GREEN_CLASSES } ?: return null
-        val words = words(text)
-        for ((i, word) in words.withIndex()) {
-            if (word != "bad") continue
-            val before = words.subList(maxOf(0, i - 3), i)
-            if (before.any { it == "not" || it == "never" || it.endsWith("n't") }) continue
-            val between = before.takeLastWhile { it in INTENSIFIERS }
-            val link = before.dropLast(between.size).lastOrNull()
-            if (link !in VERDICT_LINKS) continue
-            if ("a" !in between || words.getOrNull(i + 1) in VERDICT_NOUNS) {
-                return "calls a move graded ${moveClass.lowercase()} bad"
-            }
         }
         return null
     }

@@ -375,6 +375,21 @@ class MotifDetectorTest {
     }
 
     @Test
+    fun `the pin detail names the new pin and not a standing one`() {
+        // Two pins after Rd1-e1: the b2 bishop's on g7 (standing) and the rook's on e6 (new). The
+        // sentence once came from a scan of the whole board, so it could name either.
+        val detected = detectedOn(
+            "4k2r/6p1/4n3/8/8/8/1B6/K2R4 w - - 0 1",
+            "4k2r/6p1/4n3/8/8/8/1B6/K3R3 b - - 1 1",
+            from = Pair(7, 3), to = Pair(7, 4),
+        )
+        assertTrue(MotifDetector.PIN in detected.motifs, "expected a pin, got ${detected.motifs}")
+        val detail = detected.details[MotifDetector.PIN]
+        assertTrue(detail != null && "e6" in detail && "e8" in detail, "detail was $detail")
+        assertFalse("g7" in detail, "named the standing pin: $detail")
+    }
+
+    @Test
     fun `a fork names the pieces it hits`() {
         val detected = MotifDetector.detectDetailed(
             FenConverter.fenToGameState("k7/8/8/8/8/8/8/3N3K w - - 0 1"),
