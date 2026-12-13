@@ -86,15 +86,86 @@ What was flagged:
   0.3–0.4 s slower. The flag rates (12.5% and 16.5%) are not distinguishable at these sample sizes
   (Fisher p ≈ 0.6). Wrong answers shown per 100 positions is what a player sees, so C is not
   adopted now.
-- **Most flags do not depend on the prompt variant.** All six of A's flags and six of C's are
-  [#222](https://github.com/ber4444/compose-multiplatform-chess/issues/222):
-  `MotifDetector` reports any pin on the board after the move as the move's `pin` motif, and the
-  model narrates it as something the move did. The class-word errors could be caught by a validator
-  rule that compares "mistake", "blunder" and "inaccuracy" with `moveClassName`. With those two
-  fixed, C's recorded runs can be re-scored offline (`scoreDeviceRun` replays them through the
-  current validator) before anyone re-runs the bench.
+- **Most flags do not depend on the prompt variant.** Five of A's six flags and five of C's narrate a
+  pin that stood on the board before the move
+  ([#222](https://github.com/ber4444/compose-multiplatform-chess/issues/222)): `MotifDetector`
+  reported any pin after the move as the move's `pin` motif, and the model said the move made it.
+  The sixth pin flag in each, on `Qh4#`, is a pin the queen did make. Three more of C's flags are a
+  class word that contradicts the grade ("a mistake" for a blunder). Both are now fixed; see
+  [After #222 and the class-word rule](#after-222-and-the-class-word-rule).
 - **No ship decision changes.** No phone attaches a model to the Move Coach, and no variant passes
   the audit's hallucination bar.
+
+## After #222 and the class-word rule
+
+Two fixes for the two largest flag classes. The class-word rule was re-scored on the recorded runs.
+The pin fix cannot be, because it changes the prompt. There was no new simulator run.
+
+- **[#240](https://github.com/ber4444/compose-multiplatform-chess/pull/240) reports a pin or skewer
+  only if the move created it** ([#222](https://github.com/ber4444/compose-multiplatform-chess/issues/222)).
+  `MotifDetector` keeps only the lines on the board after the move that were not there before it,
+  and `MoveAssessor` drops `hangs-piece` from moves graded GOOD or better. The regenerated
+  `evals/golden/move-coach-facts-2026-12.json` has one `pin` row where the 2026-11 file had nine:
+  `opening-008` (`Qh4#`), where the queen on h4 does pin h2 against h1. `opening-024` (`gxh5`,
+  BEST) loses its `hangs-piece`, and its baseline sentence becomes "It takes the pawn on h5."
+- **`MoveCoachResponseValidator.validateMoveClassWords`** rejects a class word that contradicts
+  `moveClassName`, such as "a mistake" for a blunder or an inaccuracy, or "an inaccuracy" for a
+  mistake. It also rejects "bad", "risky", "weak" or "poor" about a BEST or EXCELLENT move. Only
+  verdicts about the played move count ("g4 was a mistake", "it is risky"), not negations or
+  verdicts about another piece or move.
+
+**The class-word rule replays exactly.** `scoreDeviceRun` was run on each file with that variant's
+prompt checked out. The rule rejected only these answers. `scoreDeviceRun` lists them as
+disagreements with the device, which ran without the rule.
+
+| run | answers the new rule rejects | answers shown, before → after |
+|---|---|---|
+| A1, A2 | none | 48 → 48, 48 → 48 |
+| B1, B2 | `opening-024` (best, "is bad"), `opening-064` (blunder, "a mistake"), `opening-090` (best, "is risky") | 43 → 40, 41 → 38 |
+| C1 | `opening-058`, `opening-064` (blunders), `opening-068` (an inaccuracy), all "a mistake" | 79 → 76 |
+| C2 | `opening-058`, `opening-068` | 80 → 78 |
+
+Each run-1 rejection is an answer the audit flagged, and each run-2 rejection repeats a run-1 answer
+nearly word for word. The rule rejected no answer the audit accepted.
+
+**The pin fix cannot be replayed.** The recorded answers came from prompts that listed the pin and
+whose baseline sentence named it ("Your bishop on b2 pins the pawn on g7 against the rook on h8").
+On the 2026-12 facts those positions have different motifs and a different baseline sentence, so the
+model would be answering a different prompt. The best case below assumes that a model not told
+about a pin or a hanging piece stops claiming one. The deterministic sentence is then shown in place
+of each such answer.
+
+What happens to the audit's flags (run 1):
+
+| | A | C |
+|---|---|---|
+| model answers flagged false | 6 | 13 |
+| rejected by the class-word rule (measured) | 0 | 3 |
+| built on a pin or hanging piece the 2026-12 facts no longer list (best case, not measured) | 5 | 6 |
+| **left** | **1** | **4** |
+
+Both variants keep the `Qh4#` flag ("the pin leads to the checkmate"). C also keeps three others:
+center control claimed for `g3` and `g6`, and the engine's better move `Qxd4` read as the opponent's
+reply. No validator rule checks either kind of claim.
+
+Per 100 positions, using answers shown, wrong answers shown, and model wins minus baseline wins:
+
+| | A | C |
+|---|---|---|
+| as recorded | 48, 6, +10 | 79, 13, +18 |
+| with the class-word rule | 48, 6, +10 | 76, 10, +21 |
+| with both fixes, best case | 43, 1, +15 | 70, 4, +27 |
+
+**Verdict: C does not replace A.** Even in the best case, C shows 4 wrong answers per 100 positions
+against A's 1. In return it shows 27 more answers and gains 12 points of net preference. The flag
+rates (5.7% and 2.3%) cannot be told apart at these sizes (Fisher p ≈ 0.65). The numbers do not
+clearly favour C, so the prompt stays as it is.
+
+**Next: run A and C again on the 2026-12 facts.** That measures the pin fix, which this page can
+only estimate. The new file also moved for an unrelated reason. Each case gets two 1 s Stockfish
+searches, which don't repeat, so 27 of 100 move classes differ from the 2026-11 file
+(`opening-032` went from GOOD to INACCURACY). Compare A and C with each other on that file, not with
+the numbers on this page.
 
 ## Reproduce
 
