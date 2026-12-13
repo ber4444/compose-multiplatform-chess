@@ -16,7 +16,11 @@ variance between platforms.
 - `move-coach-facts-2026-12.json` — the current file. Stockfish 19 on an M4 Mac,
   `EngineDifficulty.HARD` budget, side-aware `MoveAssessor`, and the #222 motif rules: a move is
   credited only with pins and skewers it created, and `hangs-piece` is dropped from moves graded
-  GOOD or better. Regenerate into a new dated file, so the runs that replayed this one stay
+  GOOD or better. Fourteen of its deterministic sentences were exported with the win-chance loss
+  truncated (13.98 as "13%") and were rewritten on 2026-12-12 to the rounded figure
+  `DeterministicCoach` prints since #241, so a replayed prompt's fact line and its baseline sentence
+  agree; the assessments are unchanged. Runs recorded before that carry the truncated sentences in
+  their own rows. Regenerate into a new dated file, so the runs that replayed this one stay
   reproducible:
   `CHESS_EXPORT_GOLDEN_FACTS=$PWD/evals/golden/move-coach-facts-<yyyy-mm>.json ./gradlew :app:desktopTest --tests "*GoldenFactsExport*"`.
 - `move-coach-facts-2026-11.json` — the file the #220 Foundation Models audit replayed

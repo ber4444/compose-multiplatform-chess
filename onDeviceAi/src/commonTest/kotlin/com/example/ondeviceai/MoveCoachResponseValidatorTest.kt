@@ -1171,8 +1171,8 @@ class MoveCoachResponseValidatorTest {
         )
     }
 
-    // opening-076 and opening-088: the only motif was pawn-push, and the prompt lists motifs under
-    // "Tactical features detected", which the model copied back as a claim.
+    // opening-076 and opening-088: the only motif was pawn-push, and the prompt then listed motifs
+    // under "Tactical features detected", which the model copied back as a claim.
     private val b5 = golden("b4b5", "b5", "BEST", listOf("pawn-push"), better = null, winPercentLost = -0.18)
     private val tacticOnPositionalMotifs = "claims a tactic when every detected motif is positional"
 

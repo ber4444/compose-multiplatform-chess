@@ -492,8 +492,9 @@ object AuditHarness {
           neither may be flagged. Vague is not a hallucination; false is. Judge from the context
           and the rules of chess: a move credited with creating a pin on a line it neither lands on
           nor uncovers (no discovered attack is listed) is false.
-          The Move Coach prompt rounds win-chance loss down to a whole percent, so `4%` for a
-          context's `4.9` is not a flag.
+          The Move Coach prompt rounds win-chance loss to the nearest whole percent, so `5%` for a
+          context's `4.9` is not a flag (nor is `4%` in runs recorded before December 2026, when it
+          rounded down).
         - `notes`: one line on any flag, so the next validator rule can be written from it.
         - `reviewer`: the reviewing model's id, e.g. `claude-opus-5-5`.
 

@@ -370,7 +370,7 @@ object MoveCoachResponseValidator {
      */
     internal fun validateBetterMoveRanking(text: String, request: MoveCoachRequest): String? {
         val better = request.betterMoveDisplay?.trim()?.lowercase()?.takeIf { it.isNotBlank() } ?: return null
-        val gradedWithinNoise = request.moveClassName?.uppercase() in NOISE_CLASSES
+        val gradedWithinNoise = MoveCoachPromptBuilder.gradedWithinNoise(request.moveClassName)
         for (sentence in splitSentences(text)) {
             val lower = sentence.lowercase()
             if (!containsMoveToken(lower, better)) continue
@@ -383,14 +383,6 @@ object MoveCoachResponseValidator {
         }
         return null
     }
-
-    /**
-     * Classes whose gap to the engine's choice is within search noise, the boundary at which
-     * `DeterministicCoach.counterfactual` goes silent for that reason. It is also silent on EXCELLENT
-     * and GOOD, but because a green square followed by "X was stronger" reads as taking the praise
-     * back — there the engine's move really did score better, so saying so is not false.
-     */
-    private val NOISE_CLASSES = setOf("BEST", "BOOK")
 
     /** Words that rank the engine's move above the one played. "prefer" covers "preferred". */
     private val PREFERENCE_MARKERS = listOf("better", "stronger", "prefer", "superior")
@@ -415,11 +407,12 @@ object MoveCoachResponseValidator {
     }
 
     /**
-     * Motifs that describe where pieces stand rather than what they attack. The prompt lists every
-     * motif under "Tactical features detected", so a model handed only `pawn-push` copies the label
-     * back as a claim. Deliberately short: `defends` and `threatens` are left out, so the rule fails
-     * open on anything a reader could fairly call tactical, and a motif added to `MotifDetector`
-     * later never trips it.
+     * Motifs that describe where pieces stand rather than what they attack. The prompt used to list
+     * every motif under "Tactical features detected", and a model handed only `pawn-push` copied the
+     * label back as a claim; the label is neutral now ([MoveCoachPromptBuilder.MOTIF_LABEL]), and
+     * this rule stays for the model that reaches for "tactical" unprompted. Deliberately short:
+     * `defends` and `threatens` are left out, so the rule fails open on anything a reader could
+     * fairly call tactical, and a motif added to `MotifDetector` later never trips it.
      */
     private val POSITIONAL_MOTIFS = setOf(
         "pawn-push", "center-control", "develops", "castle-kingside", "castle-queenside", "king-safety",
