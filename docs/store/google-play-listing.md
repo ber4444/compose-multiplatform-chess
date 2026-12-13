@@ -20,6 +20,27 @@ plus the Settings → *Use AI features* switch. What changed since the 13 Novemb
   dataSync foreground service and four more permissions; #200 removed them, so that sentence is
   true again. See [Permissions and foreground service](#permissions-and-foreground-service).
 
+## Live listing check, 2026-12-13
+
+Compared against `main` at `63435b84` and the public Play page (listing "Updated on Dec 8, 2026"):
+
+- **The description on Play is still the 13 November text.** It names Stockfish as the only
+  opponent, advertises **Game summary** (removed in #168), and has no *Use AI features* sentence.
+  The short description is the 13 November one too. Paste both from below once the production
+  release has the *Use AI features* switch (see [Submitting](#submitting)).
+- **The content rating shows "In-Game Purchases".** The app has no purchases, no billing library
+  and nothing to unlock. Under **Policy and programs → App content → Content rating**, start a new
+  questionnaire, answer **No** to the question about users purchasing digital goods, and submit.
+  The rating stays 3+; only the "In-Game Purchases" notice goes away.
+- **The two screenshots are portrait, from an older build** (top bar Chat / Rules / Settings /
+  History, bottom bar Reset / Hint / Explain). Phones now open the game in landscape
+  (`userLandscape` in the manifest), with the buttons in side rails. Replace them with landscape
+  phone screenshots of the current build; a few more (the coach panel, History, Chat, Rules,
+  Settings) would show the features the description lists.
+- **The Data safety section matches** the answers below: Messages, App info and performance,
+  Device or other IDs, nothing shared, encrypted in transit. Nothing since 29 November changes an
+  answer: #243 removed only an unused Firebase BOM, which pulled in no Firebase library.
+
 ## Short description (80 chars max)
 
 79 characters:
@@ -156,9 +177,10 @@ Edit the default store listing and the Data safety form, then publish them from
 **Publishing overview** (managed publishing holds changes there). A description change alone does
 not need a new release; the Data safety change takes effect on the listing when approved.
 
-The description mentions Settings → *Use AI features*, which reaches users with the first weekly
-release built after it merges (Mondays 06:00 UTC). Publish the description after that release
-is live, not before.
+The description mentions Settings → *Use AI features* (#203, 29 November). The weekly workflow
+(`.github/workflows/android-play-internal.yml`, Mondays 06:23 UTC) uploads to the **Internal
+testing** track only, so the switch reaches the public listing when a build that has it is
+promoted to production. Publish the description after that, not before.
 
 ## Permissions and foreground service
 
