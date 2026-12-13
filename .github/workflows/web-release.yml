@@ -69,10 +69,23 @@ jobs:
         env:
           # An app-scoped deploy token: fly tokens create deploy --app compose-chess-web
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          # Cloud saves (history and the game in progress). The Firebase Web API key is a public
+          # client identifier, so it is a repository variable, not a secret. Without it the app
+          # leaves cloud saves out (AppRoot needs both the key and an https base URL), so the
+          # switches below are safe to keep on before the variable exists. Set it only once the
+          # coach server has its saves configuration (server/firebase/README.md), including
+          # the compose-chess-web.fly.dev host in COACH_ALLOWED_ORIGINS.
+          CHESS_ENABLE_SOLO_HISTORY_SYNC: '1'
+          CHESS_ENABLE_SOLO_RESUME_SYNC: '1'
+          CHESS_FIREBASE_WEB_API_KEY: ${{ vars.CHESS_FIREBASE_WEB_API_KEY }}
+          CHESS_SAVES_BASE_URL: ${{ vars.CHESS_SAVES_BASE_URL || 'https://compose-chess-opening-coach.fly.dev' }}
         run: |
           if [ -z "$FLY_API_TOKEN" ]; then
             echo "::error::FLY_API_TOKEN is not set. Add a compose-chess-web deploy token as a repository secret (docs/mobile-releases.md)."
             exit 1
+          fi
+          if [ -z "$CHESS_FIREBASE_WEB_API_KEY" ]; then
+            echo "::warning::CHESS_FIREBASE_WEB_API_KEY is not set, so this web build has no cloud saves (server/firebase/README.md)."
           fi
           tools/deploy_web.sh
 

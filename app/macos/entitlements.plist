@@ -5,6 +5,7 @@
   The four com.apple.security.cs.* keys and the two identifiers are the set Compose's App Store
   guide requires for a JVM app; the identifiers must match the Mac App Store provisioning profile.
   network.client: Chat and the Opening Explainer call the coach server.
+  network.server: Lichess sign-in returns to a listener on 127.0.0.1 that closes once signed in.
   files.user-selected.read-write: Share PGN saves through a file dialog.
 -->
 <plist version="1.0">
@@ -20,6 +21,8 @@
     <key>com.apple.security.cs.allow-dyld-environment-variables</key>
     <true/>
     <key>com.apple.security.network.client</key>
+    <true/>
+    <key>com.apple.security.network.server</key>
     <true/>
     <key>com.apple.security.files.user-selected.read-write</key>
     <true/>

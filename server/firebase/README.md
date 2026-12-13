@@ -21,6 +21,8 @@ CHESS_ENABLE_SOLO_HISTORY_SYNC=1 \
 
 Add `CHESS_ENABLE_SOLO_RESUME_SYNC=1` to build the resume pilot. The Lichess pilot is independent and uses `CHESS_ENABLE_MULTIPLAYER=1`. Keep both auth sessions in memory. After relaunch, sign into the same account to access its queued cloud changes. Local play and local PGN copies remain available. Confirm which game to keep when connecting an existing device snapshot. A solo game already linked to one account stays local when another account signs in. Finish or reset that local game before resuming under the other account.
 
+The web build (`.github/workflows/web-release.yml`) turns on both history and resume. It reads the Firebase Web API key from the repository variable `CHESS_FIREBASE_WEB_API_KEY` and the save server from `CHESS_SAVES_BASE_URL`, which defaults to `https://compose-chess-opening-coach.fly.dev`. Cloud saves stay off on the web while the key variable is empty. Set up the server first (rules, secrets, `SAVES_*_ENABLED`, and `compose-chess-web.fly.dev` in `COACH_ALLOWED_ORIGINS`), then set the variable and rerun the web release.
+
 Run the Firestore repository integration test against a local emulator from the repository root.
 
 ```bash

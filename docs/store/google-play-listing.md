@@ -83,11 +83,11 @@ moves) as *shared*, for App functionality.
 
 **The delete account URL must work without the app.** Play wants a web page where someone who has
 uninstalled the app can delete the account or ask for it to be deleted. The policy's section 05
-points to *Delete cloud account*, and adds that the web version offers it too — that sentence is
-only true if the web build (`web-release.yml`) is built with the cloud-save switches on. If it is
-not, Play needs another way to ask, and the policy's only contact today is the public GitHub
-issue tracker, where nobody should post their email. Either turn cloud saves on for the web build,
-or add a private contact address to the policy's sections 05 and 14 before submitting.
+points to *Delete cloud account*, and adds that the web version offers it too. `web-release.yml`
+now builds the web version with cloud saves on, but they only appear once the repository variable
+`CHESS_FIREBASE_WEB_API_KEY` is set and the save server is live (see `server/firebase/README.md`).
+Check that compose-chess-web.fly.dev shows *Settings > Solo cloud saves > Delete cloud account*
+before you submit the Data safety form.
 
 ### 2. Content rating
 

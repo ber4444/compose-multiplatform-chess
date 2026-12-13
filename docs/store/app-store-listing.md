@@ -210,11 +210,11 @@ also becomes Yes.
 
 ### Mac app
 
-The sandboxed Mac app cannot sign in to Lichess yet. On the desktop, #170 listens on 127.0.0.1
-for Lichess to send the sign-in back, and `app/macos/entitlements.plist` on `main` has only
-`com.apple.security.network.client`; the sandbox needs `com.apple.security.network.server` for
-that listener. Add it before a Mac build ships with Lichess on, and then change the policy's
-sentence that the sandbox "limits it to outgoing network connections".
+On the desktop, #170 listens on 127.0.0.1 for Lichess to send the sign-in back.
+`app/macos/entitlements.plist` now carries `com.apple.security.network.server` for that
+listener, next to `network.client`. In the Mac build's review notes, say that the app opens a
+local listener only during Lichess sign-in and closes it afterwards. The policy's Mac sentence
+already names it.
 
 ### Privacy manifest
 
