@@ -799,4 +799,287 @@ class MoveCoachResponseValidatorTest {
         assertEquals(null, MoveCoachResponseValidator.validateDiagonalClaim("e4 opens a diagonal for the bishop.", e4))
         assertEquals(null, MoveCoachResponseValidator.validateDiagonalClaim("e4 opens the a1-h7 diagonal.", e4))
     }
+
+    // Everything below is from the 2026-12-12 Foundation Models blind audit
+    // (docs/benchmarks/on-device-ai/foundation-models-coach-audit-2026-12.md). Each fixture copies
+    // its golden case from evals/golden/move-coach-facts-2026-12.json, and each answer is a
+    // verbatim device answer from that run's results.jsonl. The reason is asserted, not just the
+    // verdict, so an older rule cannot make a test pass on its behalf.
+
+    private fun golden(
+        uci: String,
+        san: String,
+        moveClass: String,
+        motifs: List<String>,
+        better: String?,
+        winPercentLost: Double = 0.5,
+        explanation: String = "It gains space and opens lines.",
+    ) = request.copy(
+        moveUci = uci,
+        moveDisplay = san,
+        deterministicHeadline = "Best move — pushes a pawn",
+        deterministicExplanation = explanation,
+        moveClassName = moveClass,
+        motifs = motifs,
+        winPercentLost = winPercentLost,
+        betterMoveDisplay = better,
+    )
+
+    private fun reasonOf(text: String, request: MoveCoachRequest): String? =
+        (MoveCoachResponseValidator.validate(text, request) as? MoveCoachResponseValidator.Result.Invalid)?.reason
+
+    private val rankedInsideNoise =
+        "ranks the engine's alternative against a move graded best, inside search noise"
+    private val calledTheNextMove = "calls the engine's alternative the next move, which it never was"
+
+    @Test
+    fun `rejects calling the engine's alternative better on a move graded best`() {
+        // opening-054: g6 was graded BEST and lost 0.0%.
+        assertEquals(
+            rankedInsideNoise,
+            reasonOf(
+                "g6 gains space and opens lines, which is why it was good. The engine found d5 as a better option.",
+                golden("g7g6", "g6", "BEST", listOf("pawn-push"), better = "d5", winPercentLost = 0.0),
+            ),
+        )
+    }
+
+    @Test
+    fun `rejects calling the engine's alternative preferred on a move graded best`() {
+        // opening-033. "preferred" is the prompt's own word for it, and still the claim.
+        assertEquals(
+            rankedInsideNoise,
+            reasonOf(
+                "g5 was good because it gains space and opens lines. h3 was the preferred move.",
+                golden("g4g5", "g5", "BEST", listOf("pawn-push"), better = "h3", winPercentLost = 0.36),
+            ),
+        )
+    }
+
+    /** Unlike the causal rule, naming the played move in the same sentence does not excuse it. */
+    @Test
+    fun `a sentence naming both moves is still rejected on a move graded best`() {
+        // opening-077
+        assertEquals(
+            rankedInsideNoise,
+            reasonOf(
+                "a3 gains space and opens lines, but Bb2 is the better option. the pawn push defends.",
+                golden("a2a3", "a3", "BEST", listOf("pawn-push", "defends"), better = "Bb2", winPercentLost = 0.73),
+            ),
+        )
+        // opening-004
+        assertEquals(
+            rankedInsideNoise,
+            reasonOf(
+                "Nf6 brings the knight into play, which develops a piece and helps control the center. " +
+                    "The suggested move g6 was seen as stronger, but Nf6 still creates immediate activity.",
+                golden(
+                    "g8f6", "Nf6", "BEST", listOf("develops", "center-control"), better = "g6",
+                    winPercentLost = -0.37,
+                    explanation = "It develops the knight to f6, bringing another piece into play.",
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `every shape of the claim in the audit is rejected`() {
+        val cases = listOf(
+            // opening-002
+            "f4 gains space and opens lines, which creates threats. The engine found d4 as a better option." to
+                golden("f2f4", "f4", "BEST", listOf("pawn-push", "center-control", "threatens"), better = "d4"),
+            // opening-024
+            "gxh5 takes the pawn on h5. The engine found g5 as better." to
+                golden(
+                    "g4h5", "gxh5", "BEST", listOf("capture"), better = "g5",
+                    explanation = "It takes the pawn on h5.",
+                ),
+            // opening-090
+            "a6 gains space and opens lines, which creates a threat. The suggested move d5 was seen as stronger." to
+                golden("a7a6", "a6", "BEST", listOf("pawn-push", "threatens"), better = "d5"),
+            // opening-092
+            "e3 gains space and opens lines, which is why it was good. Nf3 was the preferred move, showing a different path." to
+                golden("e2e3", "e3", "BEST", listOf("pawn-push", "center-control"), better = "Nf3"),
+        )
+        for ((text, request) in cases) {
+            assertEquals(rankedInsideNoise, reasonOf(text, request), text)
+        }
+    }
+
+    /** BOOK sits inside the same 10 cp as BEST; DeterministicCoach is silent on both. */
+    @Test
+    fun `a book move is held to the same rule`() {
+        assertEquals(
+            rankedInsideNoise,
+            reasonOf(
+                "g6 gains space and opens lines, which is why it was good. The engine found d5 as a better option.",
+                golden("g7g6", "g6", "BOOK", listOf("pawn-push"), better = "d5"),
+            ),
+        )
+    }
+
+    /** Outside the noise the engine's move really was better, and saying so is the fact. */
+    @Test
+    fun `calling the alternative better stays valid on a move that lost something`() {
+        assertIs<MoveCoachResponseValidator.Result.Valid>(
+            MoveCoachResponseValidator.validate(
+                "d5 gains space and opens lines. The engine found e5 as a better option.",
+                golden("d7d5", "d5", "EXCELLENT", listOf("pawn-push", "center-control"), better = "e5", winPercentLost = 1.1),
+            ),
+        )
+    }
+
+    @Test
+    fun `naming the alternative without ranking it stays valid on a move graded best`() {
+        assertIs<MoveCoachResponseValidator.Result.Valid>(
+            MoveCoachResponseValidator.validate(
+                "g6 gains space and opens lines; the engine also looked at d5.",
+                golden("g7g6", "g6", "BEST", listOf("pawn-push"), better = "d5", winPercentLost = 0.0),
+            ),
+        )
+    }
+
+    // opening-022: c4 was the engine's alternative to Bg2 and scored worse, not a follow-up.
+    private val bg2 = golden(
+        "f1g2", "Bg2", "BEST", listOf("develops", "center-control"), better = "c4",
+        winPercentLost = -0.88,
+        explanation = "It develops the bishop to g2, bringing another piece into play.",
+    )
+
+    @Test
+    fun `rejects calling the engine's alternative the next move`() {
+        assertEquals(
+            calledTheNextMove,
+            reasonOf(
+                "Bg2 brings the bishop into play, which develops a piece and helps control the center. " +
+                    "The next move c4 might be a better option.",
+                bg2,
+            ),
+        )
+        // "strong" is not a ranking word, so only this rule sees the second run's wording.
+        assertEquals(
+            calledTheNextMove,
+            reasonOf(
+                "Bg2 brings the bishop into play, which helps develop the position. The next move c4 could be a strong option.",
+                bg2,
+            ),
+        )
+    }
+
+    @Test
+    fun `the next-move rule applies whatever the move's class`() {
+        assertEquals(
+            calledTheNextMove,
+            reasonOf("Nh3 develops the knight. The next move e4 was stronger.", inaccuracy),
+        )
+        assertEquals(
+            "calls the engine's alternative the next move, which it never was",
+            MoveCoachResponseValidator.validateBetterMoveAttribution("Your next move should be e4.", inaccuracy),
+        )
+    }
+
+    @Test
+    fun `a next move that is not the alternative is left alone`() {
+        assertEquals(
+            null,
+            MoveCoachResponseValidator.validateBetterMoveAttribution(
+                "Nh3 develops the knight, and your next move can bring it back. e4 was stronger.",
+                inaccuracy,
+            ),
+        )
+    }
+
+    // opening-076 and opening-088: the only motif was pawn-push, and the prompt lists motifs under
+    // "Tactical features detected", which the model copied back as a claim.
+    private val b5 = golden("b4b5", "b5", "BEST", listOf("pawn-push"), better = null, winPercentLost = -0.18)
+    private val tacticOnPositionalMotifs = "claims a tactic when every detected motif is positional"
+
+    @Test
+    fun `rejects a tactic claim when every motif is positional`() {
+        assertEquals(
+            tacticOnPositionalMotifs,
+            reasonOf(
+                "b5 was good because it gains space and opens lines. The move is a pawn push with tactical features.",
+                b5,
+            ),
+        )
+        // opening-063, which the ranking rule rejects first; this rule would catch it on its own.
+        assertEquals(
+            tacticOnPositionalMotifs,
+            MoveCoachResponseValidator.validateTacticClaim(
+                "e4 gains space and opens lines, which is why it was considered strong. " +
+                    "e3 was seen as a better option based on the tactical features.",
+                golden("e2e4", "e4", "BEST", listOf("pawn-push", "center-control"), better = "e3"),
+            ),
+        )
+    }
+
+    @Test
+    fun `a tactic claim stays valid when the facts carry a tactical motif`() {
+        // opening-008, verbatim: the pin is in the facts.
+        assertIs<MoveCoachResponseValidator.Result.Valid>(
+            MoveCoachResponseValidator.validate(
+                "Qh4# is good because it delivers checkmate, which ends the game. The move also includes a pin as a tactical feature.",
+                golden(
+                    "d8h4", "Qh4#", "BEST", listOf("checkmate", "pin"), better = null, winPercentLost = 0.0,
+                    explanation = "It ends the game — that's checkmate.",
+                ),
+            ),
+        )
+        // threatens and defends are not on the positional list, so the rule fails open on them.
+        assertEquals(
+            null,
+            MoveCoachResponseValidator.validateTacticClaim(
+                "a6 sets up a tactical threat.",
+                golden("a7a6", "a6", "BEST", listOf("pawn-push", "threatens"), better = "d5"),
+            ),
+        )
+    }
+
+    @Test
+    fun `denying a tactic or having no motifs at all is not a claim`() {
+        assertEquals(null, MoveCoachResponseValidator.validateTacticClaim("b5 gains space; there is no tactic here.", b5))
+        assertEquals(null, MoveCoachResponseValidator.validateTacticClaim("b5 isn't a tactical move.", b5))
+        assertEquals(
+            null,
+            MoveCoachResponseValidator.validateTacticClaim("b5 is a tactical move.", b5.copy(motifs = emptyList())),
+        )
+    }
+
+    // opening-072: an EXCELLENT move that lost 1.1%, called good and then bad.
+    private val d5Excellent =
+        golden("d7d5", "d5", "EXCELLENT", listOf("pawn-push", "center-control"), better = "e5", winPercentLost = 1.1)
+
+    @Test
+    fun `rejects calling a move graded good or better bad`() {
+        assertEquals(
+            "calls a move graded excellent bad",
+            reasonOf(
+                "d5 gains space and opens lines, which is why it was good. It also drops your winning chances by 1%, which makes it bad.",
+                d5Excellent,
+            ),
+        )
+        assertEquals(
+            "calls a move graded good bad",
+            MoveCoachResponseValidator.validateVerdictAgainstClass(
+                "It was a bad move.",
+                d5Excellent.copy(moveClassName = "GOOD"),
+            ),
+        )
+    }
+
+    @Test
+    fun `bad is left alone on a move that lost something and when it is not about the move`() {
+        val text = "d5 drops your winning chances by 9%, which makes it bad."
+        assertEquals(null, MoveCoachResponseValidator.validateVerdictAgainstClass(text, d5Excellent.copy(moveClassName = "INACCURACY")))
+        for (fine in listOf(
+            "d5 is not bad at all.",
+            "d5 isn’t bad, it gains space.",
+            "It avoids a bad trade.",
+            "It was a bad trade for your opponent.",
+            "Your bishop is a bad bishop now.",
+        )) {
+            assertEquals(null, MoveCoachResponseValidator.validateVerdictAgainstClass(fine, d5Excellent), fine)
+        }
+    }
 }

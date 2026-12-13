@@ -131,6 +131,18 @@ object MoveCoachResponseValidator {
             return Result.Invalid(weaknessOwnerError)
         }
 
+        // Last, so a row an older rule already rejected keeps that rule's reason and device runs
+        // scored before these existed differ only in the rows these rules add.
+        val tacticClaimError = validateTacticClaim(fitted, request)
+        if (tacticClaimError != null) {
+            return Result.Invalid(tacticClaimError)
+        }
+
+        val verdictError = validateVerdictAgainstClass(fitted, request)
+        if (verdictError != null) {
+            return Result.Invalid(verdictError)
+        }
+
         return Result.Valid(fitted)
     }
 
@@ -190,20 +202,157 @@ object MoveCoachResponseValidator {
      * Scoped to a sentence that names the better move and **not** the move played: a sentence naming
      * both can attach its reason to either, and rejecting that would throw away answers that
      * correctly explain the user's own move while mentioning the alternative.
+     *
+     * Two more claims about the better move are rejected here, both found by the 2026-12-12 blind
+     * audit of Foundation Models (`docs/benchmarks/on-device-ai/foundation-models-coach-audit-2026-12.md`):
+     *
+     * - **Calling it better when the move played was graded BEST.** *"The engine found d5 as a
+     *   better option"*, *"h3 was the preferred move"*, *"Bb2 is the better option"*. Inside 10 cp
+     *   the gap is the engine's own search noise, which is why `DeterministicCoach` names no
+     *   alternative there, and on 4 of the 15 audited positions the move played actually scored
+     *   higher than the one named. The audit's reviewer preferred the deterministic line on 22 of
+     *   the 32 rows that did this and the model on none. Unlike the causal rule, a sentence naming
+     *   both moves is still rejected: *"a3 gains space and opens lines, but Bb2 is the better
+     *   option"* makes the claim whichever move it names first, and ranking them the other way is
+     *   just as far inside the noise. Bare "strong" and "best" are not markers, because they
+     *   describe the move played at least as often.
+     * - **Calling it "the next move".** *"The next move c4 might be a better option"* — c4 was the
+     *   engine's alternative to Bg2, from the position before it, never a follow-up. Any move class.
      */
     internal fun validateBetterMoveAttribution(text: String, request: MoveCoachRequest): String? {
         val better = request.betterMoveDisplay?.trim()?.lowercase()?.takeIf { it.isNotBlank() } ?: return null
         val played = request.moveDisplay.trim().lowercase()
-        for (sentence in splitSentences(text)) {
-            val lower = sentence.lowercase()
-            if (!containsMoveToken(lower, better)) continue
+        val sentences = splitSentences(text).map { it.lowercase() }.filter { containsMoveToken(it, better) }
+        // The causal rule first, so a row it already rejected keeps its reason.
+        for (lower in sentences) {
             if (played.isNotEmpty() && containsMoveToken(lower, played)) continue
             if (CAUSAL_MARKERS.any { lower.contains(it) }) {
                 return "explains why the engine's move was better, which the facts do not say"
             }
         }
+        val gradedWithinNoise = request.moveClassName?.uppercase() in NOISE_CLASSES
+        for (lower in sentences) {
+            if (callsItTheNextMove(lower, better)) {
+                return "calls the engine's alternative the next move, which it never was"
+            }
+            if (gradedWithinNoise && PREFERENCE_MARKERS.any { lower.contains(it) }) {
+                return "ranks the engine's alternative against a move graded best, inside search noise"
+            }
+        }
         return null
     }
+
+    /**
+     * Classes whose gap to the engine's choice is within search noise, the boundary at which
+     * `DeterministicCoach.counterfactual` goes silent for that reason. It is also silent on EXCELLENT
+     * and GOOD, but because a green square followed by "X was stronger" reads as taking the praise
+     * back — there the engine's move really did score better, so saying so is not false.
+     */
+    private val NOISE_CLASSES = setOf("BEST", "BOOK")
+
+    /** Words that rank the engine's move above the one played. "prefer" covers "preferred". */
+    private val PREFERENCE_MARKERS = listOf("better", "stronger", "prefer", "superior")
+
+    /** What may sit between "next move" and the move it names: "the next move is c4". */
+    private val NEXT_MOVE_LINKS = listOf(
+        "is ", "was ", "should be ", "could be ", "would be ", "might be ", "will be ",
+    )
+
+    /** True when [lower] presents [better] as the move after this one: "the next move c4". */
+    private fun callsItTheNextMove(lower: String, better: String): Boolean {
+        val phrase = "next move"
+        var index = lower.indexOf(phrase)
+        while (index >= 0) {
+            var rest = lower.substring(index + phrase.length).trimStart(' ', ',', ':')
+            NEXT_MOVE_LINKS.firstOrNull { rest.startsWith(it) }?.let { rest = rest.substring(it.length) }
+            val after = rest.getOrNull(better.length)
+            if (rest.startsWith(better) && (after == null || !after.isLetterOrDigit())) return true
+            index = lower.indexOf(phrase, index + 1)
+        }
+        return false
+    }
+
+    /**
+     * Motifs that describe where pieces stand rather than what they attack. The prompt lists every
+     * motif under "Tactical features detected", so a model handed only `pawn-push` copies the label
+     * back as a claim. Deliberately short: `defends` and `threatens` are left out, so the rule fails
+     * open on anything a reader could fairly call tactical, and a motif added to `MotifDetector`
+     * later never trips it.
+     */
+    private val POSITIONAL_MOTIFS = setOf(
+        "pawn-push", "center-control", "develops", "castle-kingside", "castle-queenside", "king-safety",
+    )
+
+    /** Words that, just before "tactic", turn the claim into its denial: "no tactics here". */
+    private val NEGATIONS = setOf("no", "not", "without", "nothing", "never")
+
+    /**
+     * Rejects calling the move tactical when every detected motif is positional.
+     *
+     * Verbatim from the 2026-12-12 audit, five times on two positions whose only motif was
+     * `pawn-push`: *"The move is a pawn push with tactical features."* Conservative on purpose: it
+     * needs facts to be present (no motifs means nothing to contradict), all of them on the
+     * positional list, and an assertion rather than a denial — *"there is no tactic here"* is true
+     * and passes.
+     */
+    internal fun validateTacticClaim(text: String, request: MoveCoachRequest): String? {
+        if (request.motifs.isEmpty() || !request.motifs.all { it in POSITIONAL_MOTIFS }) return null
+        val lower = text.lowercase()
+        var index = lower.indexOf("tactic")
+        while (index >= 0) {
+            val precedingWords = words(lower.substring(0, index)).takeLast(3)
+            val denied = precedingWords.any { it in NEGATIONS || it.endsWith("n't") }
+            if (!denied) return "claims a tactic when every detected motif is positional"
+            index = lower.indexOf("tactic", index + 1)
+        }
+        return null
+    }
+
+    /** Move classes the board paints green, and the prompt calls good or better. */
+    private val GREEN_CLASSES = setOf("BEST", "EXCELLENT", "GOOD", "BOOK")
+
+    /** Verbs that make "bad" a verdict on the move: "it was bad", "which makes it bad". */
+    private val VERDICT_LINKS = setOf("was", "is", "it's", "it", "be", "been", "seems", "looks")
+
+    /** Words that may sit between the verb and "bad" without changing who it is about. */
+    private val INTENSIFIERS = setOf("a", "quite", "really", "very", "pretty", "rather", "so", "too")
+
+    /**
+     * After "a", "bad" describes a noun, and only these nouns make it a verdict on the move:
+     * "it was a bad move" is one, "it was a bad trade for your opponent" is not.
+     */
+    private val VERDICT_NOUNS = setOf("move", "choice", "idea", "decision")
+
+    /**
+     * Rejects calling a move bad when the assessment graded it BEST, EXCELLENT or GOOD.
+     *
+     * The prompt asks *"why d5 was that good or bad"*, so the model has a binary to fill, and in
+     * the 2026-12-12 audit it filled both halves on an EXCELLENT move that lost 1.1%: *"d5 gains
+     * space and opens lines, which is why it was good. It also drops your winning chances by 1%,
+     * which makes it bad."* Only "bad" as a verdict on the move counts — straight after a linking
+     * verb, or as "a bad move/choice/idea" after one — so "it avoids a bad trade" and "your bishop
+     * is a bad bishop" pass, as does any negated form ("not bad", "isn't bad").
+     */
+    internal fun validateVerdictAgainstClass(text: String, request: MoveCoachRequest): String? {
+        val moveClass = request.moveClassName?.uppercase()?.takeIf { it in GREEN_CLASSES } ?: return null
+        val words = words(text)
+        for ((i, word) in words.withIndex()) {
+            if (word != "bad") continue
+            val before = words.subList(maxOf(0, i - 3), i)
+            if (before.any { it == "not" || it == "never" || it.endsWith("n't") }) continue
+            val between = before.takeLastWhile { it in INTENSIFIERS }
+            val link = before.dropLast(between.size).lastOrNull()
+            if (link !in VERDICT_LINKS) continue
+            if ("a" !in between || words.getOrNull(i + 1) in VERDICT_NOUNS) {
+                return "calls a move graded ${moveClass.lowercase()} bad"
+            }
+        }
+        return null
+    }
+
+    /** Lowercase words, apostrophes kept so "isn't" stays one word, curly ones straightened. */
+    private fun words(text: String): List<String> =
+        text.lowercase().replace('’', '\'').split(Regex("[^a-z']+")).filter { it.isNotEmpty() }
 
     /**
      * True when [move] appears in [text] as a move rather than inside another word — "e4" must not
