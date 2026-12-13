@@ -800,6 +800,188 @@ class MoveCoachResponseValidatorTest {
         assertEquals(null, MoveCoachResponseValidator.validateDiagonalClaim("e4 opens the a1-h7 diagonal.", e4))
     }
 
+    // --- the move-class word must agree with the grade ---------------------------------------
+    //
+    // Verbatim answers from the December 2026 iOS simulator bench (Foundation Models, prompt C, run
+    // 1), each flagged false in the blind audit and accepted by every other rule. Facts as recorded.
+    // See docs/benchmarks/on-device-ai/move-coach-baseline-prompt-2026-12.md.
+
+    private fun graded(
+        uci: String,
+        move: String,
+        moveClass: String,
+        explanation: String,
+        motifs: List<String> = emptyList(),
+        better: String? = null,
+    ) = MoveCoachRequest(
+        moveUci = uci,
+        moveDisplay = move,
+        deterministicHeadline = "",
+        deterministicExplanation = explanation,
+        engineDifficultyName = "Hard",
+        moveClassName = moveClass,
+        motifs = motifs,
+        betterMoveDisplay = better,
+    )
+
+    private fun assertClassWordRejected(text: String, request: MoveCoachRequest) {
+        val result = MoveCoachResponseValidator.validate(text, request)
+        assertIs<MoveCoachResponseValidator.Result.Invalid>(result, "accepted: $text")
+        assertTrue("move-class word" in result.reason, "rejected for another reason: ${result.reason}")
+    }
+
+    private val blunderG5 = graded(
+        "g7g5", "g5", "BLUNDER",
+        "Your pawn on g5 is attacked and nothing defends it. d5 would have been far better.",
+        motifs = listOf("hangs-piece", "pawn-push"), better = "d5",
+    )
+
+    @Test
+    fun `rejects calling a blunder a mistake`() {
+        // opening-064, audit-027.
+        assertClassWordRejected(
+            "g5 was a mistake because the pawn is attacked and nothing is defending it. d5 would " +
+                "have been a much stronger choice.",
+            blunderG5,
+        )
+        // opening-058, audit-116.
+        assertClassWordRejected(
+            "Rh3 was a mistake because it significantly reduces your chances of winning. Nf3 would " +
+                "have been much stronger instead.",
+            graded(
+                "h1h3", "Rh3", "BLUNDER",
+                "It drops your winning chances by 26%. Nf3 would have been far better.",
+                better = "Nf3",
+            ),
+        )
+    }
+
+    @Test
+    fun `rejects calling an inaccuracy a mistake`() {
+        // opening-068, audit-093.
+        assertClassWordRejected(
+            "g4 was a mistake because it reduces your chances of winning by six percent. e4 would " +
+                "have been a better choice.",
+            graded(
+                "g2g4", "g4", "INACCURACY",
+                "It drops your winning chances by 6%. e4 was stronger.",
+                motifs = listOf("pawn-push"), better = "e4",
+            ),
+        )
+    }
+
+    @Test
+    fun `rejects calling a mistake an inaccuracy and a good move a mistake`() {
+        val mistake = graded(
+            "b2b4", "b4", "MISTAKE",
+            "It drops your winning chances by 12%. e4 was much stronger.",
+            motifs = listOf("pawn-push"), better = "e4",
+        )
+        assertClassWordRejected("b4 was an inaccuracy because it lowers your chances of winning by 12%.", mistake)
+        // opening-036, prompt C, both runs: a GOOD move called a mistake.
+        assertClassWordRejected(
+            "h5 was a mistake because it drops your winning chances by 3%.",
+            graded(
+                "h7h5", "h5", "GOOD", "It gains space and opens lines.",
+                motifs = listOf("pawn-push"), better = "e5",
+            ),
+        )
+    }
+
+    @Test
+    fun `rejects calling a best or excellent move bad or risky or weak`() {
+        // opening-090, prompt B.
+        assertClassWordRejected(
+            "a6 is risky because it creates a pawn push that threatens something. d5 was the " +
+                "preferred move, showing a stronger option.",
+            graded(
+                "a7a6", "a6", "BEST", "It gains space and opens lines.",
+                motifs = listOf("pawn-push", "threatens"), better = "d5",
+            ),
+        )
+        // opening-024, prompt B.
+        assertClassWordRejected(
+            "gxh5 is bad because it leaves a piece hanging and opens the possibility of a capture. " +
+                "The engine found g5 as a better option instead.",
+            graded(
+                "g4h5", "gxh5", "BEST", "Your pawn on h5 is attacked and nothing defends it.",
+                motifs = listOf("hangs-piece", "capture"), better = "g5",
+            ),
+        )
+        // The shapes the model uses for an inaccuracy or a mistake, on an EXCELLENT move.
+        val excellent = graded(
+            "d2d4", "d4", "EXCELLENT", "It gains space and opens lines.",
+            motifs = listOf("pawn-push", "center-control"), better = "Be2",
+        )
+        assertClassWordRejected("d4 was a weak move because it gives up control of the center.", excellent)
+        assertClassWordRejected("It controls the center, which makes the move a bit risky.", excellent)
+        assertClassWordRejected("It controls the center, but it was bad for your structure.", excellent)
+    }
+
+    @Test
+    fun `a class word that matches the grade is accepted`() {
+        // opening-006, prompt C, accepted on device and still accepted.
+        assertIs<MoveCoachResponseValidator.Result.Valid>(
+            MoveCoachResponseValidator.validate(
+                "b4 was a mistake because it lowers your chances of winning by 12%. e4 looked much " +
+                    "better according to the analysis.",
+                graded(
+                    "b2b4", "b4", "MISTAKE",
+                    "It drops your winning chances by 12%. e4 was much stronger.",
+                    motifs = listOf("pawn-push"), better = "e4",
+                ),
+            ),
+        )
+        assertIs<MoveCoachResponseValidator.Result.Valid>(
+            MoveCoachResponseValidator.validate(
+                "g5 was a blunder because the pawn is attacked and nothing is defending it.",
+                blunderG5,
+            ),
+        )
+    }
+
+    /**
+     * The false-positive side, which matters as much: a rejection replaces a true answer with the
+     * template. Each of these uses a class or verdict word that is not a verdict on the played move.
+     */
+    @Test
+    fun `class and verdict words that are not about the played move are left alone`() {
+        val best = graded(
+            "e2e4", "e4", "BEST", "It gains space and opens lines.",
+            motifs = listOf("pawn-push", "center-control"), better = "d4",
+        )
+        val accepted = listOf(
+            // Negated.
+            "e4 was not a mistake; it takes space in the center.",
+            "e4 wasn't bad at all, because it controls the center.",
+            "e4 is not risky, since it takes space in the center.",
+            // About something other than the move.
+            "e4 controls the center, and the pawn on d5 is weak now.",
+            "e4 takes space in the center and leaves your opponent with a bad structure.",
+            "e4 takes space in the center. Your opponent's last move was a blunder.",
+            // About the engine's move, in a sentence that does not name the played one.
+            "e4 takes space in the center. d4 would have been a risky alternative.",
+            // A possessive, not a copula.
+            "e4 takes space in the center, and this move's weak point is the d4 square.",
+        )
+        for (text in accepted) {
+            assertIs<MoveCoachResponseValidator.Result.Valid>(
+                MoveCoachResponseValidator.validate(text, best),
+                "rejected: $text",
+            )
+        }
+    }
+
+    @Test
+    fun `no class in the facts means nothing to contradict`() {
+        assertIs<MoveCoachResponseValidator.Result.Valid>(
+            MoveCoachResponseValidator.validate(
+                "Nf3 was a mistake because it gives up control of the center.",
+                request,
+            ),
+        )
+    }
+
     // Everything below is from the 2026-12-12 Foundation Models blind audit
     // (docs/benchmarks/on-device-ai/foundation-models-coach-audit-2026-12.md). Each fixture copies
     // its golden case from evals/golden/move-coach-facts-2026-12.json, and each answer is a
@@ -974,7 +1156,7 @@ class MoveCoachResponseValidatorTest {
         )
         assertEquals(
             "calls the engine's alternative the next move, which it never was",
-            MoveCoachResponseValidator.validateBetterMoveAttribution("Your next move should be e4.", inaccuracy),
+            MoveCoachResponseValidator.validateBetterMoveRanking("Your next move should be e4.", inaccuracy),
         )
     }
 
@@ -982,7 +1164,7 @@ class MoveCoachResponseValidatorTest {
     fun `a next move that is not the alternative is left alone`() {
         assertEquals(
             null,
-            MoveCoachResponseValidator.validateBetterMoveAttribution(
+            MoveCoachResponseValidator.validateBetterMoveRanking(
                 "Nh3 develops the knight, and your next move can bring it back. e4 was stronger.",
                 inaccuracy,
             ),
@@ -1046,40 +1228,16 @@ class MoveCoachResponseValidatorTest {
         )
     }
 
-    // opening-072: an EXCELLENT move that lost 1.1%, called good and then bad.
-    private val d5Excellent =
-        golden("d7d5", "d5", "EXCELLENT", listOf("pawn-push", "center-control"), better = "e5", winPercentLost = 1.1)
-
+    // opening-072: an EXCELLENT move that lost 1.1%, called good and then bad. #249's class-word
+    // rule rejects it; pinned here with the verbatim audit answer.
     @Test
-    fun `rejects calling a move graded good or better bad`() {
+    fun `the audit's excellent move called bad is rejected by the class-word rule`() {
         assertEquals(
-            "calls a move graded excellent bad",
+            "move-class word contradicts the assessment: 'bad' for excellent",
             reasonOf(
                 "d5 gains space and opens lines, which is why it was good. It also drops your winning chances by 1%, which makes it bad.",
-                d5Excellent,
+                golden("d7d5", "d5", "EXCELLENT", listOf("pawn-push", "center-control"), better = "e5", winPercentLost = 1.1),
             ),
         )
-        assertEquals(
-            "calls a move graded good bad",
-            MoveCoachResponseValidator.validateVerdictAgainstClass(
-                "It was a bad move.",
-                d5Excellent.copy(moveClassName = "GOOD"),
-            ),
-        )
-    }
-
-    @Test
-    fun `bad is left alone on a move that lost something and when it is not about the move`() {
-        val text = "d5 drops your winning chances by 9%, which makes it bad."
-        assertEquals(null, MoveCoachResponseValidator.validateVerdictAgainstClass(text, d5Excellent.copy(moveClassName = "INACCURACY")))
-        for (fine in listOf(
-            "d5 is not bad at all.",
-            "d5 isn’t bad, it gains space.",
-            "It avoids a bad trade.",
-            "It was a bad trade for your opponent.",
-            "Your bishop is a bad bishop now.",
-        )) {
-            assertEquals(null, MoveCoachResponseValidator.validateVerdictAgainstClass(fine, d5Excellent), fine)
-        }
     }
 }

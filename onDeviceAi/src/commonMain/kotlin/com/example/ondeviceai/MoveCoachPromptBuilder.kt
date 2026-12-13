@@ -83,7 +83,7 @@ object MoveCoachPromptBuilder {
      * the prompt: given `The engine preferred X.` on a move graded best, Foundation Models said X
      * was better or preferred on 32 rows of the 2026-12-12 audit, the reviewer preferred the
      * deterministic line on 22 of them and the model on none, and on 4 of those 15 positions the
-     * played move had actually scored higher. `MoveCoachResponseValidator.validateBetterMoveAttribution`
+     * played move had actually scored higher. `MoveCoachResponseValidator.validateBetterMoveRanking`
      * rejects that ranking, so the prompt no longer hands the model the fact it would be ranking.
      *
      * `DeterministicCoach` is also silent on EXCELLENT and GOOD, but for a different reason: a green
