@@ -99,6 +99,7 @@ class DefaultAiCoachOrchestrator(
             is MoveCoachResponseValidator.Result.Valid -> success(request, validation.text, outcome.metrics)
             is MoveCoachResponseValidator.Result.Invalid -> {
                 logger.w { "Validation failed: ${validation.reason}" }
+                benchProbe.onValidationRejected(validation.reason)
                 fallback(request, AiRoutePolicyDecider.FallbackReason.Validation)
             }
         }

@@ -16,8 +16,10 @@ bounded conversation history. Nothing identifies a user.
 | `GET /health` | Returns `ok` with the release version and the baked corpus's `ready` flag and `rowCount` |
 | `POST /v1/openings/explain` | Identifies the opening from the moves and composes a 2–3 sentence explanation |
 | `POST /v1/positions/chat/stream` | Answers a chat turn as server-sent events |
+| `POST /v1/telemetry/move-coach` | Takes one anonymous performance report from the iOS move coach |
+| `GET /v1/telemetry/move-coach` | Totals and latency percentiles over those reports since the process started |
 
-[`openapi.yaml`](openapi.yaml) is the hand-written contract for all three endpoints, and a
+[`openapi.yaml`](openapi.yaml) is the hand-written contract for every endpoint, and a
 swagger-request-validator test in `:server:test` (`OpenApiContractTest`) checks real responses
 against it. For the chat stream it posts a turn to the in-process server and checks every `data:`
 payload against the `ChatStreamEvent` schema, for a template, an LLM, a fallback and an error
@@ -52,6 +54,33 @@ The route writes SSE by hand over `respondBytesWriter`, because Ktor 3.5's `sse 
 GET-only and chat has to POST a body. A hand-rolled `: keep-alive` comment line goes out while the
 composer is still thinking, and `responseWriteTimeoutSeconds = 60` on the Netty connector stays above
 both the heartbeat interval and a thinking model's time to first token.
+
+## Monitoring the iOS move coach
+
+Since December 2026 the iOS app's move coach asks Apple's on-device model to reword its line, in App
+Store and TestFlight builds alike, and each request sends one report here. A report holds the
+request's **shape**, not its content: the outcome (`shown`, `fallback`, `failed`, `cancelled`), the
+fallback reason and validator rule as fixed slugs, the steps in order, timings, token count and
+answer length, plus app version, iOS version and iPhone model. There is no identifier, position,
+move or text, and the caller's IP is used only by the rate limiter (60 a minute, separate from
+chat's). `MoveCoachTelemetryRules` refuses any field outside its length and character set, so a
+forged report cannot write free text into the log. Each launch also sends one `launch` report
+saying whether the phone had a usable model, which is how you find out that a first user arrived at
+all.
+
+Two places to look:
+
+```bash
+curl -s https://compose-chess-opening-coach.fly.dev/v1/telemetry/move-coach | jq
+fly logs -a compose-chess-opening-coach | grep move-coach-telemetry
+```
+
+The summary is in memory: Fly suspends the machine between requests, which keeps it, but a deploy
+or a stop resets it (`since` says when it started). Each report is also one
+`move-coach-telemetry {json}` log line, which Fly's log search keeps for 7 days. Read
+`shownWaitMs` for the wait a player sees when the model's text is used (each launch's cold first
+request is in `shownWaitMsFirstOfLaunch`), `moveOutcomes` and `rejectedRules` for how often the
+validator vetoes the model and why, and `launches` for how many phones had Apple Intelligence.
 
 ## How an answer is made
 
