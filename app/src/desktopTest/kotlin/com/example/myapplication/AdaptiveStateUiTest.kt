@@ -126,7 +126,7 @@ class AdaptiveStateUiTest {
         val history = GameHistoryRepository(MapSettings()).apply {
             add(game("review").copy(moveRecords = records))
         }
-        val explorer = HumanMoveExplorer(null)
+        val explorer = HumanMoveExplorer(lichess = null, maia = null, lichessToken = { null })
         val restoration = SavedUiRestoration(this)
         restoration.setContent {
             GameHistoryScreen(history, onBack = {}, humanMoves = explorer)
@@ -142,7 +142,7 @@ class AdaptiveStateUiTest {
     fun reviewBandSurvivesRestoration() = runComposeUiTest {
         val restoration = SavedUiRestoration(this)
         val records = listOf(MoveRecord("e2e4", "e4", FenConverter.gameStateToFen(GameUiState())))
-        val explorer = HumanMoveExplorer(null)
+        val explorer = HumanMoveExplorer(lichess = null, maia = null, lichessToken = { null })
         restoration.setContent { HumanMovesPanel(records, explorer, RatingBand.R1400) }
         onNodeWithTag("human_moves_band_R1800").performClick()
         restoration.emulateSaveAndRestore()
