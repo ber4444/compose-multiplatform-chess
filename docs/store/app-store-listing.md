@@ -3,7 +3,13 @@
 Paste-ready text for App Store Connect app 6834273668 (`io.github.ber4444.chess.ios`). First drafted
 2026-11-13 against `main` at `7d3d2b19`, when the record had version 1.0 in *Prepare for
 Submission* with every field below empty; those fields were filled in by hand that day. The weekly
-Codemagic workflow only uploads a build, so a change here has to be pasted into the console by hand.
+release workflow (`.github/workflows/ios-testflight.yml` since #210, `codemagic.yaml` before it)
+only uploads a build, so a change here has to be pasted into the console by hand.
+
+Checked again 2026-12-13 against `63435b84`: nothing on this page needed new wording. The work
+since 29 November (the Three.js web renderer, the removed Cactus route, the chat stream docs, the
+move coach validators) changes nothing the iOS or Mac app sends or stores. The App Store page
+itself is not live yet; the app is in TestFlight only.
 
 Reviewed again 2026-11-29 against `30ed4521` plus the Settings → *Use AI features* switch. Re-paste
 the promotional text, description, keywords, review notes and TestFlight description. What changed
@@ -203,14 +209,20 @@ Only the board position and your typed question ever leave the device: for the O
 
 The TestFlight group `Internal Testing` exists and the workflow targets it by name; add testers
 there. Internal groups need no Beta App Review, so the first weekly build is visible to them as
-soon as it finishes processing. The external group `Public` (also in `codemagic.yaml`
-`beta_groups`) goes through Beta App Review.
+soon as it finishes processing. The external group `Public` (`BETA_GROUPS` in
+`ios-testflight.yml`) goes through Beta App Review.
 
 ## macOS (same record, universal purchase)
 
 Since #204, `macos-testflight.yml` uploads a Mac build every Monday as the macOS platform of this
 record, to the `Internal Testing` group only. It is the desktop app, packaged for the App Sandbox
 ([`docs/mobile-releases.md`](../mobile-releases.md#macos-testflight-github-actions)).
+
+The README, the web page and the app's own link now say the public TestFlight link offers the Mac
+app too (#216, #218). That holds only while Mac builds are also in the `Public` group: the workflow
+does not add them there, so either add each Mac build to `Public` in App Store Connect or set
+`BETA_GROUP` in `macos-testflight.yml` to include it (each external build goes through Beta App
+Review).
 
 - **Shared with iOS, nothing to add:** App Information (name, subtitle, categories, content
   rights), age rating, pricing, the privacy policy URL, and **App Privacy**. Its answers do not
@@ -230,8 +242,8 @@ record, to the `Internal Testing` group only. It is the desktop app, packaged fo
 
 Two places still say TestFlight: the privacy policy's platform lines ("iOS, via TestFlight beta",
 and "macOS, via TestFlight beta" for the Mac) and its §06 beta section. Update [`privacy-policy.html`](privacy-policy.html) the same day the version is released,
-and set `submit_to_app_store` in `codemagic.yaml` deliberately rather than by default — a weekly
-build should keep landing in TestFlight, not in review.
+and submit the App Store version by hand rather than from `ios-testflight.yml` — a weekly build
+should keep landing in TestFlight, not in review.
 
 The description and review notes mention Settings → *Use AI features*. Paste them once a build
 that has it has been uploaded, since review reads the notes against the build it is given.

@@ -340,7 +340,7 @@
       </div>
       <div>
         <dt>Effective &middot; last updated</dt>
-        <dd>29 November 2026</dd>
+        <dd>13 December 2026</dd>
       </div>
     </dl>
   </header>
@@ -366,9 +366,10 @@
       <ul>
         <li><strong>The game in progress</strong>, so you can resume after closing the app.</li>
         <li><strong>Your game history</strong> — finished games as PGN, including result, move count, and date, the engine's assessment of each of your moves, and whether you used a hint on it, capped at the 200 most recent games. The habits on the History screen are worked out from these on your device.</li>
-        <li><strong>Your settings</strong> — preferred side, opponent (Maia-3 or Stockfish), engine difficulty, 3D board on or off, AI features on or off, AI coach on or off.</li>
+        <li><strong>Your settings</strong> — preferred side, opponent (Maia-3 or Stockfish), engine difficulty, 3D board on or off, AI features on or off, AI coach on or off, and on the web which 3D renderer draws the board (Filament or Three.js).</li>
       </ul>
       <p>This data is never sent to us. It is removed when you delete the app, on Android when you clear the app's data in Settings, and on the web when you clear the site's data in your browser; on iOS, <em>Offload App</em> keeps it, and only deleting the app removes it. On a Mac, deleting the app can leave its container behind; delete the folder <code>~/Library/Containers/io.github.ber4444.chess.ios</code> as well to remove the data. If device backup is turned on — Android's backup to your Google account, iCloud or computer backup on iPhone, or Time Machine on a Mac — this data is included in <strong>your own</strong> backup, which Google or Apple store under your account; we have no access to it. If you use <strong>Share PGN</strong>, the game text is handed to the app you pick — mail, messaging, a file — and that destination's own privacy terms then apply.</p>
+      <p>On the web, if the browser takes away the graphics context the board draws with, the page reloads itself once to resume your saved game, and notes the time of that reload in the tab's session storage so it cannot reload in a loop. The browser removes that note when you close the tab.</p>
     </div>
   </section>
 
@@ -483,8 +484,13 @@
             </tr>
             <tr>
               <td>unpkg.com</td>
-              <td>The 3D board is shown (the default)</td>
+              <td>The 3D board is shown with the Filament renderer (the default)</td>
               <td>The 3D renderer, Filament</td>
+            </tr>
+            <tr>
+              <td>cdn.jsdelivr.net</td>
+              <td>The 3D board is shown with the Three.js renderer, chosen in Settings</td>
+              <td>The 3D renderer, Three.js, and the decoder for its board model</td>
             </tr>
             <tr>
               <td>cdn.jsdelivr.net</td>
@@ -539,7 +545,7 @@
         <li><strong>For anything else</strong>, <a href="https://github.com/ber4444/compose-multiplatform-chess/issues">open an issue</a> and we will respond within the period your local law requires. The issue tracker is <strong>public</strong> — please do not post personal details in it.</li>
       </ul>
       <p><strong>We do not sell or share your personal information</strong> as those terms are defined under California law, and we do not engage in targeted advertising.</p>
-      <p>Our AI service is hosted in the region configured on Fly.io, and Google may process model requests outside your country — its terms allow prompts and responses to be stored or cached in any country where Google maintains facilities. Where data leaves the EEA or the UK, transfers rely on the standard contractual clauses those providers maintain.</p>
+      <p>Our AI service is hosted on Fly.io in the United States (San Jose, California), and Google may process model requests outside your country — its terms allow prompts and responses to be stored or cached in any country where Google maintains facilities. Where data leaves the EEA or the UK, transfers rely on the standard contractual clauses those providers maintain.</p>
     </div>
   </section>
 
