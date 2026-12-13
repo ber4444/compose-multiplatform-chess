@@ -313,6 +313,82 @@ class MotifDetectorTest {
         assertTrue(MotifDetector.SKEWER !in detected.motifs, "claimed a skewer: ${detected.motifs}")
     }
 
+    // --- pins and skewers the move did not create (#222) ----------------------------------------
+    //
+    // The golden-set case: the bishop on b2 already pins the g7 pawn against the h8 rook. The coach
+    // explained a pawn move elsewhere with that pin, and the model then said the move created it.
+
+    private fun detectedOn(before: String, after: String, from: Pair<Int, Int>, to: Pair<Int, Int>) =
+        MotifDetector.detectDetailed(
+            FenConverter.fenToGameState(before),
+            FenConverter.fenToGameState(after),
+            Set.WHITE,
+            toSquare = to,
+            fromSquare = from,
+        )
+
+    @Test
+    fun `a standing pin the move does not touch is not reported`() {
+        // b4-b5, nowhere near the Bb2-g7-h8 diagonal.
+        val detected = detectedOn(
+            "k6r/6p1/8/8/1P6/8/1B6/4K3 w - - 0 1",
+            "k6r/6p1/8/1P6/8/8/1B6/4K3 b - - 0 1",
+            from = Pair(4, 1), to = Pair(3, 1),
+        )
+        assertTrue(MotifDetector.PIN !in detected.motifs, "credited a standing pin: ${detected.motifs}")
+        assertTrue(MotifDetector.PIN !in detected.details, "described a standing pin: ${detected.details}")
+    }
+
+    @Test
+    fun `a pin made by the moved piece is reported and named`() {
+        // Bc1-b2 lines the bishop up on g7 and h8.
+        val detected = detectedOn(
+            "k6r/6p1/8/8/8/8/8/2B1K3 w - - 0 1",
+            "k6r/6p1/8/8/8/8/1B6/4K3 b - - 0 1",
+            from = Pair(7, 2), to = Pair(6, 1),
+        )
+        assertTrue(MotifDetector.PIN in detected.motifs, "expected a pin, got ${detected.motifs}")
+        val detail = detected.details[MotifDetector.PIN]
+        assertTrue(detail != null && "b2" in detail && "g7" in detail && "h8" in detail, "detail was $detail")
+    }
+
+    @Test
+    fun `a pin uncovered by the move is reported`() {
+        // The knight on d4 stood on the diagonal; Nd4-f5 opens it.
+        val detected = detectedOn(
+            "k6r/6p1/8/8/3N4/8/1B6/4K3 w - - 0 1",
+            "k6r/6p1/8/5N2/8/8/1B6/4K3 b - - 0 1",
+            from = Pair(4, 3), to = Pair(3, 5),
+        )
+        assertTrue(MotifDetector.PIN in detected.motifs, "expected a pin, got ${detected.motifs}")
+    }
+
+    @Test
+    fun `a standing skewer the move does not touch is not reported`() {
+        // Ra1 already skewers the a5 queen against the a8 rook; h2-h3 changes nothing on the a-file.
+        val detected = detectedOn(
+            "r6k/8/8/q7/8/8/7P/R3K3 w - - 0 1",
+            "r6k/8/8/q7/8/7P/8/R3K3 b - - 0 1",
+            from = Pair(6, 7), to = Pair(5, 7),
+        )
+        assertTrue(MotifDetector.SKEWER !in detected.motifs, "credited a standing skewer: ${detected.motifs}")
+    }
+
+    @Test
+    fun `the pin detail names the new pin and not a standing one`() {
+        // Two pins after Rd1-e1: the b2 bishop's on g7 (standing) and the rook's on e6 (new). The
+        // sentence once came from a scan of the whole board, so it could name either.
+        val detected = detectedOn(
+            "4k2r/6p1/4n3/8/8/8/1B6/K2R4 w - - 0 1",
+            "4k2r/6p1/4n3/8/8/8/1B6/K3R3 b - - 1 1",
+            from = Pair(7, 3), to = Pair(7, 4),
+        )
+        assertTrue(MotifDetector.PIN in detected.motifs, "expected a pin, got ${detected.motifs}")
+        val detail = detected.details[MotifDetector.PIN]
+        assertTrue(detail != null && "e6" in detail && "e8" in detail, "detail was $detail")
+        assertFalse("g7" in detail, "named the standing pin: $detail")
+    }
+
     @Test
     fun `a fork names the pieces it hits`() {
         val detected = MotifDetector.detectDetailed(

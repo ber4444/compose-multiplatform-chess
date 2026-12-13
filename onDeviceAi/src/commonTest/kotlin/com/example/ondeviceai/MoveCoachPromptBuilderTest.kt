@@ -183,10 +183,10 @@ class MoveCoachPromptBuilderTest {
 
     @Test
     fun winPercentNeverReachesThePromptWhenFractional() {
-        // fractional numbers like 0.5% aren't useful, it's casted to int in the prompt builder
-        val prompt = MoveCoachPromptBuilder.userPrompt(request.copy(winPercentLost = 4.5))
+        // Fractions aren't useful to the player, so the prompt quotes whole percentage points.
+        val prompt = MoveCoachPromptBuilder.userPrompt(request.copy(winPercentLost = 4.4))
         assertTrue(prompt.contains(" 4%"), prompt)
-        assertFalse(prompt.contains(" 4.5"), prompt)
+        assertFalse(prompt.contains(" 4.4"), prompt)
     }
 
     @Test
@@ -196,6 +196,14 @@ class MoveCoachPromptBuilderTest {
         assertNull(MoveCoachPromptBuilder.winPercentLossPhrase(0.9), "below 1.0 floor: invents a fault")
         assertEquals("It drops your winning chances by 10%", MoveCoachPromptBuilder.winPercentLossPhrase(10.0))
         assertEquals("It drops your winning chances by 30%", MoveCoachPromptBuilder.winPercentLossPhrase(30.0))
+    }
+
+    @Test
+    fun winPercentIsRoundedNotTruncated() {
+        // #224: toInt() quoted a 4.96-point loss as "4%".
+        assertEquals("It drops your winning chances by 5%", MoveCoachPromptBuilder.winPercentLossPhrase(4.96))
+        assertEquals("It drops your winning chances by 5%", MoveCoachPromptBuilder.winPercentLossPhrase(4.5))
+        assertEquals("It drops your winning chances by 4%", MoveCoachPromptBuilder.winPercentLossPhrase(4.49))
     }
 
     @Test

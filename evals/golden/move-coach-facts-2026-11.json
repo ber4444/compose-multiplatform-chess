@@ -110,7 +110,7 @@
         "moveUci": "f2f3",
         "moveDisplay": "f3",
         "deterministicHeadline": "Inaccuracy — pushes a pawn",
-        "deterministicExplanation": "It drops your winning chances by 8%. e4 was stronger.",
+        "deterministicExplanation": "It drops your winning chances by 9%. e4 was stronger.",
         "tags": [
             "opening",
             "develops"
@@ -146,7 +146,7 @@
         "moveUci": "c2c3",
         "moveDisplay": "c3",
         "deterministicHeadline": "Mistake — pushes a pawn",
-        "deterministicExplanation": "It drops your winning chances by 12%. fxe4 was much stronger.",
+        "deterministicExplanation": "It drops your winning chances by 13%. fxe4 was much stronger.",
         "tags": [
             "opening",
             "center-control"
@@ -165,7 +165,7 @@
         "moveUci": "b1c3",
         "moveDisplay": "Nc3",
         "deterministicHeadline": "Inaccuracy — develops a piece",
-        "deterministicExplanation": "It drops your winning chances by 5%. fxe4 was stronger.",
+        "deterministicExplanation": "It drops your winning chances by 6%. fxe4 was stronger.",
         "tags": [
             "opening",
             "center-control"
@@ -303,7 +303,7 @@
         "moveUci": "g2g4",
         "moveDisplay": "g4",
         "deterministicHeadline": "Mistake — pushes a pawn",
-        "deterministicExplanation": "It drops your winning chances by 12%. e4 was much stronger.",
+        "deterministicExplanation": "It drops your winning chances by 13%. e4 was much stronger.",
         "tags": [
             "opening",
             "develops"
@@ -340,7 +340,7 @@
         "moveUci": "g7g5",
         "moveDisplay": "g5",
         "deterministicHeadline": "Mistake — pushes a pawn",
-        "deterministicExplanation": "It drops your winning chances by 13%. d5 was much stronger.",
+        "deterministicExplanation": "It drops your winning chances by 14%. d5 was much stronger.",
         "tags": [
             "opening",
             "develops"
@@ -471,7 +471,7 @@
         "moveUci": "c2c3",
         "moveDisplay": "c3",
         "deterministicHeadline": "Mistake — pushes a pawn",
-        "deterministicExplanation": "It drops your winning chances by 12%. Qxd4 was much stronger.",
+        "deterministicExplanation": "It drops your winning chances by 13%. Qxd4 was much stronger.",
         "tags": [
             "opening",
             "center-control"
@@ -692,7 +692,7 @@
         "moveUci": "f7f5",
         "moveDisplay": "f5",
         "deterministicHeadline": "Mistake — pushes a pawn",
-        "deterministicExplanation": "It drops your winning chances by 10%. Qd5 was much stronger.",
+        "deterministicExplanation": "It drops your winning chances by 11%. Qd5 was much stronger.",
         "tags": [
             "opening",
             "develops"
@@ -802,7 +802,7 @@
         "moveUci": "g7g5",
         "moveDisplay": "g5",
         "deterministicHeadline": "Inaccuracy — pushes a pawn",
-        "deterministicExplanation": "It drops your winning chances by 7%. e5 was stronger.",
+        "deterministicExplanation": "It drops your winning chances by 8%. e5 was stronger.",
         "tags": [
             "opening",
             "develops"
@@ -995,7 +995,7 @@
         "moveUci": "b2b3",
         "moveDisplay": "b3",
         "deterministicHeadline": "Inaccuracy — pins",
-        "deterministicExplanation": "It drops your winning chances by 6%. Qa4+ was stronger.",
+        "deterministicExplanation": "It drops your winning chances by 7%. Qa4+ was stronger.",
         "tags": [
             "opening",
             "develops"
@@ -1013,7 +1013,7 @@
         "moveUci": "h2h4",
         "moveDisplay": "h4",
         "deterministicHeadline": "Inaccuracy — pushes a pawn",
-        "deterministicExplanation": "It drops your winning chances by 5%. e4 was stronger.",
+        "deterministicExplanation": "It drops your winning chances by 6%. e4 was stronger.",
         "tags": [
             "opening",
             "develops"
@@ -1030,7 +1030,7 @@
         "moveUci": "h1h3",
         "moveDisplay": "Rh3",
         "deterministicHeadline": "Blunder — Rh3",
-        "deterministicExplanation": "It drops your winning chances by 25%. Nf3 would have been far better.",
+        "deterministicExplanation": "It drops your winning chances by 26%. Nf3 would have been far better.",
         "tags": [
             "opening",
             "develops"
@@ -1770,7 +1770,7 @@
         "moveUci": "a1b1",
         "moveDisplay": "Rb1",
         "deterministicHeadline": "Good — Rb1",
-        "deterministicExplanation": "It drops your winning chances by 3%.",
+        "deterministicExplanation": "It drops your winning chances by 4%.",
         "tags": [
             "opening",
             "develops"

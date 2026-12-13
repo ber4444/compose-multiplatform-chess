@@ -57,16 +57,37 @@ class DeviceRunScorerTest {
     }
 
     /**
-     * Both rows that carry text carry a baseline — and one of them is rejected by a rule that
-     * cannot mean here what it says: the deterministic line *is* the prompt's baseline sentence, so
-     * it echoes the prompt by construction. On the full 100-case run that rule accounts for 17 of
-     * the 28 baseline rejections, and reading `72/100` as a verdict on `DeterministicCoach` is the
-     * mistake this breakdown exists to prevent.
+     * Both rows that carry text carry a baseline, scored as their own column.
+     *
+     * On a current run one of these would be rejected by a rule that cannot mean here what it says:
+     * `DeterministicCoach`'s win-probability line is the same sentence as the prompt's
+     * `It drops your winning chances by N%` fact, so it echoes the prompt by construction. On the
+     * full 100-case run that rule accounted for 17 of the 28 baseline rejections, and reading
+     * `72/100` as a verdict on `DeterministicCoach` is the mistake this breakdown exists to prevent.
+     *
+     * This fixture predates #224. Its `opening-001` baseline was written when both sides truncated
+     * the 7.53-point loss to "7%"; the rebuilt prompt now rounds it to "8%", so the recorded line no
+     * longer matches the prompt line and both baselines pass. That is drift in an old recording, not
+     * a change in what the rule measures, and the next test pins the rule itself.
      */
     @Test
-    fun `scores the deterministic baseline as its own column, with the rule that rejected it`() {
+    fun `scores the deterministic baseline as its own column`() {
         val report = report()
         assertEquals(2, report.baselineScored)
+        assertEquals(2, report.baselineGrounded)
+        assertEquals(emptyMap(), report.baselineRejections)
+    }
+
+    /** The `opening-001` row as a run recorded after #224 would carry it: both sides say 8%. */
+    @Test
+    fun `echoes the prompt when the baseline and the prompt quote the same loss`() {
+        val rounded = fixture.readLines().map { line ->
+            line.replace(
+                "It drops your winning chances by 7%. e4 was stronger.",
+                "It drops your winning chances by 8%. e4 was stronger.",
+            )
+        }
+        val report = report(rounded)
         assertEquals(1, report.baselineGrounded)
         assertEquals(mapOf("echoed the prompt instead of answering it" to 1), report.baselineRejections)
     }

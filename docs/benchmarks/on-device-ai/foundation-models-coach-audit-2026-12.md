@@ -39,6 +39,17 @@ deterministic line.
   The filled sheet and the key are next to the results, so the verdict can be re-scored with
   `./gradlew :evals:scoreAudit -Preview=../docs/benchmarks/on-device-ai/data/foundation-models-2026-12/audit-review.jsonl -Pkey=../docs/benchmarks/on-device-ai/data/foundation-models-2026-12/audit-key.json -Pgate=false`.
 
+**The code has moved on since this run.** It was recorded and audited before #241 and #249 landed:
+- #241 quotes the win-chance loss rounded instead of truncated. So on the 14 positions where the two
+  differ, today's prompt is not the one the device saw.
+- #249 adds a rule that rejects a class word contradicting the grade. That rule now rejects the
+  "which makes it bad" answer below.
+
+Re-scored on `main` after both, `scoreDeviceRun` accepts 185 of 297 model answers instead of 137 and
+reports 50 disagreements. Those come from the code changes, not from the run. The verdict holds
+for the pack as checked in. A pack exported from this run on today's code would draw different
+rows.
+
 46 distinct positions in 100 rows is a limit of the golden set, not a choice. Only about half of
 its 100 positions ever produce a shown answer, so any 100-row sample repeats positions. At
 temperature 0.2 the repeats are often word-for-word the same answer. Read the counts below as about

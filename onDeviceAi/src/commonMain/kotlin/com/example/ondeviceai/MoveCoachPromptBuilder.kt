@@ -1,5 +1,7 @@
 package com.example.ondeviceai
 
+import kotlin.math.roundToInt
+
 object MoveCoachPromptBuilder {
 
     /**
@@ -38,7 +40,9 @@ object MoveCoachPromptBuilder {
      */
     internal fun winPercentLossPhrase(winPercentLost: Double?): String? {
         if (winPercentLost == null || winPercentLost < 1.0) return null
-        return "It drops your winning chances by ${winPercentLost.toInt()}%"
+        // Rounded, not truncated: toInt() quoted a 4.96-point loss as "4%". DeterministicCoach rounds
+        // the same way, so the baseline sentence and this fact never disagree by a point.
+        return "It drops your winning chances by ${winPercentLost.roundToInt()}%"
     }
 
     /**
@@ -103,6 +107,10 @@ object MoveCoachPromptBuilder {
      *
      * The deterministic explanation stays in the prompt as the grounding floor: it is what the
      * fallback would have said, so the model's job is to do at least that well with more context.
+     * Removing it was measured (#224, `docs/benchmarks/on-device-ai/move-coach-baseline-prompt-2026-12.md`)
+     * and made Foundation Models worse on every count: fewer answers shown, lower blind-audit
+     * preference, more false claims. The echo rejections it was blamed for match the win-chance
+     * and engine-preferred fact lines, not this one.
      */
     internal fun userPrompt(request: MoveCoachRequest): String = buildString {
         appendLine("The player just played ${request.moveDisplay}.")
