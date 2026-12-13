@@ -148,6 +148,138 @@ Source code: https://github.com/ber4444/compose-multiplatform-chess (GPL-3.0).
 `ITSAppUsesNonExemptEncryption: false` is in the `info.properties` block of `iosApp/project.yml`
 and in the generated `Info.plist`, so neither App Review nor the weekly TestFlight upload asks.
 
+## Lichess play and cloud saves (#170)
+
+PR #170 adds two optional features, each behind a build switch that is off by default:
+**Lichess play** (`CHESS_ENABLE_MULTIPLAYER`) and **cloud saves** with an email and password
+account (`CHESS_ENABLE_SOLO_HISTORY_SYNC`, `CHESS_ENABLE_SOLO_RESUME_SYNC`). The privacy policy
+covers both in its sections 04 and 05. Change App Store Connect only when a build that has a
+switch on goes to review or to the `Public` TestFlight group; until then the answers above stay
+true.
+
+### App Privacy
+
+Answers become:
+
+| Data type | Linked to the user? | Used for tracking? | Purposes |
+| --- | --- | --- | --- |
+| Contact Info → **Email Address** (the cloud account, held by Firebase Authentication) | **Yes** | No | App Functionality |
+| Identifiers → **User ID** (the Firebase account ID the saves are stored under) | **Yes** | No | App Functionality |
+| User Content → **Gameplay Content** (cloud saves, and the position the AI features send) | **Yes** | No | App Functionality |
+| User Content → **Other User Content** (the Chat question) | No | No | App Functionality |
+
+Gameplay Content moves from *Not Linked* to *Linked*: App Store Connect takes one answer per data
+type, and the cloud copy of a game is stored under the account. Resulting label: **Data Linked to
+You** — Contact Info, Identifiers, User Content; **Data Not Linked to You** — User Content.
+
+**Lichess is not declared** — *judgment call.* Apple counts data that you or your third-party
+partners can access. The app talks to Lichess directly, with the user's own Lichess account, and
+nothing reaches us; Lichess is not a partner or an SDK. If review asks, declare Identifiers → User
+ID and Gameplay Content as linked, for App Functionality.
+
+### Guidelines review will check
+
+- **5.1.1(v), account deletion** — met. *Delete cloud account* is in the app, asks for the
+  password, and deletes the saved games, the game in progress and the Firebase account.
+- **4.8, Sign in with Apple** — not needed. The cloud account is the app's own email and password
+  account, and Lichess sign-in is a client signing in to the user's account on one specific
+  service, both of which 4.8 exempts.
+- **1.2, user-generated content** — online play shows only the opponent's Lichess username and
+  their moves. Lichess runs its own reporting and blocking. If review asks for a way to report or
+  block from the app, a link to the opponent's Lichess profile is the smallest answer.
+
+### Age rating
+
+Keep **None / No**: Lichess play exchanges chess moves only, with no chat, messages or images, and
+the sign-in opens Lichess's own page in Apple's sign-in sheet, not a web view the user can browse.
+*Judgment call:* if you would rather disclose playing strangers, answer *Yes* to user-generated
+content; the rating stays 4+.
+
+### App Review Information
+
+Set **Sign-in required** to **Yes** and give a test cloud account (email and password, email
+already verified) and a test Lichess account. Add to the notes:
+
+```
+Lichess play and cloud saves are optional; everything else works without signing in. Lichess play (the Play Online button) signs in on lichess.org through Apple's sign-in sheet and uses the Lichess account given above; the app never sees its password. During a Lichess game the coach, hints, chat and opening explorer are off. Cloud saves use the email and password account given above, held by Google Firebase; Settings > Solo cloud saves has Delete cloud account, which removes the account and its saved games.
+```
+
+Replace the first line of the existing notes, "No sign-in, purchases or accounts.", with "No
+purchases." The same test accounts go in **TestFlight → Test Information**, where Sign-in required
+also becomes Yes.
+
+### Mac app
+
+On the desktop, #170 listens on 127.0.0.1 for Lichess to send the sign-in back.
+`app/macos/entitlements.plist` now carries `com.apple.security.network.server` for that
+listener, next to `network.client`. In the Mac build's review notes, say that the app opens a
+local listener only during Lichess sign-in and closes it afterwards. The policy's Mac sentence
+already names it.
+
+### Privacy manifest
+
+`iosApp/iosApp/PrivacyInfo.xcprivacy` declares only the UserDefaults reason and no collected data
+types. Apple builds its privacy report from this file, so once a switch is on, add
+`NSPrivacyCollectedDataTypes` entries matching the App Privacy table above (email address, user
+ID, gameplay content, all linked, none for tracking, App Functionality).
+
+### Description
+
+Paste this in place of the description below once the build has **both** features on (3,355
+characters). If only one is on, leave out the other's section and its privacy bullet.
+
+```
+Play chess on a real 3D board — and find out why each of your moves worked, or didn't.
+
+AI Chess Coach 3D pairs an opponent that plays like a person with coaching that explains your own play, move by move. Free and open source: no ads, no purchases, and no account needed to play.
+
+THE GAME
+• Play as White or Black against Maia-3, a neural network that plays like a human at the level you pick, or against Stockfish, the strongest open-source chess engine
+• Four difficulty levels, from a gentle Easy to full-strength Max
+• Every rule handled properly, including en passant, threefold repetition and the fifty-move rule
+• A hint whenever you want one
+• Games save themselves: close the app mid-game and pick up where you left off
+• Full game history, with PGN export you can share or open in any chess program
+• A real-time 3D board you can orbit, zoom and play on, or a clean 2D board
+
+PLAY ONLINE
+• Sign in with your Lichess account and play casual games against other people on the 3D board
+• Keep an offline copy of your Lichess games in your history
+• While signed in, see which moves Lichess players near your rating choose
+• Fair play: the coach, hints, chat and the opening explorer are off during a Lichess game
+
+CLOUD SAVES
+• Optional account with an email and password keeps your history and the game in progress in the cloud, so you can pick them up on another device
+• Delete the account and everything in it from inside the app
+
+THE COACH
+After each of your moves, the coach tells you what the engine saw: whether the move was best, good, an inaccuracy or a blunder, how much it cost you, the tactics involved, and which move would have been stronger.
+
+MORE COACHING
+• Your habits — the History screen picks out the mistakes you keep making from game to game
+• What people play — see which moves players at your level choose in each position
+• Opening explainer — when a game ends, the opening you played, explained from an opening reference
+• Position chat — ask questions about the position on the board
+• Rules Q&A — ask a chess-rules question and get an answer cited to the rule it came from. With Apple Intelligence on, the on-device model phrases the answer
+
+Everything above is free. One switch in Settings turns off the coach, the opening explainer, chat and the rules model.
+
+PRIVACY
+• No ads, and no analytics or crash-reporting SDKs
+• Your games, history and settings stay on your device unless you turn on cloud saves
+• The app asks for no permissions and never shows a permission prompt
+• The opening explainer and position chat send the chess position and your typed question to our service, which composes the answer with Google's Gemini API. Nothing that identifies you is attached
+• Lichess play goes straight to Lichess, and the app never sees your Lichess password. Cloud accounts are run by Google Firebase
+• Maia-3 and rules Q&A run on your iPhone, using only the model on the device, never Apple's Private Cloud Compute
+• Switch off AI features in Settings and the app sends nothing to our service
+Full policy: https://ber4444.github.io/compose-multiplatform-chess/
+
+OPEN SOURCE
+The complete source code is public at https://github.com/ber4444/compose-multiplatform-chess.
+
+Questions and bugs: https://github.com/ber4444/compose-multiplatform-chess/issues
+```
+
 ## App Privacy
 
 | Field | Value |
@@ -241,7 +373,7 @@ Review).
 ## When the app goes to the App Store
 
 Two places still say TestFlight: the privacy policy's platform lines ("iOS, via TestFlight beta",
-and "macOS, via TestFlight beta" for the Mac) and its §06 beta section. Update [`privacy-policy.html`](privacy-policy.html) the same day the version is released,
+and "macOS, via TestFlight beta" for the Mac) and its §08 beta section. Update [`privacy-policy.html`](privacy-policy.html) the same day the version is released,
 and submit the App Store version by hand rather than from `ios-testflight.yml` — a weekly build
 should keep landing in TestFlight, not in review.
 

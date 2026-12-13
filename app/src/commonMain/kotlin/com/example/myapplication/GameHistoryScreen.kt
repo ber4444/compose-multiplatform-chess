@@ -21,16 +21,19 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -61,20 +64,28 @@ fun GameHistoryScreen(
     pgnSharer: PgnSharer? = null,
     habitsManager: HabitsManager? = null,
     onBack: () -> Unit,
+    extraHistory: (@Composable (List<SavedGame>, (SavedGame) -> Unit) -> Unit)? = null,
     humanMoves: HumanMoveExplorer? = null,
     humanMovesBand: RatingBand = RatingBand.R1400,
 ) {
     val games by gameHistory.games.collectAsState()
     val habits = habitsManager?.summaries?.collectAsState()?.value
     var selectedGameId by rememberSaveable { mutableStateOf<String?>(null) }
+    // A game opened from [extraHistory] (Lichess archive, cloud saves) is not in [games], so it is
+    // held as is rather than looked up by id.
+    var extraGame by remember { mutableStateOf<SavedGame?>(null) }
     // Keep the grid's saveable scroll state alive while its detail replaces the grid.
     val gridState = rememberLazyGridState()
 
-    val current = games.firstOrNull { it.id == selectedGameId }
-    BackHandler(enabled = current != null) { selectedGameId = null }
+    val current = extraGame ?: games.firstOrNull { it.id == selectedGameId }
+    val closeDetail = {
+        selectedGameId = null
+        extraGame = null
+    }
+    BackHandler(enabled = current != null) { closeDetail() }
     SubScreenScaffold(
         title = "Game History",
-        onBack = { if (current == null) onBack() else selectedGameId = null },
+        onBack = { if (current == null) onBack() else closeDetail() },
         scrollable = current != null,
     ) {
         if (current == null) {
@@ -85,6 +96,7 @@ fun GameHistoryScreen(
                 gridState = gridState,
                 onOpen = { selectedGameId = it.id },
                 onDelete = { gameHistory.delete(it.id) },
+                header = extraHistory?.let { extra -> { extra(games) { extraGame = it } } },
             )
         } else {
             GameHistoryDetail(
@@ -105,8 +117,9 @@ private fun GameHistoryList(
     gridState: LazyGridState,
     onOpen: (SavedGame) -> Unit,
     onDelete: (SavedGame) -> Unit,
+    header: (@Composable () -> Unit)? = null,
 ) {
-    if (games.isEmpty()) {
+    if (games.isEmpty() && header == null) {
         Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
             Text(
                 "No saved games yet. Finish a game and tap “Save game” to add one.",
@@ -126,6 +139,13 @@ private fun GameHistoryList(
     ) {
         // Null when this build has no habits manager; then the list is games only, as before.
         if (habits != null) habitsSection(habits)
+        if (header != null) {
+            item("history_sources") { header() }
+            item("local_history_heading") {
+                Text("On this device", modifier = Modifier.padding(8.dp), style = MaterialTheme.typography.titleMedium)
+                if (games.isEmpty()) Text("No local copies.", modifier = Modifier.padding(8.dp))
+            }
+        }
         items(games, key = { it.id }, contentType = { "saved_game" }) { game ->
             GameHistoryRow(
                 game = game,
@@ -162,7 +182,8 @@ private fun GameHistoryRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                "Result: ${game.result}  •  ${game.moveCount} moves",
+                "Result: ${game.result}  •  ${game.moveCount} moves" +
+                    if (game.lichessGameId != null) "  •  Lichess offline copy" else "",
                 style = MaterialTheme.typography.bodySmall,
             )
             FlowRow(
@@ -194,13 +215,15 @@ private fun GameHistoryDetail(
     humanMoves: HumanMoveExplorer?,
     humanMovesBand: RatingBand,
 ) {
+    val uriHandler = LocalUriHandler.current
     Column(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
         Text(
             "${game.white} vs ${game.black}  •  ${game.result}",
             style = MaterialTheme.typography.titleMedium,
         )
-        // Null unless some source can answer (AppRoot decides), and a game saved without
-        // move records, so neither case renders a panel that could only say "unavailable".
+        // Null unless some source can answer (AppRoot decides), and a game saved without move records
+        // (such as a Lichess archive copy) gets no panel, so neither case renders a panel that could
+        // only say "unavailable".
         if (humanMoves != null && game.moveRecords.isNotEmpty()) {
             Spacer(modifier = Modifier.padding(6.dp))
             HumanMovesPanel(game.moveRecords, humanMoves, humanMovesBand)
@@ -228,6 +251,11 @@ private fun GameHistoryDetail(
                     onClick = { pgnSharer.share(game.pgn, "game-${game.result}.pgn") },
                     modifier = Modifier.testTag("history_detail_share"),
                 ) { Text("Share PGN") }
+            }
+            game.lichessGameId?.let { id ->
+                TextButton(onClick = { uriHandler.openUri("https://lichess.org/$id") }) {
+                    Text("Replay on Lichess")
+                }
             }
         }
     }

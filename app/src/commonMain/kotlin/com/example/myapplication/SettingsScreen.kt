@@ -60,6 +60,7 @@ fun SettingsScreen(
     board3D: Board3DSupport? = null,
     /** Opens the open-source licences screen. Null hides the row (previews, Compose UI tests). */
     onOpenLicenses: (() -> Unit)? = null,
+    extraSettings: (@Composable () -> Unit)? = null,
     /**
      * Whether this build can run Maia-3 (every target with a Maia runtime). Without it the Opponent choice is not
      * shown at all, and Stockfish's difficulty is the only strength control.
@@ -84,6 +85,7 @@ fun SettingsScreen(
     val playsMaia = maiaAvailable && opponent == Opponent.MAIA
 
     SubScreenScaffold(title = "Settings", onBack = onBack) {
+        extraSettings?.invoke()
         if (maiaAvailable) {
             Text(
                 text = "Opponent",

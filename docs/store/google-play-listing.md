@@ -41,6 +41,128 @@ Compared against `main` at `63435b84` and the public Play page (listing "Updated
   Device or other IDs, nothing shared, encrypted in transit. Nothing since 29 November changes an
   answer: #243 removed only an unused Firebase BOM, which pulled in no Firebase library.
 
+## Lichess play and cloud saves (#170)
+
+PR #170 adds two optional features, each behind a build switch that is off by default:
+**Lichess play** (`CHESS_ENABLE_MULTIPLAYER`) and **cloud saves** with an email and password
+account (`CHESS_ENABLE_SOLO_HISTORY_SYNC`, `CHESS_ENABLE_SOLO_RESUME_SYNC`). The privacy policy
+describes both in its sections 04 and 05 already, with the words "where your version of the app
+offers it". Nothing below goes into the console until a **production** build has a switch on.
+Then make these changes, in this order, because Play checks the Data safety form and the
+account-deletion link before it accepts a release that lets people create accounts.
+
+### 1. Data safety
+
+Overview questions change to:
+
+| Question | Answer |
+| --- | --- |
+| Does your app collect or share any of the required user data types? | **Yes** |
+| Is all of the user data collected by your app encrypted in transit? | **Yes** (HTTPS to Fly.io, Firebase, Lichess and ML Kit) |
+| Do you provide a way for users to request that their data is deleted? | **Yes** — *Delete cloud account* in the app deletes the saved games, the game in progress and the Firebase account |
+| Which of the following methods of account creation does your app support? | **Username and password** (the email address is the user name). Lichess sign-in is OAuth to the user's own Lichess account, not an account in this app |
+| Delete account URL | `https://ber4444.github.io/compose-multiplatform-chess/#cloud` — see the note below |
+
+Add these data types. Each is **collected**, **not shared** (Google runs Firebase and Firestore
+as our processor), **not processed ephemerally**, and **optional**:
+
+| Data type | What it is | Purposes |
+| --- | --- | --- |
+| Personal info → **Email address** | The cloud account's sign-in, held by Firebase Authentication | App functionality, Account management |
+| Personal info → **User IDs** | The Firebase account ID the saves are stored under | App functionality, Account management |
+| App activity → **Other user-generated content** | Saved games (PGN, result, player names, the engine's assessment of each move) and the game in progress, in Firestore | App functionality |
+
+The existing Messages, Device or other IDs and App info and performance rows stay as they are.
+
+**Lichess is not declared** — *judgment call.* The app talks to Lichess directly from the
+device, at the user's request, with their own Lichess account; nothing reaches us and Lichess is
+not an SDK or a service provider of ours. Play exempts data "transferred to a third party based on
+a specific user-initiated action, where the user reasonably expects the data to be shared". If
+review disagrees, add **User IDs** (the Lichess username) and **Other user-generated content** (the
+moves) as *shared*, for App functionality.
+
+**The delete account URL must work without the app.** Play wants a web page where someone who has
+uninstalled the app can delete the account or ask for it to be deleted. The policy's section 05
+points to *Delete cloud account*, and adds that the web version offers it too. `web-release.yml`
+now builds the web version with cloud saves on, but they only appear once the repository variable
+`CHESS_FIREBASE_WEB_API_KEY` is set and the save server is live (see `server/firebase/README.md`).
+Check that compose-chess-web.fly.dev shows *Settings > Solo cloud saves > Delete cloud account*
+before you submit the Data safety form.
+
+### 2. Content rating
+
+Start a new questionnaire (the same visit can also fix "In-Game Purchases", see above). Lichess
+play lets people play strangers, but the only thing exchanged is chess moves, and the app shows
+nothing but the opponent's username: answer **No** to users interacting or exchanging content
+through text, voice, images or audio, and **No** to sharing location. The rating should stay 3+.
+*Judgment call:* if you would rather disclose online play, answer Yes to user interaction; the
+listing then shows "Users Interact".
+
+### 3. App access
+
+**Policy and programs → App content → App access**: choose *All or some functionality is
+restricted*, and give review a test cloud account (email and password, with the email already
+verified) and a test Lichess account, with the steps to reach each sign-in screen: **Play Online** on the game screen for Lichess, and **Settings → Solo cloud saves** for the cloud account. Without them
+review cannot see either feature.
+
+### 4. Description
+
+Paste this in place of the full description below once the build has **both** features on
+(3,372 characters). If only one is on, leave out the other's section and its privacy bullet. The
+short description does not change.
+
+```
+Play chess on a real 3D board — and find out why each of your moves worked, or didn't.
+
+AI Chess Coach 3D pairs an opponent that plays like a person with coaching that explains your own play, move by move. Free and open source: no ads, no purchases, and no account needed to play.
+
+THE GAME
+• Play as White or Black against Maia-3, a neural network that plays like a human at the level you pick, or against Stockfish, the strongest open-source chess engine
+• Four difficulty levels, from a gentle Easy to full-strength Max
+• Every rule handled properly, including en passant, threefold repetition and the fifty-move rule
+• A hint whenever you want one
+• Games save themselves: close the app mid-game and pick up where you left off
+• Full game history, with PGN export you can share or open in any chess program
+• A real-time 3D board you can orbit, zoom and play on, or a clean 2D board
+
+PLAY ONLINE
+• Sign in with your Lichess account and play casual games against other people on the 3D board
+• Keep an offline copy of your Lichess games in your history
+• While signed in, see which moves Lichess players near your rating choose
+• Fair play: the coach, hints, chat and the opening explorer are off during a Lichess game
+
+CLOUD SAVES
+• Optional account with an email and password keeps your history and the game in progress in the cloud, so you can pick them up on another device
+• Delete the account and everything in it from inside the app
+
+THE COACH
+After each of your moves, the coach tells you what the engine saw: whether the move was best, good, an inaccuracy or a blunder, how much it cost you, the tactics involved, and which move would have been stronger.
+
+MORE COACHING
+• Your habits — the History screen picks out the mistakes you keep making from game to game
+• What people play — see which moves players at your level choose in each position
+• Opening explainer — when a game ends, the opening you played, explained from an opening reference
+• Position chat — ask questions about the position on the board
+• Rules Q&A — ask a chess-rules question and get an answer cited to the rule it came from. On phones that support Gemini Nano, Google's on-device model phrases the answer
+
+Everything above is free. One switch in Settings turns off the coach, the opening explainer, chat and the rules model.
+
+PRIVACY
+• No ads, and no analytics or crash-reporting SDKs
+• Your games, history and settings stay on your device unless you turn on cloud saves
+• The app never shows a permission prompt
+• The opening explainer and position chat send the chess position and your typed question to our service, which composes the answer with Google's Gemini API. Nothing that identifies you is attached
+• Lichess play goes straight to Lichess, and the app never sees your Lichess password. Cloud accounts are run by Google Firebase
+• Rules Q&A on Android uses Google's ML Kit library, which reports diagnostics about its own operation to Google
+• Switch off AI features in Settings and the app sends nothing to our service, and Rules Q&A stops using ML Kit
+Full policy: https://ber4444.github.io/compose-multiplatform-chess/
+
+OPEN SOURCE
+The complete source code is public at https://github.com/ber4444/compose-multiplatform-chess.
+
+Questions and bugs: https://github.com/ber4444/compose-multiplatform-chess/issues
+```
+
 ## Short description (80 chars max)
 
 79 characters:
@@ -166,6 +288,8 @@ types on their own.
   Play does not require declaring IP handled that way.
 - **Games, history, settings** — never leave the device. Android Auto Backup copies them to the
   user's own Google account; that is the OS, not the app, and is not a collection event.
+  With #170's cloud saves switched on they can be uploaded; see
+  [Lichess play and cloud saves](#lichess-play-and-cloud-saves-170) for the rows that adds.
 - **Maia-3** — bundled in the APK and run on the device; it downloads and sends nothing. The
   LiteRT runtime it uses adds no telemetry: the only Google telemetry transport in the APK
   (`com.google.android.datatransport`) comes from ML Kit.

@@ -9,6 +9,7 @@ import com.example.myapplication.board3d.Board3DSessionState
 import com.example.myapplication.board3d.OrbitCameraController
 import com.example.myapplication.persistence.GameActions
 import com.example.myapplication.persistence.GameHistoryRepository
+import com.example.myapplication.persistence.SavedGame
 import com.example.myapplication.persistence.LocalAppSettings
 import com.example.myapplication.share.PgnSharer
 import androidx.compose.animation.core.Animatable
@@ -233,9 +234,11 @@ fun GameScreen(
     switchTopPadding: Dp = 8.dp,
     onOpenHistory: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
-    // Null hides the entry point (the web build has no Chat or Rules).
+    // Null hides the entry point (the web build has no Chat; Rules shows when an answerer exists).
     onOpenRules: (() -> Unit)? = {},
     onOpenChat: (() -> Unit)? = {},
+    onOpenOnline: (() -> Unit)? = null,
+    onSaveFinished: ((SavedGame) -> Unit)? = null,
     belowBoard: (@Composable () -> Unit)? = null,
 ) {
     val gameState by viewModel.gameState.collectAsState()
@@ -404,10 +407,11 @@ fun GameScreen(
                 // Save / Share PGN (issue #39 Phase 3). Save writes to GameHistory; Share routes
                 // through the platform PgnSharer. Both hidden when there's no gameHistory (Save) /
                 // no pgnSharer (Share) — mirroring the board3D-null gating.
-                if (gameHistory != null || pgnSharer != null) {
+                if (gameHistory != null || onSaveFinished != null || pgnSharer != null) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (gameHistory != null) {
+                        if (gameHistory != null || onSaveFinished != null) {
+                            var saveFailed by remember { mutableStateOf(false) }
                             Button(
                                 modifier = Modifier
                                     .padding(5.dp)
@@ -415,11 +419,14 @@ fun GameScreen(
                                 enabled = !gameSaved,
                                 onClick = {
                                     val saved = GameActions.toSavedGame(gameState, viewModel.engineAttached, playerSide = viewModel.playerSide, opponent = viewModel.opponentName)
-                                    gameHistory.add(saved)
-                                    gameSaved = true
+                                    gameSaved = runCatching {
+                                        if (onSaveFinished != null) onSaveFinished(saved)
+                                        else gameHistory?.add(saved)
+                                    }.isSuccess
+                                    saveFailed = !gameSaved
                                 }
                             ) {
-                                Text(if (gameSaved) "Saved" else "Save game")
+                                Text(if (gameSaved) "Saved" else if (saveFailed) "Retry save" else "Save game")
                             }
                         }
                         if (pgnSharer != null) {
@@ -579,6 +586,7 @@ fun GameScreen(
                             onOpenRules = onOpenRules,
                             onOpenSettings = onOpenSettings,
                             onOpenHistory = onOpenHistory,
+                            onOpenOnline = onOpenOnline,
                             vertical = true,
                         )
                     },
@@ -674,6 +682,7 @@ fun GameScreen(
                             onOpenRules = onOpenRules,
                             onOpenSettings = onOpenSettings,
                             onOpenHistory = onOpenHistory,
+                            onOpenOnline = onOpenOnline,
                             vertical = true,
                             accentColor = accent,
                         )
@@ -841,6 +850,7 @@ fun GameScreen(
                 onOpenRules = onOpenRules,
                 onOpenSettings = onOpenSettings,
                 onOpenHistory = onOpenHistory,
+                onOpenOnline = onOpenOnline,
                 vertical = false,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -854,8 +864,8 @@ fun GameScreen(
 }
 
 /**
- * The Chat / Rules / Settings / History entry points (issue #39; the 3D toggle lives in Settings).
- * A null action hides its button — the web build has no Chat.
+ * The Chat / Rules / Settings / History entry points (issue #39; the 3D toggle lives in Settings),
+ * and Play Online where the build has it. A null action hides its button — the web build has no Chat.
  *
  * [vertical] is the landscape rail: the same underlined, transparent buttons as Reset/Hint/Explain,
  * stacked from the top against the left edge (see [RailColumn]). Portrait keeps the plain text row.
@@ -866,6 +876,7 @@ private fun NavigationButtons(
     onOpenRules: (() -> Unit)?,
     onOpenSettings: () -> Unit,
     onOpenHistory: () -> Unit,
+    onOpenOnline: (() -> Unit)?,
     vertical: Boolean,
     accentColor: Color = THREE_D_CONTROL_ACCENT_COLOR,
     modifier: Modifier = Modifier,
@@ -875,6 +886,7 @@ private fun NavigationButtons(
         onOpenRules?.let { NavEntry("Rules", "open_rules_button", it) },
         NavEntry("Settings", "open_settings_button", onOpenSettings),
         NavEntry("History", "open_history_button", onOpenHistory),
+        onOpenOnline?.let { NavEntry("Play Online", "open_online_button", it) },
     )
     if (vertical) {
         RailColumn(alignEnd = false, modifier = modifier) {

@@ -15,6 +15,12 @@ store links.
 - AI coaching: a per-move coach, rules questions, opening explanations and position chat. Each
   feature runs on the device or goes to the cloud according to an enforced policy, and a model's
   answer reaches the screen only if a validator accepts it. It is all free, with no purchases.
+- Optional online play and cloud saves, each behind a build switch that is off by default:
+  `CHESS_ENABLE_MULTIPLAYER=1` shows **Play Online**, which talks to Lichess directly for casual 15+10
+  challenges and the signed-in account's archive, with AI, hints and engine analysis kept to solo
+  play. `CHESS_ENABLE_SOLO_HISTORY_SYNC=1` and `CHESS_ENABLE_SOLO_RESUME_SYNC=1` sync solo history and
+  the game in progress through Firebase Authentication and Firestore, behind the same Fly.io
+  service.
 
 ## Setup
 
@@ -44,7 +50,8 @@ missing.
 | `:app` | The Compose Multiplatform app: screens, platform glue, engines and 3D renderers |
 | `:androidApp` | The Android application wrapper |
 | `:onDeviceAi`, `:coachApi` | AI route policies, prompts, validators and fallbacks, and their wire models. Published |
-| `:server` | The cloud coach service ([server/README.md](server/README.md)) |
+| `:server` | The cloud coach service, and the optional cloud-save API ([server/README.md](server/README.md)) |
+| `:saveapi` | Wire models for the cloud-save API, shared by `:app` and `:server` |
 | `:evals` | The AI eval harness ([evals/README.md](evals/README.md)) |
 | `:perft-mcp` | An MCP server for the perft rig |
 | `:macrobenchmark` | Android startup and idle-power benchmarks |
@@ -67,6 +74,8 @@ missing.
 - **Releases and stores**: [weekly releases](docs/mobile-releases.md),
   [App Store listing](docs/store/app-store-listing.md),
   [Google Play listing](docs/store/google-play-listing.md).
+- **Online play and cloud saves**: [staging setup and feature switches](server/firebase/README.md)
+  and [release gates](docs/superpowers/plans/2026-11-06-lichess-multiplayer.md).
 - **Plans**: [on-device AI next steps](docs/plans/on-device-ai-next-steps.md),
   [coaching grounded in game facts](docs/plans/on-device-coach-rag-unification.md),
   [hybrid inference vendor adoption](docs/plans/hybrid-inference-vendor-adoption-plan.md) and
