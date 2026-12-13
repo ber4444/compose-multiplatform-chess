@@ -17,7 +17,12 @@ variance between platforms.
   `EngineDifficulty.HARD` budget, side-aware `MoveAssessor`, and the #222 motif rules: a move is
   credited only with pins and skewers it created, and `hangs-piece` is dropped from moves graded
   GOOD or better. Exported before the export became deterministic, so it can't be regenerated
-  byte for byte (see [Regenerating](#regenerating-a-facts-file)).
+  byte for byte (see [Regenerating](#regenerating-a-facts-file)). It was also exported before #241,
+  when `DeterministicCoach` truncated the quoted win-chance loss. Its 14 sentences that differ have
+  since been rewritten to the rounded figure, as #241 did for the 2026-11 file, so a replayed
+  prompt's fact line and baseline sentence agree. The assessments are unchanged. Runs recorded
+  before the rewrite, including the 2026-12-12 Foundation Models audit, saw the truncated
+  sentences.
 - `move-coach-facts-2026-11.json` — the file the #220 Foundation Models audit replayed
   (`evals/audits/history.jsonl`). Kept so that audit can be rerun on identical prompts, but **its
   pin and hangs-piece facts are wrong**: 8 of its 9 `pin` rows name a pin that was already on the
