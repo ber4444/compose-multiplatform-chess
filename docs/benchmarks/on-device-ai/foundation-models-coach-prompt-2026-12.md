@@ -9,7 +9,7 @@ patterns came from `MoveCoachPromptBuilder.userPrompt` itself:
 
 - **`The engine preferred X.` on a move graded BEST or BOOK.** Inside 10 cp that gap is search noise,
   which is why `DeterministicCoach` names no alternative there. The model ranked the alternative
-  above the move played anyway (*"Bb2 is the better option"*). `validateBetterMoveAttribution` now
+  above the move played anyway (*"Bb2 is the better option"*). `validateBetterMoveRanking` now
   rejects that.
 - **`Tactical features detected:` in front of every motif list.** Handed only `pawn-push`, the model
   copied the label back as a claim (*"a pawn push with tactical features"*).
@@ -22,7 +22,7 @@ pins that for every motif `MotifDetector` can emit.
 
 **Result: the blind audit passes for the first time.** The validator was the same in both arms
 (#248). The new prompt shows 162 of 297 answers. A same-hour control with the old prompt shows 86
-of 296. None of #248's four rules fires on a treatment answer. Claude's blind review of 100 shown
+of 296. None of #248's three rules fires on a treatment answer. Claude's blind review of 100 shown
 pairs preferred the model on 53, the deterministic line on 2, and called 45 ties: 96.4% of decided
 pairs. It flagged 0 hallucinations on either side. A second, independently briefed rater also
 scored it PASS (77 / 6 / 17, 0 against 0). The verdict is recorded in `evals/audits/history.jsonl`.
@@ -53,8 +53,8 @@ bar it needs. Read the PASS with these limits:
   baseline sentence that said 13%. The sentences now carry the rounded figure; the assessments are
   unchanged.
 - **Two arms, three passes each, back to back in the same hour.** Each pass runs the 100 cases once.
-  - **Treatment:** this branch, the new prompt plus #248's validator.
-  - **Control:** #248's tip, the old prompt plus the same validator.
+  - **Treatment:** this branch, the new prompt plus #248's validator as of `23c8448b`.
+  - **Control:** #248 at `23c8448b`, the old prompt plus the same validator.
 
   Only the prompt differs, so the control isolates it. The recorded 2026-12 run is not a clean
   comparison: it used the pre-#241 prompt, which truncated the loss in both the fact line and
@@ -160,16 +160,20 @@ gave the baseline four extra rows:
 - *"Qh4# … It also includes a pin as a feature."*, on two rows. The pin is in the facts, but the
   sentence copies the prompt's new label word.
 - *"b4 was a bad move"*, on an INACCURACY, two rows. The second rater called this overstated but not
-  false. `validateVerdictAgainstClass` covers "bad" only on green classes, and #249's class-word rule
-  covers "mistake", "blunder" and "inaccuracy", not "bad".
+  false. #249's `validateMoveClassWords` rejects "bad" only on BEST and EXCELLENT moves, so it lets
+  this through.
 
 Its sheet is checked in as `audit-review-second-rater.jsonl`. The recorded verdict is the first
 rater's.
 
-**#249 does not change the run.** #249 merged into `main` during this work and adds a validator rule
-for class words that contradict the grade. This branch is stacked on #248 and predates it, so the
-device ran without that rule. Re-scored with `main` merged in, the run is unchanged: 162 of 297
-shown, and no disagreement with the device.
+**#249 does not change the run.** #249 merged into `main` during this work. It adds
+`validateMoveClassWords`, which rejects a verdict word that contradicts the grade. #248 then merged
+`main` and dropped its own "bad" rule (`validateVerdictAgainstClass`) in favour of #249's rule, so
+#248 adds three rules, not four. The device ran #248's earlier four-rule validator. On the merged
+code, the treatment is unchanged: 162 of 297 shown, and no disagreement with the device. The control
+loses one shown answer, 86 → 85 of 296. On `opening-072` (EXCELLENT, 1.1% lost) the old prompt's
+answer said the move was *"slightly risky"*. #249 rejects that; the old "bad" rule did not. The
+tables above give the device's own verdicts.
 
 ## Reproduce
 
@@ -190,5 +194,6 @@ SIMCTL_CHILD_BENCHMARK_MODE=1 xcrun simctl launch <udid> io.github.ber4444.chess
 ```
 
 `results-control.jsonl` belongs to #248's prompt (commit `23c8448b`), so score it with that code
-checked out. Scored with this branch's prompt it happens to give the same verdicts (86 of 296 shown,
-no disagreements), because none of its echoes matched a line that this change removed.
+checked out to reproduce the device's verdicts. Scored on this branch it shows 85 of 296, with one
+disagreement. That disagreement is `opening-072`, which #249's class-word rule now rejects, and not
+the prompt change: none of the control's echoes match a line this change removed.
