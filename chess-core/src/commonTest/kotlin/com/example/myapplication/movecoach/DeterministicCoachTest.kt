@@ -1,5 +1,7 @@
 package com.example.myapplication.movecoach
 
+import com.example.myapplication.FenConverter
+import com.example.myapplication.MotifDetector
 import com.example.myapplication.MoveAssessment
 import com.example.myapplication.MoveClass
 import com.example.myapplication.MoveRecord
@@ -184,5 +186,38 @@ class DeterministicCoachTest {
         )
         assertTrue("Nf3" !in explanation, explanation)
         assertTrue("You played" !in explanation, explanation)
+    }
+
+    @Test
+    fun `a pawn move is not explained by a pin it did not make`() {
+        // Golden case opening-086, end to end through the detector (#222). a2-a4 was explained as
+        // "Your bishop on b2 pins the pawn on g7 against the rook on h8." The bishop had pinned g7
+        // since move 2. Every player without an on-device model saw that sentence as the reason for
+        // a4, and a model handed it said a4 created the pin.
+        val fenBefore = "rnbqkbnr/pp2pppp/2p5/3p4/1P6/8/PBPPPPPP/RN1QKBNR w KQkq - 0 3"
+        val fenAfter = "rnbqkbnr/pp2pppp/2p5/3p4/PP6/8/1BPPPPPP/RN1QKBNR b KQkq - 0 3"
+        val detected = MotifDetector.detectDetailed(
+            FenConverter.fenToGameState(fenBefore),
+            FenConverter.fenToGameState(fenAfter),
+            Set.WHITE,
+            toSquare = Pair(4, 0),
+            fromSquare = Pair(6, 0),
+        )
+        val explanation = DeterministicCoach.buildExplanation(
+            MoveRecord(
+                uci = "a2a4",
+                san = "a4",
+                fenAfter = fenAfter,
+                assessment = MoveAssessment(
+                    cpBefore = 0, cpPlayed = 0, cpBest = 0, cpLoss = 0,
+                    moveClass = MoveClass.EXCELLENT,
+                    motifs = detected.motifs,
+                    motifDetails = detected.details,
+                ),
+            ),
+            Set.WHITE,
+        )
+        assertTrue("pin" !in explanation, explanation)
+        assertEquals("It gains space and opens lines.", explanation)
     }
 }
