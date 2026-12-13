@@ -1,9 +1,11 @@
 package com.example.myapplication
 
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.window.ComposeUIViewController
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.toKString
 import platform.UIKit.UIViewController
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import androidx.compose.ui.unit.dp
@@ -14,14 +16,33 @@ import com.example.myapplication.persistence.GameHistoryRepository
 import com.example.myapplication.persistence.asSnapshotSink
 import com.example.myapplication.persistence.createSettings
 import com.example.myapplication.share.iosPgnSharer
+import com.example.myapplication.movecoach.MOVE_COACH_MODEL_ROLLOUT
+import com.example.myapplication.movecoach.MoveCoachTelemetry
+import com.example.myapplication.movecoach.appStoreReceiptName
+import com.example.myapplication.movecoach.attachFoundationModelsCoach
+import com.example.myapplication.movecoach.iosDistribution
+import com.example.myapplication.movecoach.iosTelemetryBuild
+import com.example.myapplication.movecoach.shouldAttachMoveCoachModel
+import com.example.myapplication.movecoach.shouldSendCoachTelemetry
+import com.example.myapplication.opening.OPENING_EXPLAINER_BASE_URL
+import com.example.myapplication.opening.openingExplainerHttpClientEngine
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 
 /**
  * iOS entry point. The engine is created and started on the Swift side
  * (StockfishChessEngine) and injected here, mirroring desktop Main.kt.
  * Pass null to play against the built-in CPU.
  *
- * The Move Coach uses DeterministicCoach. Rules Q&A uses the Foundation Models
- * provider registered by the Swift app when that provider is available.
+ * The Move Coach shows DeterministicCoach's line at once and, where the phone has Apple
+ * Intelligence, asks Foundation Models to phrase it ([MOVE_COACH_MODEL_ROLLOUT]). Release builds
+ * report each request's timing and flow shape (no text, no position) to the coach server. Rules Q&A uses the Foundation Models provider registered by the Swift app when
+ * that provider is available.
  *
  * [filamentFactory] is implemented by the Swift app target and hosts the Metal-native Filament
  * renderer. Keeping it injected mirrors the Stockfish engine bridge while leaving the Kotlin
@@ -66,6 +87,46 @@ fun MainViewController(
         @OptIn(kotlin.experimental.ExperimentalNativeApi::class)
         kotlin.native.Platform.isDebugBinary
     }
+    // Foundation Models behind the Move Coach, per MOVE_COACH_MODEL_ROLLOUT (IosMoveCoachModel.kt).
+    LaunchedEffect(moveCoachManager) {
+        val distribution = iosDistribution(debug, appStoreReceiptName())
+        if (!shouldAttachMoveCoachModel(MOVE_COACH_MODEL_ROLLOUT, distribution)) return@LaunchedEffect
+        // Nothing touches the model until the coach is switched on: with Use AI features off the
+        // app must neither probe Apple Intelligence nor send a report. Once attached, switching
+        // it off again stops every request at the VM gate (`viewModel.aiCoachEnabled`).
+        combine(appSettings.aiFeaturesEnabled, appSettings.aiCoachEnabled) { features, coach -> features && coach }
+            .first { it }
+        val reportsWanted = shouldSendCoachTelemetry(
+            distribution,
+            debugOptIn = platform.posix.getenv("CHESS_COACH_TELEMETRY")?.toKString() == "1",
+        )
+        val telemetryClient = if (reportsWanted && OPENING_EXPLAINER_BASE_URL.isNotBlank()) {
+            HttpClient(openingExplainerHttpClientEngine()) {
+                install(ContentNegotiation) { json() }
+                install(HttpTimeout) { requestTimeoutMillis = TELEMETRY_TIMEOUT_MS }
+            }
+        } else {
+            null
+        }
+        try {
+            attachFoundationModelsCoach(
+                manager = moveCoachManager,
+                telemetry = telemetryClient?.let { client ->
+                    MoveCoachTelemetry(
+                        httpClient = client,
+                        baseUrl = OPENING_EXPLAINER_BASE_URL,
+                        build = iosTelemetryBuild(distribution),
+                        // This effect's own scope, kept alive below for as long as the screen is.
+                        scope = this,
+                        isAllowed = { appSettings.moveCoachActive },
+                    )
+                },
+            )
+            awaitCancellation()
+        } finally {
+            telemetryClient?.close()
+        }
+    }
     DisposableEffect(Unit) {
         viewModel.attachEngine(engine)
 
@@ -98,3 +159,5 @@ fun MainViewController(
         )
     }
 }
+
+private const val TELEMETRY_TIMEOUT_MS = 10_000L

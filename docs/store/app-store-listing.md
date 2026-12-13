@@ -21,6 +21,12 @@ since the 13 November text, and why:
   place.
 - **Export compliance is done** — see that paragraph below.
 
+Reviewed again 2026-12-13, when the iOS move coach started using Apple's on-device model in App
+Store builds and reporting how it performs. The description, keywords and review notes stay as they
+are: every claim in them is still true. Two things change: **App Privacy** gains Diagnostics →
+Performance Data (tick it in the console; no new build needed), and the TestFlight description
+mentions the reports. The privacy policy says the same.
+
 Differences from the [Play listing](google-play-listing.md), all because the iOS build is a
 different app: there is no ML Kit, Rules Q&A uses Apple's on-device model where Apple Intelligence
 is available, and the hint/coach/engine/Maia are otherwise identical.
@@ -166,10 +172,20 @@ Data types, both under **User Content**:
 | Other User Content (the Chat question) | No | No | App Functionality |
 | Gameplay Content (board position and moves sent with each request, including the Opening Explainer's at the end of a game) | No | No | App Functionality |
 
-Resulting label: **Data Not Linked to You — User Content**. Do not declare Diagnostics (no crash
-SDK; TestFlight's crash reports are Apple's), Identifiers (none sent), or Location (IP is used for
-a 60-second in-memory rate limit, which Apple does not require declaring). The AI features switch
-changes no answer here.
+And one under **Diagnostics**, since December 2026, when the iOS move coach started using Apple's
+on-device model and reporting how it performs (`POST /v1/telemetry/move-coach`; the fields are
+listed in `MoveCoachTelemetryReport`). Apple counts anonymous performance data as collected even
+with no identifier attached:
+
+| Data type | Linked to the user? | Used for tracking? | Purposes |
+| --- | --- | --- | --- |
+| Performance Data (coach timings, steps, answer length, app/iOS version, iPhone model) | No | No | Analytics |
+
+Resulting label: **Data Not Linked to You — User Content, Diagnostics**. Do not declare Crash Data
+or Other Diagnostic Data (no crash SDK; TestFlight's crash reports are Apple's), Identifiers (none
+sent), or Location (IP is used for a 60-second in-memory rate limit, which Apple does not require
+declaring). The AI features switch changes no answer here. The Mac app sends no performance
+reports, but shares this label with the iPhone app.
 
 **Guideline 5.1.2(i) — third-party AI.** Apple asks apps to say clearly when personal data goes to
 a third party, *including third-party AI*, and to get explicit permission first. The position is
@@ -198,7 +214,7 @@ Please try: a full game against the default Maia-3 opponent and one against Stoc
 
 What to report: wrong or missing pieces on the 3D board, a tap that moves the wrong piece, a coach line that contradicts the board, an AI feature still showing with AI features off, any crash, and anything that hangs with no message. Use TestFlight's Send Feedback with a screenshot where you can.
 
-Only the board position and your typed question ever leave the device: for the Opening Explainer when a game ends, and on the Chat screen. Settings > Use AI features turns both off. Privacy policy: https://ber4444.github.io/compose-multiplatform-chess/
+Only the board position and your typed question ever leave the device, for the Opening Explainer when a game ends and on the Chat screen, plus an anonymous performance report when the coach uses Apple's on-device model (no identifier, game or text). Settings > Use AI features turns all of them off. Privacy policy: https://ber4444.github.io/compose-multiplatform-chess/
 ```
 
 The TestFlight group `Internal Testing` exists and the workflow targets it by name; add testers
