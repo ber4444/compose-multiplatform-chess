@@ -31,7 +31,9 @@ internal val SIDE_RAIL_COLUMN_GAP = 8.dp
  * [RailColumn] instead wraps the buttons that would meet it into a second column.
  *
  * On iOS the cutout is reported as a full-height strip on the notch side, so there the first button
- * already meets it and the whole rail steps past it, as before.
+ * already meets it and the whole rail steps past it, as before. iPadOS also reports its status bar
+ * as a cutout, in every orientation, as a strip across the whole top edge; the top inset clears that
+ * one, so [railPositions] ignores it.
  */
 @Composable
 internal fun sideRailInsets(): WindowInsets =
@@ -96,6 +98,8 @@ internal fun RailColumn(
  * at the top: the outer column keeps the edge and the rows above the cutout, and the buttons keep
  * their order reading down each column in turn. Should the inner column itself reach the cutout's
  * rows, it steps past the cutout too.
+ *
+ * A cutout that ends above the rail's top is ignored: the frame's top inset has already cleared it.
  */
 internal fun railPositions(
     sizes: List<Size>,
@@ -106,7 +110,10 @@ internal fun railPositions(
     cutouts: List<Rect>,
     margin: Float,
 ): List<Offset> {
-    val holes = cutouts.filterNot { it.isEmpty }
+    // A cutout wholly above the rail is one the frame's top inset already cleared: the rail starts
+    // below the safe area, which includes it. iPadOS reports its status bar this way, as a strip
+    // across the whole top edge, and counting it would wrap every button past its far end.
+    val holes = cutouts.filterNot { it.isEmpty || it.bottom <= 0f }
     fun meets(x: Float, y: Float, size: Size, hole: Rect) =
         y < hole.bottom + margin && y + size.height > hole.top - margin &&
             x < hole.right + margin && x + size.width > hole.left - margin
