@@ -93,7 +93,7 @@ fun Application.openingCoachModule(
     trustFlyClientIp: Boolean = false,
     releaseVersion: String = dependencies.releaseVersion,
     corpusStatusReader: CorpusStatusReader = dependencies.corpusStatusReader,
-    telemetryStore: MoveCoachTelemetryStore = MoveCoachTelemetryStore(),
+    telemetryStores: MoveCoachTelemetryStores = MoveCoachTelemetryStores(),
     // Its own limiter, so a phone's reports can never use up the per-IP allowance its chat needs.
     telemetryRateLimiter: RequestRateLimiter = FixedWindowRateLimiter(maxRequests = 60),
     telemetryLog: (String) -> Unit = ::println,
@@ -144,7 +144,7 @@ fun Application.openingCoachModule(
             call.respond(service.explain(REQUEST_JSON.decodeFromString<OpeningExplainRequest>(bytes.decodeToString())))
         }
         // Anonymous performance reports from builds that run an on-device model behind the Move
-        // Coach (iOS TestFlight today). No identifier, no position, no text: see
+        // Coach (the iOS and Android apps). No identifier, no position, no text: see
         // MoveCoachTelemetryReport for the fields and MoveCoachTelemetryRules for what is refused.
         // Each accepted report is logged as one `move-coach-telemetry {json}` line and counted in
         // the summary served by the GET below. The client's IP is used for rate limiting only and
@@ -168,12 +168,18 @@ fun Application.openingCoachModule(
                 call.respond(HttpStatusCode.BadRequest, ApiError("invalid_request", "invalid $field"))
                 return@post
             }
-            telemetryStore.record(report)
+            telemetryStores.record(report)
             telemetryLog("move-coach-telemetry ${TELEMETRY_JSON.encodeToString(report)}")
             call.respond(HttpStatusCode.NoContent)
         }
         get("/v1/telemetry/move-coach") {
-            call.respond(telemetryStore.summary())
+            val platform = call.request.queryParameters["platform"]
+            val summary = telemetryStores.summary(platform)
+            if (summary == null) {
+                call.respond(HttpStatusCode.BadRequest, ApiError("invalid_request", "invalid platform"))
+                return@get
+            }
+            call.respond(summary)
         }
         // Interactive, multi-turn, token-streaming chat about a single position. Uses genuine SSE
         // wire format (`data: <json>\n\n`) over a chunked `respondBytesWriter` response rather than

@@ -1,7 +1,7 @@
 package com.example.ondeviceai
 
 /**
- * Android's AI runtime seam — now ML Kit only, and dormant in practice.
+ * Android's AI runtime seam: ML Kit only.
  *
  * Cactus was removed after every model in its catalog was benchmarked on real hardware and all of
  * them lost to the deterministic text, on latency, on truth, or both:
@@ -12,32 +12,17 @@ package com.example.ondeviceai
  * `gemma3-1b` invented a bishop sacrifice on move 1 and once answered in German, and all three runs
  * were accepted. See `docs/benchmarks/on-device-ai/android-model-latency-2026-08.md`.
  *
- * So Android's Move Coach and Game Summary are deterministic. That is not a downgrade: the coach
- * answers instantly with "Your bishop on b5 pins the knight on c6 against the king on e8", and the
- * summary composes the same turning points a model was given and could not use.
+ * **ML Kit reaches a real model.** FAST and FULL are different base models and so different AICore
+ * features: a Pixel 10 Pro XL reports FULL as available (`nano-v4-full` in December 2026) and FAST
+ * as `FEATURE_NOT_FOUND: Feature 645`. Emulators report `Unavailable` and fall through to
+ * deterministic text.
  *
- * **ML Kit reaches a real model, and the earlier "no AICore here" verdict was a client-config bug.**
- * A Pixel 10 Pro XL reports `AVAILABLE` with `baseModelName = nano-v3` under the Google sample's
- * default config and under `preference = FULL`. Only `preference = FAST` — the sole variant this
- * codebase ever constructed — answers `FEATURE_NOT_FOUND: Feature 645`, because FAST and FULL are
- * different base models and so different AICore feature ids. Measured at 444–734 ms init,
- * 488–574 ms to first token, 3.0–3.9 s complete. It costs no download; emulators still report
- * `Unavailable` and fall through to deterministic text.
- *
- * **Available is not the same as attached.** `MainActivity.attachOnDeviceAi()` holds the whole
- * wiring — probe, executor, the Move Coach orchestrator — behind one `ATTACH_MOVE_COACH` constant
- * that is `false`, so the coach runs deterministically on every device (Game Summary has had no
- * app UI since #168). The constant is inside
- * the probe call rather than outside it on purpose: on a device reporting `DOWNLOADABLE`,
- * [probeAvailableLocalVendors] awaits an AICore feature fetch, and "inactive" has to mean no
- * network, not merely no visible model.
- *
- * Whether nano-v3 beats the deterministic layer has now been measured per surface, and the answers
- * differ. **Move Coach: no** — 95/100 validator passes against ~89, but ~4.4 s to say what
- * `DeterministicCoach` says instantly, and a hand read finds invention the validator cannot catch.
- * **Game Summary: close enough to be a product decision** — 12/12 at ~12 s, citing exactly the
- * code-chosen turning points, once the bench harness and the prompt were fixed; what still argues
- * against it is that the surface has no response validator at all. See
+ * **Move Coach: yes, FULL only, since 2026-12-13.** On the 2026-12 facts and prompt it passed the
+ * blind audit from two raters (98/0/2 and 84/0/16, no hallucinations), at about 670 ms complete,
+ * once `MoveCoachResponseValidator` rejected one claim the first round disputed
+ * (`docs/benchmarks/on-device-ai/gemini-nano-coach-audit-2026-12.md`). `:app` attaches it in
+ * `attachGeminiNanoCoach`, behind its rollout switch and the user's AI switches. **Game Summary**
+ * has had no app UI since #168; its 2026-08 measurement is in
  * `docs/benchmarks/on-device-ai/game-summary-2026-08.md`.
  */
 actual class VendorRouteExecutor : AiRouteExecutor {

@@ -74,7 +74,7 @@ TWO BOARDS
 • Switch between them any time in Settings
 
 THE COACH
-After each of your moves, the coach tells you what the engine saw: whether the move was best, good, an inaccuracy or a blunder, how much it cost you, the tactics involved, and which move would have been stronger. It is computed from the engine's own analysis of the position in front of you, so it is about your game and nothing else.
+After each of your moves, the coach tells you what the engine saw: whether the move was best, good, an inaccuracy or a blunder, how much it cost you, the tactics involved, and which move would have been stronger. It is computed from the engine's own analysis of the position in front of you, so it is about your game and nothing else. On phones with Gemini Nano, Google's on-device model rewords it, and the app checks the wording against the engine's analysis before showing it.
 
 MORE COACHING
 • Your habits — the History screen picks out the mistakes you keep making from game to game, such as leaving a piece hanging
@@ -88,10 +88,11 @@ Everything above is free. There is nothing to unlock. Would rather play without 
 PRIVACY
 • No account, no sign-in, no ads, and no analytics or crash-reporting SDKs
 • Your games, history and settings stay on your device — uninstalling removes them
-• The app never shows a permission prompt. It uses the internet only for the opening explainer and position chat; the other permissions in the installed app come from Android's on-device AI service and the 3D board library
+• The app never shows a permission prompt. It uses the internet only for the opening explainer, position chat and the move coach's performance reports; the other permissions in the installed app come from Android's on-device AI service and the 3D board library
 • The opening explainer and position chat send the chess position and your typed question to our service, which composes the answer with Google's Gemini API. Nothing that identifies you is attached
-• Rules Q&A on Android uses Google's ML Kit library, which reports diagnostics about its own operation to Google
-• Switch off AI features in Settings and the app sends nothing to our service, and Rules Q&A stops using ML Kit
+• The move coach and Rules Q&A run Gemini Nano through Google's ML Kit library, which reports diagnostics about its own operation to Google; Android may download the model first
+• When the coach uses Gemini Nano, the app sends our service an anonymous performance report per move: timings and whether the model's text was used, never your game or the text
+• Switch off AI features in Settings and the app sends nothing to our service and stops using ML Kit
 Full policy: https://ber4444.github.io/compose-multiplatform-chess/
 
 OPEN SOURCE
@@ -111,6 +112,12 @@ makes the app developer responsible for declaring what the library collects. Kee
 below aligned with the console; the two judgment calls are marked. The AI features switch does not
 change any answer: it makes every row below *more* clearly optional, which is already what the
 form says.
+
+**Gemini Nano in the move coach (2026-12) changes two things here; update the console with the
+release that carries it.** ML Kit now also runs for the move coach, so *Device or other IDs* is no
+longer only Rules Q&A. And the app now sends our service its own anonymous performance reports, the
+same ones the iOS app sends (#256), so *Diagnostics* is collected by us as well as by ML Kit. Both
+data types were already declared; their notes below changed, and no new type is added.
 
 ### Overview questions
 
@@ -132,25 +139,33 @@ form says.
 | Required or optional? | Optional — only sent when the user types in Chat, and never with AI features off |
 | Purposes | App functionality |
 
-**Device or other IDs** (ML Kit, Rules Q&A on Android)
+**Device or other IDs** (ML Kit: the move coach and Rules Q&A on Android)
 
 | Field | Answer |
 | --- | --- |
 | Collected? | Yes |
 | Shared? | No — Google states ML Kit does not transfer it to third parties |
 | Processed ephemerally? | No |
-| Required or optional? | Optional — only when Rules Q&A is used with AI features on |
+| Required or optional? | Optional — only with AI features on: at launch and per move for the move coach, and when Rules Q&A is used |
 | Purposes | Analytics (Google's wording: "diagnostics and usage analytics") |
 
-**App info and performance → Diagnostics** and **Other app performance data** (ML Kit)
+**App info and performance → Diagnostics** and **Other app performance data** (ML Kit, and the
+move coach's performance reports to our service)
 
 | Field | Answer |
 | --- | --- |
 | Collected? | Yes |
 | Shared? | No |
-| Processed ephemerally? | No |
-| Required or optional? | Optional |
+| Processed ephemerally? | No — our reports stay in the service's logs for 7 days |
+| Required or optional? | Optional — only with AI features on |
 | Purposes | Analytics |
+
+Our report carries timings, the coach's steps, the answer's length and whether it was shown, the
+app and Android versions, the phone's make and model, and `google-play` as the distribution. It has
+no identifier, game, move or text, and the server refuses any field outside a narrow charset
+(`MoveCoachTelemetryRules`). The IP address is used only by the rate limiter and is not stored with
+it. Only the Play Store release reports. A debug build reports only when a developer starts it
+with a flag, and benchmark or sideloaded builds never do.
 
 Google's disclosure lists, for ML Kit GenAI: device make/model/OS, package name and version,
 per-installation and "user, device or other" identifiers, latency, API configuration, input and
@@ -189,7 +204,7 @@ The merged release manifest (`./gradlew :androidApp:processReleaseMainManifest`,
 
 | Permission | From |
 | --- | --- |
-| `INTERNET` | The app itself (opening explainer, position chat); SceneView and ML Kit's transport also declare it |
+| `INTERNET` | The app itself (opening explainer, position chat, move coach performance reports); SceneView and ML Kit's transport also declare it |
 | `ACCESS_NETWORK_STATE` | ML Kit's diagnostics transport (`com.google.android.datatransport`) |
 | `VIBRATE` | SceneView, the 3D board library |
 | `com.google.android.apps.aicore.service.BIND_SERVICE` | ML Kit GenAI, to reach Android's AICore service |

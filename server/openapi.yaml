@@ -136,6 +136,16 @@ paths:
       description: >-
         Totals and latency percentiles over the reports this process has received since `since`.
         In memory only: a deploy or machine stop starts the count again.
+      parameters:
+        - name: platform
+          in: query
+          required: false
+          description: >-
+            Only this app's reports. Without it, the summary covers every platform, and
+            `platforms` says how many reports each sent.
+          schema:
+            type: string
+            enum: [ios, android]
       responses:
         '200':
           description: The current summary.
@@ -143,6 +153,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MoveCoachTelemetrySummary'
+        '400':
+          description: The platform is not one that reports.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
 components:
   schemas:
     OpeningExplainRequest:
@@ -331,7 +347,7 @@ components:
           enum: [launch, move]
         platform:
           type: string
-          pattern: '^[a-z0-9-]{1,40}$'
+          enum: [ios, android]
         appVersion:
           type: string
           pattern: '^[A-Za-z0-9 .()_-]{1,32}$'
@@ -343,7 +359,10 @@ components:
           pattern: '^[A-Za-z0-9,:._-]{1,48}$'
         distribution:
           type: string
-          enum: [testflight, debug, app-store]
+          description: >-
+            `testflight` and `app-store` are iOS builds, `google-play` an Android release installed by
+            the Play Store, and `debug` a debug build of either.
+          enum: [testflight, debug, app-store, google-play]
         route:
           type: string
           pattern: '^[a-z0-9-]{1,40}$'
@@ -422,7 +441,7 @@ components:
     MoveCoachTelemetrySummary:
       type: object
       additionalProperties: false
-      required: [since, reports, launches, moveOutcomes, fallbackReasons, rejectedRules, flows, devices, osVersions, appVersions, distributions]
+      required: [since, reports, launches, moveOutcomes, fallbackReasons, rejectedRules, flows, devices, osVersions, appVersions, distributions, platforms]
       properties:
         since:
           type: string
@@ -469,6 +488,8 @@ components:
         appVersions:
           $ref: '#/components/schemas/Counts'
         distributions:
+          $ref: '#/components/schemas/Counts'
+        platforms:
           $ref: '#/components/schemas/Counts'
     Counts:
       type: object
