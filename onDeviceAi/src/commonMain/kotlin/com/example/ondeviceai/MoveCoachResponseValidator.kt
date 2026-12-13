@@ -148,6 +148,11 @@ object MoveCoachResponseValidator {
             return Result.Invalid(tacticClaimError)
         }
 
+        val engineTopChoiceError = validateEngineTopChoiceClaim(fitted, request)
+        if (engineTopChoiceError != null) {
+            return Result.Invalid(engineTopChoiceError)
+        }
+
         return Result.Valid(fitted)
     }
 
@@ -439,6 +444,65 @@ object MoveCoachResponseValidator {
             val denied = precedingWords.any { it in NEGATIONS || it.endsWith("n't") }
             if (!denied) return "claims a tactic when every detected motif is positional"
             index = lower.indexOf("tactic", index + 1)
+        }
+        return null
+    }
+
+    /** Word stems that attribute a verdict to the engine: "by the engine", "the assessment says". */
+    private val ENGINE_ATTRIBUTION_STEMS = listOf("engine", "assess", "stockfish", "computer", "evaluat", "consider")
+
+    /** Whole words that do the same as [ENGINE_ATTRIBUTION_STEMS] but would over-match as stems. */
+    private val ENGINE_ATTRIBUTION_WORDS = setOf("rated", "rates", "rate", "ranked", "ranks", "rank", "calls", "called")
+
+    /** Words after "top" that make it a ranking: "the engine's top choice". */
+    private val TOP_RANK_NOUNS = setOf("choice", "move", "pick", "option")
+
+    /** Words just before "best" that make it something other than first place: "second-best". */
+    private val NOT_FIRST_PLACE = setOf("second", "next", "third")
+
+    /**
+     * Rejects a sentence saying the engine ranked the move played first when the engine preferred
+     * another move — any request that carries a [MoveCoachRequest.betterMoveDisplay].
+     *
+     * Found by the 2026-12-13 Gemini Nano audit
+     * (`docs/benchmarks/on-device-ai/gemini-nano-coach-audit-2026-12.md`), where it was the only
+     * thing two blind raters disagreed on: *"This move is considered the best by the engine."* about
+     * g5, graded BEST, when the engine's search had ranked h3 first. One rater flagged it four times,
+     * the other not at all, and the audit's verdict turned on it. It is the mirror of
+     * [validateBetterMoveRanking]: inside 10 cp neither move can be called the engine's choice over
+     * the other, and here the facts name the other move as its choice.
+     *
+     * The claim needs both halves in one sentence: a first-place word ("best", or "top" before
+     * choice/move/pick/option) and an attribution to the engine or its assessment ("by the engine",
+     * "according to the assessment", "considered", "rated"). A bare "it is the best move" passes:
+     * it restates the BEST grade, which the panel already shows as "Best move". Also left alone:
+     * a sentence naming the alternative ("the engine's best move was h3" is the fact), a denial
+     * anywhere before the first-place word ("didn't rate it the best"), and anything short of first
+     * place ("second-best", "one of the best").
+     */
+    internal fun validateEngineTopChoiceClaim(text: String, request: MoveCoachRequest): String? {
+        val better = request.betterMoveDisplay?.trim()?.lowercase()?.takeIf { it.isNotBlank() } ?: return null
+        for (sentence in splitSentences(text)) {
+            val lower = sentence.lowercase()
+            if (containsMoveToken(lower, better)) continue
+            val sentenceWords = words(lower)
+            val attributed = sentenceWords.any { word ->
+                word in ENGINE_ATTRIBUTION_WORDS || ENGINE_ATTRIBUTION_STEMS.any { word.startsWith(it) }
+            }
+            if (!attributed) continue
+            for ((index, word) in sentenceWords.withIndex()) {
+                val firstPlace = word == "best" ||
+                    (word == "top" && sentenceWords.getOrNull(index + 1) in TOP_RANK_NOUNS)
+                if (!firstPlace) continue
+                val before = sentenceWords.subList(0, index)
+                // Anywhere earlier in the sentence, so "the engine didn't rate it the best" passes.
+                // That fails open on "isn't bad; the engine calls it the best", which is the safe side.
+                val denied = before.any { it in NEGATIONS || it.endsWith("n't") }
+                val notFirst = before.lastOrNull() in NOT_FIRST_PLACE || before.takeLast(3) == listOf("one", "of", "the")
+                if (!denied && !notFirst) {
+                    return "says the engine ranked the move first, when it preferred another move"
+                }
+            }
         }
         return null
     }
