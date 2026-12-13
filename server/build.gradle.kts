@@ -4,7 +4,20 @@ plugins {
     application
 }
 
-val ktorVersion = "3.4.3"
+// The catalog's Ktor, the same release :app's client and :perft-mcp use. This was a separate
+// "3.4.3" literal that sat two minors behind the catalog after the catalog moved on.
+val ktorVersion = libs.versions.ktor.get()
+
+// Historical vector seeding and quality comparisons are opt-in tooling. Neither the ONNX JAR
+// nor its native libraries are on main.runtimeClasspath or in the deployed installDist.
+val retrievalTools = sourceSets.create("retrievalTools") {
+    compileClasspath += sourceSets.main.get().output
+    runtimeClasspath += sourceSets.main.get().output
+}
+configurations[retrievalTools.implementationConfigurationName].extendsFrom(configurations.implementation.get())
+dependencies {
+    add(retrievalTools.implementationConfigurationName, libs.onnxruntime)
+}
 
 dependencies {
     implementation(project(":coachapi"))
@@ -19,14 +32,13 @@ dependencies {
     implementation("io.ktor:ktor-client-core-jvm:$ktorVersion")
     implementation("io.ktor:ktor-client-cio-jvm:$ktorVersion")
     implementation("io.ktor:ktor-client-content-negotiation-jvm:$ktorVersion")
-    implementation("com.zaxxer:HikariCP:7.0.2")
-    implementation("org.postgresql:postgresql:42.7.12")
+    implementation("com.zaxxer:HikariCP:7.1.0")
+    implementation("org.postgresql:postgresql:42.7.15")
     implementation("com.pgvector:pgvector:0.1.6")
-    implementation("com.microsoft.onnxruntime:onnxruntime:1.22.0")
     implementation(libs.kotlinx.serialization.json)
 
     testImplementation(kotlin("test-junit5"))
-    testImplementation("org.junit.jupiter:junit-jupiter:5.13.4")
+    testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
     testImplementation("io.ktor:ktor-server-test-host-jvm:$ktorVersion")
     testImplementation("io.ktor:ktor-client-content-negotiation-jvm:$ktorVersion")
     testImplementation("org.testcontainers:testcontainers-postgresql:2.0.5")
@@ -60,7 +72,10 @@ dependencies {
     // computed for one `Origin` to a request carrying another. The 4.1.x half of the same advisory
     // is handled by the root build's version rewrite; both halves must move together or the alert
     // stays open on whichever series lags.
-    implementation(platform("io.netty:netty-bom:4.2.17.Final"))
+    //
+    // Ktor 3.6.2 asks for 4.2.20.Final itself, which already clears every advisory above; the BOM
+    // stays because it still lifts that one patch to 4.2.21.Final, the series head.
+    implementation(platform("io.netty:netty-bom:4.2.21.Final"))
     // Jackson: swagger-request-validator-core (test-scoped above) pulls jackson transitively at
     // 2.19.x / 2.21.1; GHSA-rmj7-2vxq-3g9f and -j3rv-43j4-c7qm are fixed only in 2.21.4. The BOM
     // aligns the whole family (databind + core + annotations + dataformat-yaml + datatype-jsr310).
@@ -76,22 +91,14 @@ dependencies {
     // 2.21.5 -> 2.21.7: four databind advisories fixed in 2.21.6 (Duration/XMLGregorianCalendar
     // parse DoS, Path scheme allowlist, Comparable missing from the PTV denylist) and four more in
     // 2.21.7 (two databind DoS, two jackson-core: PATTERN_FLOAT ReDoS, unbounded error-token growth).
-    implementation(platform("com.fasterxml.jackson:jackson-bom:2.21.7"))
+    implementation(platform("com.fasterxml.jackson:jackson-bom:2.23.0"))
 
-    // Apache HttpComponents 5.x, reached only through `ktor-server-test-host-jvm` ->
-    // `ktor-client-apache5` (test-scoped above; it is the engine the test host offers for external
-    // calls). ktor pins httpclient5 5.5.1, and still does on 3.5.2 — the current head — so there is
-    // no ktor bump that fixes this and the constraint has to come from here.
-    //   httpclient5 5.5.1  -> CVE-2026-64607, connection leak when a Content-Encoding decode fails
-    //   httpcore5   5.3.6  -> CVE-2026-54399, HTTP/1 header parsing memory-exhaustion DoS
-    //   httpcore5-h2 5.3.6 -> CVE-2026-54428, HPackDecoder unbounded header list before SETTINGS
-    // Constraining httpclient5 alone is enough: its 5.6.4 parent POM manages httpcore.version to
-    // 5.4.3, which is the patched floor for both core5 advisories. TEST-ONLY — the deployed server
-    // uses ktor-client-cio, and httpclient5 is absent from `runtimeClasspath` (verify with
-    // `./gradlew :server:dependencies --configuration runtimeClasspath`).
-    constraints {
-        testImplementation("org.apache.httpcomponents.client5:httpclient5:5.6.4")
-    }
+    // Apache HttpComponents 5.x is reached only through `ktor-server-test-host-jvm` ->
+    // `ktor-client-apache5` (test-scoped above). Ktor up to 3.5.x pinned httpclient5 5.5.1
+    // (CVE-2026-64607) with httpcore5 5.3.6 (CVE-2026-54399, -54428), so this file used to carry a
+    // `testImplementation` constraint to 5.6.5. Ktor 3.6.2 requires 5.6.5 itself, whose parent POM
+    // manages httpcore5 to the patched 5.4.x, so that constraint is gone. If Ktor is ever rolled
+    // back below 3.6, put it back.
 }
 
 kotlin {
@@ -106,16 +113,28 @@ tasks.test {
     useJUnitPlatform()
 }
 
+val verifyModelFreeRuntime = tasks.register("verifyModelFreeRuntime") {
+    group = "verification"
+    description = "Rejects ONNX Runtime on the deployed server's runtime classpath."
+    doLast {
+        val onnx = configurations.runtimeClasspath.get().resolvedConfiguration.resolvedArtifacts
+            .filter { it.moduleVersion.id.group == "com.microsoft.onnxruntime" }
+        check(onnx.isEmpty()) { "ONNX belongs only in retrievalTools: ${onnx.map { it.moduleVersion.id }}" }
+    }
+}
+tasks.named("check") { dependsOn(verifyModelFreeRuntime) }
+tasks.named("installDist") { dependsOn(verifyModelFreeRuntime) }
+
 tasks.register<JavaExec>("seed") {
     group = "application"
-    description = "Chunks, embeds, and upserts the opening corpus into Postgres."
-    classpath = sourceSets.main.get().runtimeClasspath
-    mainClass.set("com.example.coachserver.SeedMain")
+    description = "Legacy vector reference only: embeds and upserts the opening corpus into Postgres."
+    classpath = retrievalTools.runtimeClasspath
+    mainClass.set("com.example.coachserver.LegacySeedMain")
 }
 
 tasks.register<JavaExec>("buildCorpusIndex") {
     group = "build"
-    description = "Embeds the corpus and writes the baked retrieval index the server reads at boot."
+    description = "Packages the text corpus and exact opening keys for model-free retrieval."
     classpath = sourceSets.main.get().runtimeClasspath
     mainClass.set("com.example.coachserver.BuildCorpusIndexMain")
 }
@@ -125,4 +144,16 @@ tasks.register<JavaExec>("verifyCorpus") {
     description = "Verifies corpus_seed_state matches the current corpus without modifying the database."
     classpath = sourceSets.main.get().runtimeClasspath
     mainClass.set("com.example.coachserver.VerifyCorpusMain")
+}
+
+// Requires COACH_EMBEDDING_MODEL and COACH_EMBEDDING_VOCAB only for the optional baseline.
+tasks.register<JavaExec>("compareRetrieval") {
+    group = "verification"
+    description = "Compares production BM25 with the former MiniLM retrieval on fixed probes."
+    classpath = retrievalTools.runtimeClasspath
+    mainClass.set("com.example.coachserver.CompareRetrievalMain")
+    workingDir(rootProject.projectDir)
+    listOf("COACH_EMBEDDING_MODEL", "COACH_EMBEDDING_VOCAB", "COACH_CORPUS_DIR", "COACH_RETRIEVAL_REPORT").forEach { name ->
+        providers.environmentVariable(name).orNull?.let { environment(name, it) }
+    }
 }

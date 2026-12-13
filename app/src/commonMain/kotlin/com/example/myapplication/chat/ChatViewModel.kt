@@ -33,6 +33,8 @@ data class ChatMessage(
      * the badge is then not rendered rather than guessing a route.
      */
     val route: com.example.ondeviceai.AiRoute? = null,
+    /** Conversation-local identity, retained when Retry removes a failed assistant turn. */
+    val id: Long = 0,
 )
 
 /**
@@ -82,6 +84,7 @@ class ChatViewModel(
 
     private var streamJob: Job? = null
     private var lastUserMessage: String? = null
+    private var nextMessageId = 0L
 
     /** Sends [message] as a new user turn and streams the assistant reply into [state]. */
     fun send(gameState: GameUiState, message: String) {
@@ -89,7 +92,7 @@ class ChatViewModel(
         if (trimmed.isEmpty() || mutableState.value.streaming) return
         lastUserMessage = trimmed
         mutableState.value = mutableState.value.copy(
-            messages = mutableState.value.messages + ChatMessage("user", trimmed),
+            messages = mutableState.value.messages + ChatMessage("user", trimmed, id = nextMessageId++),
             streaming = true,
             partialText = "",
             error = false,
@@ -120,6 +123,7 @@ class ChatViewModel(
                 // short. Labelling it a fallback would tell the user a template wrote their
                 // partial answer, which is the misreport B11 is meant to remove.
                 route = CLOUD_ROUTE,
+                id = nextMessageId++,
             ),
             partialText = "",
             error = true,
@@ -209,7 +213,7 @@ class ChatViewModel(
         // offline sentence. Both are engine-derived, so don't invent Validation for the pair.
         val route = if (isFallback) FALLBACK_ROUTE else CLOUD_ROUTE
         mutableState.value = current.copy(
-            messages = current.messages + ChatMessage("assistant", sanitizedText, isFallback = isFallback, route = route),
+            messages = current.messages + ChatMessage("assistant", sanitizedText, isFallback = isFallback, route = route, id = nextMessageId++),
             partialText = "",
             streaming = false,
             error = false,

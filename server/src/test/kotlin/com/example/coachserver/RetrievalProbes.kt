@@ -12,7 +12,7 @@ internal object RetrievalProbes {
 
     data class Case(val name: String, val movesSan: List<String>, val expectedEco: String)
 
-    val ZERO_VECTOR = FloatArray(OpeningService.EMBEDDING_DIMENSIONS)
+    val ZERO_VECTOR = FloatArray(EMBEDDING_DIMENSIONS)
 
     /** Real openings, each asserted to retrieve a passage from its own ECO. */
     val CASES = listOf(

@@ -11,8 +11,9 @@ import kotlinx.coroutines.flow.StateFlow
  * platform entry point and threaded into `AppRoot`. Holds [MutableStateFlow]s seeded from settings
  * and writes through on every setter.
  *
- * Surface: the 3D-board toggle, engine difficulty, the AI Move Coach toggle and the player side —
- * all observable. Theme is not persisted: it always follows the system dark-mode setting.
+ * Surface: the 3D-board toggle, engine difficulty, the AI features switch and the AI Move Coach
+ * toggle under it, the player side and the opponent — all observable. Theme is not persisted: it
+ * always follows the system dark-mode setting.
  */
 class AppSettings(internal val settings: Settings) {
 
@@ -32,6 +33,20 @@ class AppSettings(internal val settings: Settings) {
     }
 
     private fun readBoard3DEnabled(): Boolean = settings.getBoolean(KEY_BOARD_3D, true)
+
+    /** Web board backend. Keep Filament as the default used before the Three.js option existed. */
+    private val _web3DRenderer: MutableStateFlow<Web3DRenderer> = MutableStateFlow(readWeb3DRenderer())
+    val web3DRenderer: StateFlow<Web3DRenderer> get() = _web3DRenderer
+
+    fun setWeb3DRenderer(renderer: Web3DRenderer) {
+        settings.putString(KEY_WEB_3D_RENDERER, renderer.name)
+        _web3DRenderer.value = renderer
+    }
+
+    private fun readWeb3DRenderer(): Web3DRenderer =
+        settings.getStringOrNull(KEY_WEB_3D_RENDERER)
+            ?.let { runCatching { Web3DRenderer.valueOf(it) }.getOrNull() }
+            ?: Web3DRenderer.FILAMENT
 
     /**
      * Engine play-strength (issue #39 Phase 4). Defaults to [EngineDifficulty.MEDIUM]. Read by
@@ -62,6 +77,34 @@ class AppSettings(internal val settings: Settings) {
     }
 
     private fun readAiCoachEnabled(): Boolean = settings.getBoolean(KEY_AI_COACH, true)
+
+    /**
+     * The one switch over every AI surface. Defaults to `true`. Off means:
+     *
+     * - no Move Coach panel and no Explain button, and [moveCoachActive] is false whatever
+     *   [aiCoachEnabled] says (that switch keeps its own value, for when this one comes back on);
+     * - no Opening Explainer and no Position Chat, so nothing is sent to the coach server or to
+     *   the Gemini API behind it;
+     * - Rules Q&A answers from the bundled rulebook with no model, so Android never calls ML Kit
+     *   (and so sends it no diagnostics) and iOS never calls Apple's foundation model.
+     *
+     * Deliberately **not** covered: the opponent (Maia-3 or Stockfish), Hint, per-move assessments
+     * and the History screen. Those are the game and its analysis, and all of it runs on the device.
+     * `AppRoot` applies this flag; the privacy policy and store listings describe it.
+     */
+    private val _aiFeaturesEnabled: MutableStateFlow<Boolean> =
+        MutableStateFlow(readAiFeaturesEnabled())
+    val aiFeaturesEnabled: StateFlow<Boolean> get() = _aiFeaturesEnabled
+
+    fun setAiFeaturesEnabled(enabled: Boolean) {
+        settings.putBoolean(KEY_AI_FEATURES, enabled)
+        _aiFeaturesEnabled.value = enabled
+    }
+
+    private fun readAiFeaturesEnabled(): Boolean = settings.getBoolean(KEY_AI_FEATURES, true)
+
+    /** Whether the Move Coach runs: its own switch, under the [aiFeaturesEnabled] switch. */
+    val moveCoachActive: Boolean get() = aiFeaturesEnabled.value && aiCoachEnabled.value
 
     private val _playerSide: MutableStateFlow<String> =
         MutableStateFlow(readPlayerSide())
@@ -96,8 +139,10 @@ class AppSettings(internal val settings: Settings) {
     companion object {
         const val KEY_OPPONENT = "settings.opponent"
         const val KEY_BOARD_3D = "settings.board_3d_enabled"
+        const val KEY_WEB_3D_RENDERER = "settings.web_3d_renderer"
         const val KEY_ENGINE_DIFFICULTY = "settings.engine_difficulty"
         const val KEY_AI_COACH = "settings.ai_coach_enabled"
+        const val KEY_AI_FEATURES = "settings.ai_features_enabled"
         const val KEY_PLAYER_SIDE = "settings.player_side"
     }
 }
@@ -105,3 +150,6 @@ class AppSettings(internal val settings: Settings) {
 
 /** Who plays against you in solo games. */
 enum class Opponent { STOCKFISH, MAIA }
+
+/** Selectable only by the Web build, which ships both backends. */
+enum class Web3DRenderer { FILAMENT, THREE_JS }

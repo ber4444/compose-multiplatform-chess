@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Entitlements for the bundled JVM runtime (Contents/runtime). The JVM itself runs inside the app's
+  launcher process under entitlements.plist; the only runtime binary that ever runs as a process of
+  its own is lib/jspawnhelper, which the JVM uses to start every child process (Stockfish). A helper
+  launched from a sandboxed app must carry exactly these two keys. Compose's App Store guide gives
+  the runtime the app's sandbox keys without `inherit` instead, and with those jspawnhelper is killed
+  with SIGTRAP on launch ("Failed to exec spawn helper ... signal: 5"), so no process can be started.
+-->
+<plist version="1.0">
+<dict>
+    <key>com.apple.security.app-sandbox</key>
+    <true/>
+    <key>com.apple.security.inherit</key>
+    <true/>
+</dict>
+</plist>

@@ -1,0 +1,1800 @@
+[
+ {
+  "id": "opening-001",
+  "moveUci": "g1h3",
+  "moveDisplay": "Nh3",
+  "deterministicHeadline": "You played Nh3.",
+  "deterministicExplanation": "It drops your winning chances by 7%. e4 was stronger.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "INACCURACY",
+  "motifs": [
+   "develops"
+  ],
+  "winPercentLost": 7.529671426821402,
+  "betterMoveDisplay": "e4"
+ },
+ {
+  "id": "opening-002",
+  "moveUci": "f2f4",
+  "moveDisplay": "f4",
+  "deterministicHeadline": "You played f4.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pawn-push",
+   "center-control",
+   "threatens"
+  ],
+  "winPercentLost": 0.9066305573342532,
+  "betterMoveDisplay": "d4"
+ },
+ {
+  "id": "opening-003",
+  "moveUci": "h2g3",
+  "moveDisplay": "hxg3",
+  "deterministicHeadline": "You played hxg3.",
+  "deterministicExplanation": "It wins the pawn on g3.",
+  "tags": [
+   "opening",
+   "king-safety"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "material-swing",
+   "capture"
+  ],
+  "winPercentLost": -0.5266234513223012,
+  "betterMoveDisplay": null
+ },
+ {
+  "id": "opening-004",
+  "moveUci": "g8f6",
+  "moveDisplay": "Nf6",
+  "deterministicHeadline": "You played Nf6.",
+  "deterministicExplanation": "It brings the knight out to f6.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "develops",
+   "center-control"
+  ],
+  "winPercentLost": 0.6441973206867573,
+  "betterMoveDisplay": null
+ },
+ {
+  "id": "opening-005",
+  "moveUci": "a2a3",
+  "moveDisplay": "a3",
+  "deterministicHeadline": "You played a3.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "GOOD",
+  "motifs": [
+   "pawn-push"
+  ],
+  "winPercentLost": 3.4010801259119745,
+  "betterMoveDisplay": "e4"
+ },
+ {
+  "id": "opening-006",
+  "moveUci": "b2b4",
+  "moveDisplay": "b4",
+  "deterministicHeadline": "You played b4.",
+  "deterministicExplanation": "It drops your winning chances by 13%. e4 was much stronger.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "MISTAKE",
+  "motifs": [
+   "pawn-push"
+  ],
+  "winPercentLost": 13.783494329898481,
+  "betterMoveDisplay": "e4"
+ },
+ {
+  "id": "opening-007",
+  "moveUci": "f2f3",
+  "moveDisplay": "f3",
+  "deterministicHeadline": "You played f3.",
+  "deterministicExplanation": "It drops your winning chances by 10%. e4 was much stronger.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "MISTAKE",
+  "motifs": [
+   "pawn-push",
+   "center-control"
+  ],
+  "winPercentLost": 10.345353408370364,
+  "betterMoveDisplay": "e4"
+ },
+ {
+  "id": "opening-008",
+  "moveUci": "d8h4",
+  "moveDisplay": "Qh4#",
+  "deterministicHeadline": "You played Qh4#.",
+  "deterministicExplanation": "It ends the game \u2014 that's checkmate.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "checkmate",
+   "pin"
+  ],
+  "winPercentLost": 0.0,
+  "betterMoveDisplay": null
+ },
+ {
+  "id": "opening-009",
+  "moveUci": "c2c3",
+  "moveDisplay": "c3",
+  "deterministicHeadline": "You played c3.",
+  "deterministicExplanation": "It drops your winning chances by 10%. fxe4 was much stronger.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "MISTAKE",
+  "motifs": [
+   "pawn-push",
+   "center-control",
+   "defends"
+  ],
+  "winPercentLost": 10.7200026129643,
+  "betterMoveDisplay": "fxe4"
+ },
+ {
+  "id": "opening-010",
+  "moveUci": "b1c3",
+  "moveDisplay": "Nc3",
+  "deterministicHeadline": "You played Nc3.",
+  "deterministicExplanation": "It drops your winning chances by 6%. fxe4 was stronger.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "INACCURACY",
+  "motifs": [
+   "develops",
+   "center-control",
+   "threatens"
+  ],
+  "winPercentLost": 6.847110698814895,
+  "betterMoveDisplay": "fxe4"
+ },
+ {
+  "id": "opening-011",
+  "moveUci": "e1f2",
+  "moveDisplay": "Kf2",
+  "deterministicHeadline": "You played Kf2.",
+  "deterministicExplanation": "It drops your winning chances by 9%. e3 was much stronger.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "MISTAKE",
+  "motifs": [],
+  "winPercentLost": 9.300910466200136,
+  "betterMoveDisplay": "e3"
+ },
+ {
+  "id": "opening-012",
+  "moveUci": "h2h3",
+  "moveDisplay": "h3",
+  "deterministicHeadline": "You played h3.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "GOOD",
+  "motifs": [
+   "pawn-push"
+  ],
+  "winPercentLost": 3.953356559865135,
+  "betterMoveDisplay": "e4"
+ },
+ {
+  "id": "opening-013",
+  "moveUci": "g2g4",
+  "moveDisplay": "g4",
+  "deterministicHeadline": "You played g4.",
+  "deterministicExplanation": "It drops your winning chances by 20%. e4 was much stronger.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "MISTAKE",
+  "motifs": [
+   "pawn-push"
+  ],
+  "winPercentLost": 20.397193088234125,
+  "betterMoveDisplay": "e4"
+ },
+ {
+  "id": "opening-014",
+  "moveUci": "e7e5",
+  "moveDisplay": "e5",
+  "deterministicHeadline": "You played e5.",
+  "deterministicExplanation": "It uncovers an attack from the piece behind it.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "discovered-attack",
+   "pawn-push",
+   "center-control"
+  ],
+  "winPercentLost": 0.09126085043728693,
+  "betterMoveDisplay": null
+ },
+ {
+  "id": "opening-015",
+  "moveUci": "g2g3",
+  "moveDisplay": "g3",
+  "deterministicHeadline": "You played g3.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "king-safety"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pawn-push"
+  ],
+  "winPercentLost": -0.40125178362273317,
+  "betterMoveDisplay": null
+ },
+ {
+  "id": "opening-016",
+  "moveUci": "h2h3",
+  "moveDisplay": "h3",
+  "deterministicHeadline": "You played h3.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "king-safety"
+  ],
+  "moveClassName": "EXCELLENT",
+  "motifs": [
+   "pawn-push"
+  ],
+  "winPercentLost": 1.181410936050618,
+  "betterMoveDisplay": "Ne2"
+ },
+ {
+  "id": "opening-017",
+  "moveUci": "a2a3",
+  "moveDisplay": "a3",
+  "deterministicHeadline": "You played a3.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "GOOD",
+  "motifs": [
+   "pawn-push"
+  ],
+  "winPercentLost": 3.394596514911484,
+  "betterMoveDisplay": "e4"
+ },
+ {
+  "id": "opening-018",
+  "moveUci": "g2g4",
+  "moveDisplay": "g4",
+  "deterministicHeadline": "You played g4.",
+  "deterministicExplanation": "It drops your winning chances by 14%. e4 was much stronger.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "MISTAKE",
+  "motifs": [
+   "pawn-push"
+  ],
+  "winPercentLost": 14.166736503257418,
+  "betterMoveDisplay": "e4"
+ },
+ {
+  "id": "opening-019",
+  "moveUci": "f7f5",
+  "moveDisplay": "f5",
+  "deterministicHeadline": "You played f5.",
+  "deterministicExplanation": "Your pawn on f5 is attacked and nothing defends it.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "hangs-piece",
+   "pawn-push",
+   "center-control",
+   "threatens"
+  ],
+  "winPercentLost": 17.534623759622555,
+  "betterMoveDisplay": "d5"
+ },
+ {
+  "id": "opening-020",
+  "moveUci": "g7g5",
+  "moveDisplay": "g5",
+  "deterministicHeadline": "You played g5.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pawn-push"
+  ],
+  "winPercentLost": 15.26165698733103,
+  "betterMoveDisplay": "d5"
+ },
+ {
+  "id": "opening-021",
+  "moveUci": "f2f4",
+  "moveDisplay": "f4",
+  "deterministicHeadline": "You played f4.",
+  "deterministicExplanation": "Your pawn on f4 is attacked and nothing defends it. d4 was much stronger.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "MISTAKE",
+  "motifs": [
+   "hangs-piece",
+   "pawn-push",
+   "center-control",
+   "threatens"
+  ],
+  "winPercentLost": 16.782432145745545,
+  "betterMoveDisplay": "d4"
+ },
+ {
+  "id": "opening-022",
+  "moveUci": "f1g2",
+  "moveDisplay": "Bg2",
+  "deterministicHeadline": "You played Bg2.",
+  "deterministicExplanation": "It brings the bishop out to g2.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "EXCELLENT",
+  "motifs": [
+   "develops",
+   "center-control"
+  ],
+  "winPercentLost": 1.1136360486296226,
+  "betterMoveDisplay": "h3"
+ },
+ {
+  "id": "opening-023",
+  "moveUci": "c7c6",
+  "moveDisplay": "c6",
+  "deterministicHeadline": "You played c6.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pawn-push",
+   "center-control",
+   "defends"
+  ],
+  "winPercentLost": 4.604589312668644,
+  "betterMoveDisplay": "Bxg4"
+ },
+ {
+  "id": "opening-024",
+  "moveUci": "g4h5",
+  "moveDisplay": "gxh5",
+  "deterministicHeadline": "You played gxh5.",
+  "deterministicExplanation": "Your pawn on h5 is attacked and nothing defends it.",
+  "tags": [
+   "opening",
+   "pawn-tension"
+  ],
+  "moveClassName": "EXCELLENT",
+  "motifs": [
+   "hangs-piece",
+   "capture"
+  ],
+  "winPercentLost": 1.3563880641961532,
+  "betterMoveDisplay": "g5"
+ },
+ {
+  "id": "opening-025",
+  "moveUci": "c2c4",
+  "moveDisplay": "c4",
+  "deterministicHeadline": "You played c4.",
+  "deterministicExplanation": "Your pawn on c4 is attacked and nothing defends it.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "hangs-piece",
+   "pawn-push",
+   "center-control"
+  ],
+  "winPercentLost": -0.9329315566498195,
+  "betterMoveDisplay": null
+ },
+ {
+  "id": "opening-026",
+  "moveUci": "d8a8",
+  "moveDisplay": "Qxa8",
+  "deterministicHeadline": "You played Qxa8.",
+  "deterministicExplanation": "Your bishop on g4 pins the pawn on e2 against the queen on d1.",
+  "tags": [
+   "opening",
+   "pawn-tension"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pin",
+   "material-swing",
+   "capture",
+   "center-control"
+  ],
+  "winPercentLost": 1.13683729193518,
+  "betterMoveDisplay": null
+ },
+ {
+  "id": "opening-027",
+  "moveUci": "c2c3",
+  "moveDisplay": "c3",
+  "deterministicHeadline": "You played c3.",
+  "deterministicExplanation": "It drops your winning chances by 10%. Qxd4 was much stronger.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "MISTAKE",
+  "motifs": [
+   "pawn-push",
+   "center-control",
+   "threatens"
+  ],
+  "winPercentLost": 10.98973014548907,
+  "betterMoveDisplay": "Qxd4"
+ },
+ {
+  "id": "opening-028",
+  "moveUci": "b2b3",
+  "moveDisplay": "b3",
+  "deterministicHeadline": "You played b3.",
+  "deterministicExplanation": "It drops your winning chances by 6%. Na3 was stronger.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "INACCURACY",
+  "motifs": [
+   "pawn-push",
+   "threatens"
+  ],
+  "winPercentLost": 6.346802045219945,
+  "betterMoveDisplay": "Na3"
+ },
+ {
+  "id": "opening-029",
+  "moveUci": "c7c6",
+  "moveDisplay": "c6",
+  "deterministicHeadline": "You played c6.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pawn-push",
+   "center-control",
+   "defends"
+  ],
+  "winPercentLost": 4.022424411685705,
+  "betterMoveDisplay": "Nc6"
+ },
+ {
+  "id": "opening-030",
+  "moveUci": "g8e7",
+  "moveDisplay": "Ne7",
+  "deterministicHeadline": "You played Ne7.",
+  "deterministicExplanation": "It brings the knight out to e7.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "develops",
+   "center-control",
+   "defends"
+  ],
+  "winPercentLost": -0.08498841213008745,
+  "betterMoveDisplay": null
+ },
+ {
+  "id": "opening-031",
+  "moveUci": "b8c6",
+  "moveDisplay": "Nc6",
+  "deterministicHeadline": "You played Nc6.",
+  "deterministicExplanation": "It brings the knight out to c6.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "develops",
+   "center-control"
+  ],
+  "winPercentLost": -0.6836577997619528,
+  "betterMoveDisplay": null
+ },
+ {
+  "id": "opening-032",
+  "moveUci": "d5d4",
+  "moveDisplay": "d4",
+  "deterministicHeadline": "You played d4.",
+  "deterministicExplanation": "Your bishop on g4 pins the pawn on e2 against the queen on d1.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pin",
+   "pawn-push",
+   "center-control"
+  ],
+  "winPercentLost": 5.753913695356445,
+  "betterMoveDisplay": "c6"
+ },
+ {
+  "id": "opening-033",
+  "moveUci": "g4g5",
+  "moveDisplay": "g5",
+  "deterministicHeadline": "You played g5.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pawn-push"
+  ],
+  "winPercentLost": 0.3550312213596385,
+  "betterMoveDisplay": null
+ },
+ {
+  "id": "opening-034",
+  "moveUci": "c2c4",
+  "moveDisplay": "c4",
+  "deterministicHeadline": "You played c4.",
+  "deterministicExplanation": "Your pawn on c4 is attacked and nothing defends it. d4 was stronger.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "INACCURACY",
+  "motifs": [
+   "hangs-piece",
+   "pawn-push",
+   "center-control"
+  ],
+  "winPercentLost": 7.03262831827081,
+  "betterMoveDisplay": "d4"
+ },
+ {
+  "id": "opening-035",
+  "moveUci": "b1c3",
+  "moveDisplay": "Nc3",
+  "deterministicHeadline": "You played Nc3.",
+  "deterministicExplanation": "It brings the knight out to c3.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "develops",
+   "center-control",
+   "threatens"
+  ],
+  "winPercentLost": 0.7746798008758731,
+  "betterMoveDisplay": null
+ },
+ {
+  "id": "opening-036",
+  "moveUci": "h7h5",
+  "moveDisplay": "h5",
+  "deterministicHeadline": "You played h5.",
+  "deterministicExplanation": "Your queen on d8 pins the pawn on d2 against the queen on d1.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pin",
+   "pawn-push"
+  ],
+  "winPercentLost": 0.5186098646312374,
+  "betterMoveDisplay": "Nc6"
+ },
+ {
+  "id": "opening-037",
+  "moveUci": "d2d3",
+  "moveDisplay": "d3",
+  "deterministicHeadline": "You played d3.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "EXCELLENT",
+  "motifs": [
+   "pawn-push",
+   "center-control",
+   "threatens"
+  ],
+  "winPercentLost": 1.4490981628344528,
+  "betterMoveDisplay": "Bg2"
+ },
+ {
+  "id": "opening-038",
+  "moveUci": "g2g3",
+  "moveDisplay": "g3",
+  "deterministicHeadline": "You played g3.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "EXCELLENT",
+  "motifs": [
+   "pawn-push"
+  ],
+  "winPercentLost": 2.113568005301296,
+  "betterMoveDisplay": "e4"
+ },
+ {
+  "id": "opening-039",
+  "moveUci": "f7f5",
+  "moveDisplay": "f5",
+  "deterministicHeadline": "You played f5.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pawn-push",
+   "center-control",
+   "threatens"
+  ],
+  "winPercentLost": 7.421117820280379,
+  "betterMoveDisplay": "Bf5"
+ },
+ {
+  "id": "opening-040",
+  "moveUci": "d2d3",
+  "moveDisplay": "d3",
+  "deterministicHeadline": "You played d3.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "EXCELLENT",
+  "motifs": [
+   "pawn-push",
+   "center-control"
+  ],
+  "winPercentLost": 1.712796607595628,
+  "betterMoveDisplay": null
+ },
+ {
+  "id": "opening-041",
+  "moveUci": "b2b4",
+  "moveDisplay": "b4",
+  "deterministicHeadline": "You played b4.",
+  "deterministicExplanation": "Your pawn on b4 is attacked and nothing defends it. c4 was stronger.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "INACCURACY",
+  "motifs": [
+   "hangs-piece",
+   "pawn-push"
+  ],
+  "winPercentLost": 7.43719279031982,
+  "betterMoveDisplay": "c4"
+ },
+ {
+  "id": "opening-042",
+  "moveUci": "e7e6",
+  "moveDisplay": "e6",
+  "deterministicHeadline": "You played e6.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pawn-push",
+   "center-control",
+   "defends"
+  ],
+  "winPercentLost": 3.6804044248550625,
+  "betterMoveDisplay": "e5"
+ },
+ {
+  "id": "opening-043",
+  "moveUci": "f7f5",
+  "moveDisplay": "f5",
+  "deterministicHeadline": "You played f5.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pawn-push",
+   "center-control"
+  ],
+  "winPercentLost": 3.3901227953167847,
+  "betterMoveDisplay": "e5"
+ },
+ {
+  "id": "opening-044",
+  "moveUci": "g8f6",
+  "moveDisplay": "Nf6",
+  "deterministicHeadline": "You played Nf6.",
+  "deterministicExplanation": "It brings the knight out to f6.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "develops",
+   "center-control"
+  ],
+  "winPercentLost": 0.0,
+  "betterMoveDisplay": "d5"
+ },
+ {
+  "id": "opening-045",
+  "moveUci": "g7g5",
+  "moveDisplay": "g5",
+  "deterministicHeadline": "You played g5.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pawn-push"
+  ],
+  "winPercentLost": 8.962083832411068,
+  "betterMoveDisplay": "d5"
+ },
+ {
+  "id": "opening-046",
+  "moveUci": "g7g6",
+  "moveDisplay": "g6",
+  "deterministicHeadline": "You played g6.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pawn-push",
+   "threatens"
+  ],
+  "winPercentLost": 0.9280559364591099,
+  "betterMoveDisplay": null
+ },
+ {
+  "id": "opening-047",
+  "moveUci": "e1g1",
+  "moveDisplay": "O-O",
+  "deterministicHeadline": "You played O-O.",
+  "deterministicExplanation": "It castles kingside, tucking the king to safety.",
+  "tags": [
+   "opening",
+   "king-safety"
+  ],
+  "moveClassName": "GOOD",
+  "motifs": [
+   "castle-kingside"
+  ],
+  "winPercentLost": 4.089099293636956,
+  "betterMoveDisplay": "d4"
+ },
+ {
+  "id": "opening-048",
+  "moveUci": "g1f3",
+  "moveDisplay": "Nf3",
+  "deterministicHeadline": "You played Nf3.",
+  "deterministicExplanation": "It brings the knight out to f3.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "GOOD",
+  "motifs": [
+   "develops",
+   "center-control",
+   "threatens"
+  ],
+  "winPercentLost": 3.4041206777451265,
+  "betterMoveDisplay": "c4"
+ },
+ {
+  "id": "opening-049",
+  "moveUci": "b2b4",
+  "moveDisplay": "b4",
+  "deterministicHeadline": "You played b4.",
+  "deterministicExplanation": "Your pawn on b4 is attacked and nothing defends it. d3 was much stronger.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "MISTAKE",
+  "motifs": [
+   "hangs-piece",
+   "pawn-push"
+  ],
+  "winPercentLost": 16.181235034929294,
+  "betterMoveDisplay": "d3"
+ },
+ {
+  "id": "opening-050",
+  "moveUci": "c7c5",
+  "moveDisplay": "c5",
+  "deterministicHeadline": "You played c5.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pawn-push",
+   "center-control"
+  ],
+  "winPercentLost": 3.956006087984342,
+  "betterMoveDisplay": "e5"
+ },
+ {
+  "id": "opening-051",
+  "moveUci": "f3h4",
+  "moveDisplay": "Nh4",
+  "deterministicHeadline": "You played Nh4.",
+  "deterministicExplanation": "It is a solid, positional move.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [],
+  "winPercentLost": 0.0,
+  "betterMoveDisplay": null
+ },
+ {
+  "id": "opening-052",
+  "moveUci": "c7c5",
+  "moveDisplay": "c5",
+  "deterministicHeadline": "You played c5.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pawn-push",
+   "center-control"
+  ],
+  "winPercentLost": 0.0,
+  "betterMoveDisplay": null
+ },
+ {
+  "id": "opening-053",
+  "moveUci": "c7c6",
+  "moveDisplay": "c6",
+  "deterministicHeadline": "You played c6.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pawn-push",
+   "center-control",
+   "defends"
+  ],
+  "winPercentLost": 3.312614600032191,
+  "betterMoveDisplay": "e5"
+ },
+ {
+  "id": "opening-054",
+  "moveUci": "g7g6",
+  "moveDisplay": "g6",
+  "deterministicHeadline": "You played g6.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pawn-push"
+  ],
+  "winPercentLost": -0.09197705588128713,
+  "betterMoveDisplay": "d5"
+ },
+ {
+  "id": "opening-055",
+  "moveUci": "h5h4",
+  "moveDisplay": "h4",
+  "deterministicHeadline": "You played h4.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pawn-push"
+  ],
+  "winPercentLost": 6.751624327373719,
+  "betterMoveDisplay": "c5"
+ },
+ {
+  "id": "opening-056",
+  "moveUci": "b2b3",
+  "moveDisplay": "b3",
+  "deterministicHeadline": "You played b3.",
+  "deterministicExplanation": "It drops your winning chances by 6%. Qa4+ was stronger.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "INACCURACY",
+  "motifs": [
+   "pin",
+   "pawn-push"
+  ],
+  "winPercentLost": 6.860356528108788,
+  "betterMoveDisplay": "Qa4+"
+ },
+ {
+  "id": "opening-057",
+  "moveUci": "h2h4",
+  "moveDisplay": "h4",
+  "deterministicHeadline": "You played h4.",
+  "deterministicExplanation": "It drops your winning chances by 6%. e4 was stronger.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "INACCURACY",
+  "motifs": [
+   "pawn-push"
+  ],
+  "winPercentLost": 6.434541208125623,
+  "betterMoveDisplay": "e4"
+ },
+ {
+  "id": "opening-058",
+  "moveUci": "h1h3",
+  "moveDisplay": "Rh3",
+  "deterministicHeadline": "You played Rh3.",
+  "deterministicExplanation": "It drops your winning chances by 21%. d4 was much stronger.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "MISTAKE",
+  "motifs": [],
+  "winPercentLost": 21.518688358446084,
+  "betterMoveDisplay": "d4"
+ },
+ {
+  "id": "opening-059",
+  "moveUci": "a7a5",
+  "moveDisplay": "a5",
+  "deterministicHeadline": "You played a5.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pawn-push"
+  ],
+  "winPercentLost": 6.250613718416524,
+  "betterMoveDisplay": "e5"
+ },
+ {
+  "id": "opening-060",
+  "moveUci": "b2b4",
+  "moveDisplay": "b4",
+  "deterministicHeadline": "You played b4.",
+  "deterministicExplanation": "Your pawn on b4 is attacked and nothing defends it. e4 was stronger.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "INACCURACY",
+  "motifs": [
+   "hangs-piece",
+   "pawn-push",
+   "threatens"
+  ],
+  "winPercentLost": 8.666298568661098,
+  "betterMoveDisplay": "e4"
+ },
+ {
+  "id": "opening-061",
+  "moveUci": "c2c3",
+  "moveDisplay": "c3",
+  "deterministicHeadline": "You played c3.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pawn-push",
+   "center-control",
+   "threatens"
+  ],
+  "winPercentLost": 0.45598370790843745,
+  "betterMoveDisplay": null
+ },
+ {
+  "id": "opening-062",
+  "moveUci": "c2c3",
+  "moveDisplay": "c3",
+  "deterministicHeadline": "You played c3.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "GOOD",
+  "motifs": [
+   "pawn-push",
+   "center-control",
+   "threatens"
+  ],
+  "winPercentLost": 3.0331045673265606,
+  "betterMoveDisplay": "Qxd4"
+ },
+ {
+  "id": "opening-063",
+  "moveUci": "e2e4",
+  "moveDisplay": "e4",
+  "deterministicHeadline": "You played e4.",
+  "deterministicExplanation": "Your pawn on e4 is attacked and nothing defends it.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "hangs-piece",
+   "pawn-push",
+   "center-control"
+  ],
+  "winPercentLost": 0.7320174991899862,
+  "betterMoveDisplay": "e3"
+ },
+ {
+  "id": "opening-064",
+  "moveUci": "g7g5",
+  "moveDisplay": "g5",
+  "deterministicHeadline": "You played g5.",
+  "deterministicExplanation": "Your pawn on g5 is attacked and nothing defends it.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "hangs-piece",
+   "pawn-push"
+  ],
+  "winPercentLost": 23.72330498707573,
+  "betterMoveDisplay": "e5"
+ },
+ {
+  "id": "opening-065",
+  "moveUci": "d2d3",
+  "moveDisplay": "d3",
+  "deterministicHeadline": "You played d3.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pawn-push",
+   "center-control",
+   "threatens"
+  ],
+  "winPercentLost": 0.46024700028843313,
+  "betterMoveDisplay": null
+ },
+ {
+  "id": "opening-066",
+  "moveUci": "h7h5",
+  "moveDisplay": "h5",
+  "deterministicHeadline": "You played h5.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pawn-push"
+  ],
+  "winPercentLost": 2.110222136413647,
+  "betterMoveDisplay": "d5"
+ },
+ {
+  "id": "opening-067",
+  "moveUci": "d2d3",
+  "moveDisplay": "d3",
+  "deterministicHeadline": "You played d3.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "GOOD",
+  "motifs": [
+   "pawn-push",
+   "center-control"
+  ],
+  "winPercentLost": 3.5862735550155804,
+  "betterMoveDisplay": "e4"
+ },
+ {
+  "id": "opening-068",
+  "moveUci": "g2g4",
+  "moveDisplay": "g4",
+  "deterministicHeadline": "You played g4.",
+  "deterministicExplanation": "It drops your winning chances by 8%. c4 was stronger.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "INACCURACY",
+  "motifs": [
+   "pawn-push"
+  ],
+  "winPercentLost": 8.938398323878346,
+  "betterMoveDisplay": "c4"
+ },
+ {
+  "id": "opening-069",
+  "moveUci": "e7e5",
+  "moveDisplay": "e5",
+  "deterministicHeadline": "You played e5.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pawn-push",
+   "center-control"
+  ],
+  "winPercentLost": -0.09204253654497307,
+  "betterMoveDisplay": "d5"
+ },
+ {
+  "id": "opening-070",
+  "moveUci": "g2g3",
+  "moveDisplay": "g3",
+  "deterministicHeadline": "You played g3.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "EXCELLENT",
+  "motifs": [
+   "pawn-push"
+  ],
+  "winPercentLost": 2.757485388420612,
+  "betterMoveDisplay": "e4"
+ },
+ {
+  "id": "opening-071",
+  "moveUci": "b2b4",
+  "moveDisplay": "b4",
+  "deterministicHeadline": "You played b4.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "GOOD",
+  "motifs": [
+   "pawn-push"
+  ],
+  "winPercentLost": 5.5174362020712735,
+  "betterMoveDisplay": "e4"
+ },
+ {
+  "id": "opening-072",
+  "moveUci": "d7d5",
+  "moveDisplay": "d5",
+  "deterministicHeadline": "You played d5.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pawn-push",
+   "center-control"
+  ],
+  "winPercentLost": 1.5623078275841493,
+  "betterMoveDisplay": "e5"
+ },
+ {
+  "id": "opening-073",
+  "moveUci": "g1f3",
+  "moveDisplay": "Nf3",
+  "deterministicHeadline": "You played Nf3.",
+  "deterministicExplanation": "It brings the knight out to f3.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "develops",
+   "center-control"
+  ],
+  "winPercentLost": -0.8277748441349999,
+  "betterMoveDisplay": null
+ },
+ {
+  "id": "opening-074",
+  "moveUci": "c8f5",
+  "moveDisplay": "Bf5",
+  "deterministicHeadline": "You played Bf5.",
+  "deterministicExplanation": "It brings the bishop out to f5.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "develops",
+   "center-control"
+  ],
+  "winPercentLost": 0.36802668359242574,
+  "betterMoveDisplay": "Nf6"
+ },
+ {
+  "id": "opening-075",
+  "moveUci": "c7c5",
+  "moveDisplay": "c5",
+  "deterministicHeadline": "You played c5.",
+  "deterministicExplanation": "Your pawn on c5 is attacked and nothing defends it.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "hangs-piece",
+   "pawn-push",
+   "center-control",
+   "threatens"
+  ],
+  "winPercentLost": 6.0679475451958425,
+  "betterMoveDisplay": "e5"
+ },
+ {
+  "id": "opening-076",
+  "moveUci": "b4b5",
+  "moveDisplay": "b5",
+  "deterministicHeadline": "You played b5.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pawn-push"
+  ],
+  "winPercentLost": 0.4599289211668989,
+  "betterMoveDisplay": null
+ },
+ {
+  "id": "opening-077",
+  "moveUci": "a2a3",
+  "moveDisplay": "a3",
+  "deterministicHeadline": "You played a3.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "EXCELLENT",
+  "motifs": [
+   "pawn-push",
+   "defends"
+  ],
+  "winPercentLost": 2.1992187029667534,
+  "betterMoveDisplay": "Bb2"
+ },
+ {
+  "id": "opening-078",
+  "moveUci": "d7d6",
+  "moveDisplay": "d6",
+  "deterministicHeadline": "You played d6.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pawn-push",
+   "center-control",
+   "defends"
+  ],
+  "winPercentLost": 1.564723133917802,
+  "betterMoveDisplay": "f6"
+ },
+ {
+  "id": "opening-079",
+  "moveUci": "f7f5",
+  "moveDisplay": "f5",
+  "deterministicHeadline": "You played f5.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pawn-push",
+   "center-control"
+  ],
+  "winPercentLost": 3.863618085835803,
+  "betterMoveDisplay": "e5"
+ },
+ {
+  "id": "opening-080",
+  "moveUci": "d8d6",
+  "moveDisplay": "Qd6",
+  "deterministicHeadline": "You played Qd6.",
+  "deterministicExplanation": "Your queen covers d5 and e5.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "center-control",
+   "threatens"
+  ],
+  "winPercentLost": 1.2884426964732825,
+  "betterMoveDisplay": "Nf6"
+ },
+ {
+  "id": "opening-081",
+  "moveUci": "b8c6",
+  "moveDisplay": "Nc6",
+  "deterministicHeadline": "You played Nc6.",
+  "deterministicExplanation": "It brings the knight out to c6.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "develops",
+   "center-control",
+   "threatens"
+  ],
+  "winPercentLost": 4.965643345673364,
+  "betterMoveDisplay": "e5"
+ },
+ {
+  "id": "opening-082",
+  "moveUci": "g8h6",
+  "moveDisplay": "Nh6",
+  "deterministicHeadline": "You played Nh6.",
+  "deterministicExplanation": "It brings the knight out to h6.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "develops"
+  ],
+  "winPercentLost": 4.4144131211136965,
+  "betterMoveDisplay": "e5"
+ },
+ {
+  "id": "opening-083",
+  "moveUci": "g7g6",
+  "moveDisplay": "g6",
+  "deterministicHeadline": "You played g6.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pawn-push"
+  ],
+  "winPercentLost": 2.024695695646251,
+  "betterMoveDisplay": "d5"
+ },
+ {
+  "id": "opening-084",
+  "moveUci": "e2e4",
+  "moveDisplay": "e4",
+  "deterministicHeadline": "You played e4.",
+  "deterministicExplanation": "Your bishop on b2 pins the knight on f6 against the rook on h8.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "EXCELLENT",
+  "motifs": [
+   "pin",
+   "hangs-piece",
+   "pawn-push",
+   "center-control"
+  ],
+  "winPercentLost": 2.7587553892504104,
+  "betterMoveDisplay": "e3"
+ },
+ {
+  "id": "opening-085",
+  "moveUci": "d2d4",
+  "moveDisplay": "d4",
+  "deterministicHeadline": "You played d4.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "king-safety"
+  ],
+  "moveClassName": "EXCELLENT",
+  "motifs": [
+   "pawn-push",
+   "center-control"
+  ],
+  "winPercentLost": 2.0248397531038833,
+  "betterMoveDisplay": "a3"
+ },
+ {
+  "id": "opening-086",
+  "moveUci": "a2a4",
+  "moveDisplay": "a4",
+  "deterministicHeadline": "You played a4.",
+  "deterministicExplanation": "Your bishop on b2 pins the pawn on g7 against the rook on h8.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "EXCELLENT",
+  "motifs": [
+   "pin",
+   "pawn-push"
+  ],
+  "winPercentLost": 1.1038456852227299,
+  "betterMoveDisplay": "e3"
+ },
+ {
+  "id": "opening-087",
+  "moveUci": "c7c6",
+  "moveDisplay": "c6",
+  "deterministicHeadline": "You played c6.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pawn-push",
+   "center-control"
+  ],
+  "winPercentLost": 1.1957666642467615,
+  "betterMoveDisplay": "e5"
+ },
+ {
+  "id": "opening-088",
+  "moveUci": "b4b5",
+  "moveDisplay": "b5",
+  "deterministicHeadline": "You played b5.",
+  "deterministicExplanation": "Your bishop on b2 pins the pawn on g7 against the rook on h8.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pin",
+   "hangs-piece",
+   "pawn-push"
+  ],
+  "winPercentLost": -0.6441143665211868,
+  "betterMoveDisplay": null
+ },
+ {
+  "id": "opening-089",
+  "moveUci": "b7b6",
+  "moveDisplay": "b6",
+  "deterministicHeadline": "You played b6.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pawn-push"
+  ],
+  "winPercentLost": 1.748796353081012,
+  "betterMoveDisplay": "d5"
+ },
+ {
+  "id": "opening-090",
+  "moveUci": "a7a6",
+  "moveDisplay": "a6",
+  "deterministicHeadline": "You played a6.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pawn-push",
+   "threatens"
+  ],
+  "winPercentLost": -0.09203879311867524,
+  "betterMoveDisplay": "d5"
+ },
+ {
+  "id": "opening-091",
+  "moveUci": "b2a1",
+  "moveDisplay": "Bxa1",
+  "deterministicHeadline": "You played Bxa1.",
+  "deterministicExplanation": "It wins the rook on a1.",
+  "tags": [
+   "opening",
+   "pawn-tension"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "material-swing",
+   "capture",
+   "center-control"
+  ],
+  "winPercentLost": 0.45992892116689177,
+  "betterMoveDisplay": null
+ },
+ {
+  "id": "opening-092",
+  "moveUci": "e2e3",
+  "moveDisplay": "e3",
+  "deterministicHeadline": "You played e3.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pawn-push",
+   "center-control"
+  ],
+  "winPercentLost": -0.460225161957311,
+  "betterMoveDisplay": null
+ },
+ {
+  "id": "opening-093",
+  "moveUci": "e2e4",
+  "moveDisplay": "e4",
+  "deterministicHeadline": "You played e4.",
+  "deterministicExplanation": "Your bishop on b2 pins the pawn on g7 against the rook on h8.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pin",
+   "discovered-attack",
+   "pawn-push",
+   "center-control"
+  ],
+  "winPercentLost": 0.09193343660770381,
+  "betterMoveDisplay": "a3"
+ },
+ {
+  "id": "opening-094",
+  "moveUci": "b7b5",
+  "moveDisplay": "b5",
+  "deterministicHeadline": "You played b5.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pawn-push"
+  ],
+  "winPercentLost": 5.517510778500821,
+  "betterMoveDisplay": "e5"
+ },
+ {
+  "id": "opening-095",
+  "moveUci": "e2e4",
+  "moveDisplay": "e4",
+  "deterministicHeadline": "You played e4.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "GOOD",
+  "motifs": [
+   "pawn-push",
+   "center-control"
+  ],
+  "winPercentLost": 3.472689510114904,
+  "betterMoveDisplay": "a3"
+ },
+ {
+  "id": "opening-096",
+  "moveUci": "c7c5",
+  "moveDisplay": "c5",
+  "deterministicHeadline": "You played c5.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "BEST",
+  "motifs": [
+   "pawn-push",
+   "center-control",
+   "threatens"
+  ],
+  "winPercentLost": 4.415607880836141,
+  "betterMoveDisplay": "f6"
+ },
+ {
+  "id": "opening-097",
+  "moveUci": "c2c3",
+  "moveDisplay": "c3",
+  "deterministicHeadline": "You played c3.",
+  "deterministicExplanation": "It gains space and opens lines.",
+  "tags": [
+   "opening",
+   "center-control"
+  ],
+  "moveClassName": "EXCELLENT",
+  "motifs": [
+   "pawn-push",
+   "center-control"
+  ],
+  "winPercentLost": 1.3778875705666636,
+  "betterMoveDisplay": "e4"
+ },
+ {
+  "id": "opening-098",
+  "moveUci": "b1a3",
+  "moveDisplay": "Na3",
+  "deterministicHeadline": "You played Na3.",
+  "deterministicExplanation": "It drops your winning chances by 8%. d4 was stronger.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "INACCURACY",
+  "motifs": [
+   "develops"
+  ],
+  "winPercentLost": 8.892817153698473,
+  "betterMoveDisplay": "d4"
+ },
+ {
+  "id": "opening-099",
+  "moveUci": "a1b1",
+  "moveDisplay": "Rb1",
+  "deterministicHeadline": "You played Rb1.",
+  "deterministicExplanation": "It drops your winning chances by 3%.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "GOOD",
+  "motifs": [],
+  "winPercentLost": 3.5856051643684808,
+  "betterMoveDisplay": "c4"
+ },
+ {
+  "id": "opening-100",
+  "moveUci": "g2g4",
+  "moveDisplay": "g4",
+  "deterministicHeadline": "You played g4.",
+  "deterministicExplanation": "It drops your winning chances by 12%. e4 was much stronger.",
+  "tags": [
+   "opening",
+   "develops"
+  ],
+  "moveClassName": "MISTAKE",
+  "motifs": [
+   "pawn-push"
+  ],
+  "winPercentLost": 12.517634367958685,
+  "betterMoveDisplay": "e4"
+ }
+]

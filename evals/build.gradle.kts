@@ -4,7 +4,8 @@ plugins {
     application
 }
 
-val ktorVersion = "3.4.3"
+// The catalog's Ktor, so this harness boots :server on the same release it ships with.
+val ktorVersion = libs.versions.ktor.get()
 
 dependencies {
     implementation(project(":coachapi"))
@@ -19,15 +20,9 @@ dependencies {
     implementation("io.ktor:ktor-serialization-kotlinx-json-jvm:$ktorVersion")
 
     testImplementation(kotlin("test-junit5"))
-    testImplementation("org.junit.jupiter:junit-jupiter:5.13.4")
-
-    // Same Apache HttpComponents constraint as :server, and for the same reason — see the long
-    // comment there. It has to be repeated because constraints are per-configuration and this
-    // module takes `ktor-server-test-host-jvm` as `implementation` (the harness boots the server
-    // in-process from main, not from a test), so :server's test-scoped constraint doesn't reach it.
-    constraints {
-        implementation("org.apache.httpcomponents.client5:httpclient5:5.6.4")
-    }
+    testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
+    // No httpclient5 constraint any more: it was here for the same reason as :server's, and Ktor
+    // 3.6.2's ktor-client-apache5 requires the patched 5.6.5 itself (see server/build.gradle.kts).
 }
 
 kotlin {
@@ -52,12 +47,14 @@ tasks.named<JavaExec>("run") {
         "COACH_LLM_API_KEY",
         "COACH_LLM_API_URL",
         "COACH_LLM_MODEL",
+        "COACH_LLM_REASONING_EFFORT",
         "COACH_LLM_INPUT_USD_PER_MILLION",
         "COACH_LLM_OUTPUT_USD_PER_MILLION",
         "COACH_LLM_MAX_USD_CENTS",
         "COACH_LLM_MAX_OUTPUT_TOKENS",
         "COACH_LLM_TIMEOUT_MS",
         "COACH_DEPLOYED_URL",
+        "EVAL_DEPLOYED_INTERVAL_MS",
         "EVAL_CALIBRATION",
         "EVAL_PROVIDER_CONCURRENCY",
     ).forEach { name ->
@@ -90,5 +87,56 @@ tasks.register<JavaExec>("scoreDeviceRun") {
             "rules-qa" -> listOf(file, "--rules-qa")
             else -> error("Unknown device benchmark surface: $surface")
         }
+    }
+}
+
+/**
+ * Layer 4 blind audit, reviewed by Claude: a blinded A/B sheet of model text against the deterministic baseline the
+ * product would otherwise show, plus a rubric and the unblinding key, from a recorded run.
+ *
+ *     ./gradlew :evals:exportAuditPack -Pfile=../build/bench/results.jsonl [-Psurface=coach|summary|rules-qa|pairs] [-Pn=100] [-PoutDir=build/audit] [-Pseed=…]
+ *
+ * `-Psurface=pairs` reads a generic pairs JSONL, which `:evals:run` writes to
+ * `build/audit-input/local-llm-compose-pairs.jsonl` (LlmComposer vs TemplateComposer) when a provider
+ * key is set. No default file: exporting the test fixture by accident would look like a real pack.
+ */
+tasks.register<JavaExec>("exportAuditPack") {
+    group = "verification"
+    description = "Export a blind pairwise preference + semantic-audit pack (-Pfile=..., [-Psurface=coach], [-Pn=100], [-PoutDir=build/audit])."
+    mainClass.set("com.example.evals.AuditHarnessKt")
+    classpath = sourceSets["main"].runtimeClasspath
+    argumentProviders.add {
+        val file = providers.gradleProperty("file").orNull
+            ?: error("exportAuditPack needs -Pfile=<results.jsonl> (paths resolve against evals/)")
+        listOf(
+            "export",
+            file,
+            providers.gradleProperty("surface").getOrElse("coach"),
+            providers.gradleProperty("n").getOrElse("100"),
+            providers.gradleProperty("outDir").getOrElse("build/audit"),
+            providers.gradleProperty("seed").getOrElse(""),
+        )
+    }
+}
+
+/**
+ * Unblinds a filled-in audit sheet and checks the ship bar; fails the build unless it is PASS
+ * (`-Pgate=false` to only print). `-Precord=true` appends the result to `audits/history.jsonl`
+ * (`-Phistory=…` for another file), the record periodic audits are compared against.
+ */
+tasks.register<JavaExec>("scoreAudit") {
+    group = "verification"
+    description = "Unblind and score a completed Layer 4 audit (-Preview=..., -Pkey=..., [-Pgate=true], [-Precord=true])."
+    mainClass.set("com.example.evals.AuditHarnessKt")
+    classpath = sourceSets["main"].runtimeClasspath
+    argumentProviders.add {
+        val record = providers.gradleProperty("record").getOrElse("false").toBoolean()
+        listOf(
+            "score",
+            providers.gradleProperty("review").getOrElse("build/audit/audit-review.jsonl"),
+            providers.gradleProperty("key").getOrElse("build/audit/audit-key.json"),
+            providers.gradleProperty("gate").getOrElse("true"),
+            providers.gradleProperty("history").orNull ?: if (record) "audits/history.jsonl" else "",
+        )
     }
 }

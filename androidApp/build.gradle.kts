@@ -1,7 +1,10 @@
 @file:Suppress("UnstableApiUsage")
 
+import com.android.build.api.artifact.SingleArtifact
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.w3c.dom.Element
 import java.util.Properties
+import javax.xml.parsers.DocumentBuilderFactory
 
 plugins {
     alias(libs.plugins.androidApplication)
@@ -16,7 +19,8 @@ val sharedComposeAssetsDir = project(":app").layout.buildDirectory
 
 val goldenBenchAssetsDir = layout.buildDirectory.dir("generated/benchAssets").get().asFile
 
-// Codemagic injects the Play upload key. Local release builds can use
+// Release CI injects the Play upload key through the CM_* variables (Codemagic's names, kept for
+// .github/workflows/android-play-internal.yml). Local release builds can use
 // ~/key.properties or fall back to the debug key for local installs.
 val uploadKeyProperties = Properties().apply {
     val f = File(System.getProperty("user.home"), "key.properties")
@@ -29,7 +33,7 @@ val uploadKeyProperties = Properties().apply {
     if (signingVariables.values.any { providers.environmentVariable(it).isPresent }) {
         signingVariables.forEach { (property, variable) ->
             val value = providers.environmentVariable(variable).orNull
-            require(!value.isNullOrBlank()) { "$variable is required for Codemagic signing" }
+            require(!value.isNullOrBlank()) { "$variable is required for upload-key signing" }
             setProperty(property, value)
         }
     } else if (f.exists()) {
@@ -40,11 +44,13 @@ val uploadKeyProperties = Properties().apply {
 android {
     namespace = "com.example.myapplication.app"
     compileSdk = 37
+    // 37.2, not 37: compose ui-test-junit4-android 1.13.0 declares minCompileMinorSdk=1.
+    compileSdkMinor = 2
 
     defaultConfig {
         applicationId = "io.github.ber4444.chess"
         minSdk = 26
-        targetSdk = 36
+        targetSdk = 37
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = providers.gradleProperty("versionCode").map { it.toInt() }.getOrElse(1)
         versionName = "1.0"
@@ -105,8 +111,8 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
     }
 
     packaging {
@@ -153,6 +159,67 @@ tasks.configureEach {
     }
 }
 
+// LiteRT 2.4.1 (Maia-3's runtime) once put a dataSync foreground service and four install-time
+// permissions into the APK, and Play then asks for a foreground-service declaration that this app
+// has no use case for. app/build.gradle.kts and src/main/AndroidManifest.xml keep them out; this
+// fails `assemble`/`bundle` (and `check`) if a dependency bump brings any of them back.
+abstract class VerifyMergedManifestTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val mergedManifest: RegularFileProperty
+
+    @get:Input
+    abstract val forbiddenPermissions: ListProperty<String>
+
+    @get:OutputFile
+    abstract val report: RegularFileProperty
+
+    @TaskAction
+    fun verify() {
+        val android = "http://schemas.android.com/apk/res/android"
+        val document = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+            .newDocumentBuilder().parse(mergedManifest.get().asFile)
+        fun elements(tag: String) = document.getElementsByTagName(tag).let { nodes ->
+            (0 until nodes.length).map { nodes.item(it) as Element }
+        }
+        val forbidden = forbiddenPermissions.get().toSet()
+        val problems = elements("uses-permission").map { it.getAttributeNS(android, "name") }
+            .filter { it in forbidden }
+            .map { "uses-permission $it" } +
+            elements("service").filter { it.hasAttributeNS(android, "foregroundServiceType") }
+                .map { "service ${it.getAttributeNS(android, "name")} (foregroundServiceType=${it.getAttributeNS(android, "foregroundServiceType")})" }
+        check(problems.isEmpty()) {
+            "The merged manifest ${mergedManifest.get().asFile} declares what this app must not ship " +
+                "(see docs/store/google-play-listing.md, Permissions and foreground service):\n" +
+                problems.joinToString("\n") { "  $it" } +
+                "\nFind the library in build/outputs/logs/manifest-merger-*-report.txt, then exclude it or " +
+                "add tools:node=\"remove\" in androidApp/src/main/AndroidManifest.xml."
+        }
+        report.get().asFile.writeText("ok\n")
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val suffix = variant.name.replaceFirstChar { it.uppercase() }
+        val verify = tasks.register<VerifyMergedManifestTask>("verify${suffix}MergedManifest") {
+            mergedManifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
+            forbiddenPermissions.set(
+                listOf(
+                    "android.permission.FOREGROUND_SERVICE",
+                    "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+                    "android.permission.WAKE_LOCK",
+                    "android.permission.RECEIVE_BOOT_COMPLETED",
+                )
+            )
+            report.set(layout.buildDirectory.file("intermediates/verifyMergedManifest/${variant.name}/ok.txt"))
+        }
+        tasks.configureEach {
+            if (name == "assemble$suffix" || name == "bundle$suffix" || name == "check") dependsOn(verify)
+        }
+    }
+}
+
 dependencies {
     implementation(project(":app"))
     implementation(libs.androidx.core.ktx)
@@ -170,8 +237,8 @@ dependencies {
 
 configurations.all {
     resolutionStrategy {
-        force("androidx.concurrent:concurrent-futures:1.2.0")
-        force("androidx.concurrent:concurrent-futures-ktx:1.2.0")
+        force("androidx.concurrent:concurrent-futures:1.3.0")
+        force("androidx.concurrent:concurrent-futures-ktx:1.3.0")
         force("com.google.errorprone:error_prone_annotations:2.30.0")
         force("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
         force("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")

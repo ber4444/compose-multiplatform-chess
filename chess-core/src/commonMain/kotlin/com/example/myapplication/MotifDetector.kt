@@ -142,43 +142,15 @@ object MotifDetector {
         }
         if (discoveredAttack) motifs.add(DISCOVERED_ATTACK)
 
-        // 3. Pin & 4. Skewer
-        // A true implementation involves casting rays and seeing if exactly one enemy piece blocks
-        // an attack on a more valuable piece. We'll do a simplified raycast.
-        var pinFound = false
-        var skewerFound = false
-
-        for (i in allyPiecesAfter.indices) {
-            val attacker = allyPiecesAfter[i]
-            val attackerPos = allyPositionsAfter[i]
-            if (attacker !is Bishop && attacker !is Rook && attacker !is Queen) continue
-
-            val directions = getRayDirections(attacker)
-            for (dir in directions) {
-                val ray = castRay(attackerPos, dir, enemyPositionsAfter, allyPositionsAfter)
-                // A ray contains pieces hit in order.
-                // We care about rays that hit exactly 2 enemy pieces and 0 ally pieces.
-                val enemyHits = ray.filter { it in enemyPositionsAfter }
-                val allyHits = ray.filter { it in allyPositionsAfter }
-                
-                if (enemyHits.size >= 2 && allyHits.isEmpty()) {
-                    val firstEnemyIdx = enemyPositionsAfter.indexOf(enemyHits[0])
-                    val secondEnemyIdx = enemyPositionsAfter.indexOf(enemyHits[1])
-                    if (firstEnemyIdx != -1 && secondEnemyIdx != -1) {
-                        val firstEnemy = enemyPiecesAfter[firstEnemyIdx]
-                        val secondEnemy = enemyPiecesAfter[secondEnemyIdx]
-                        
-                        if (isPin(firstEnemy, secondEnemy)) {
-                            pinFound = true
-                        } else if (isSkewer(firstEnemy, secondEnemy)) {
-                            skewerFound = true
-                        }
-                    }
-                }
-            }
-        }
-        if (pinFound) motifs.add(PIN)
-        if (skewerFound) motifs.add(SKEWER)
+        // 3. Pin & 4. Skewer — only lines this move created. A line already on the board before the
+        // move is not something the move did: a pawn push next to a standing Bb2-g7-h8 pin was
+        // explained as "Your bishop on b2 pins the pawn on g7 against the rook on h8.", and the
+        // model, told the move had a pin, said the move made it (#222). A line counts as created
+        // when it differs from every line before the move: the moved piece is the attacker, the move
+        // opened the line, or it changed what stands on it.
+        val newLines = createdLines(stateBefore, stateAfter, movingSide)
+        if (newLines.any { it.motif == PIN }) motifs.add(PIN)
+        if (newLines.any { it.motif == SKEWER }) motifs.add(SKEWER)
 
         motifs += positionalMotifs(
             stateBefore = stateBefore,
@@ -263,9 +235,10 @@ object MotifDetector {
                     "on ${UciMoveConverter.positionToUciSquare(square)} if it stays there."
             }
         }
+        val created = if (PIN in motifs || SKEWER in motifs) createdLines(stateBefore, stateAfter, movingSide) else emptyList()
         for (motif in listOf(PIN, SKEWER)) {
             if (motif !in motifs) continue
-            lineDetail(motif, allyPieces, allyPositions, enemyPieces, enemyPositions)?.let { details[motif] = it }
+            created.firstOrNull { it.motif == motif }?.let { details[motif] = it.sentence() }
         }
         if (HANGS_PIECE in motifs) {
             details[HANGS_PIECE] = "Your $movedName on $at is attacked and nothing defends it."
@@ -325,14 +298,45 @@ object MotifDetector {
         }
     }
 
-    /** Names both ends of a pin or skewer, which the ray scan above already had to identify. */
-    private fun lineDetail(
-        motif: String,
-        allyPieces: List<Piece>,
-        allyPositions: List<Pair<Int, Int>>,
-        enemyPieces: List<Piece>,
-        enemyPositions: List<Pair<Int, Int>>,
-    ): String? {
+    /** A pin or skewer: [attacker] on one end of a line, [front] and [back] the enemy pieces on it. */
+    private data class Line(
+        val motif: String,
+        val attackerAt: Pair<Int, Int>,
+        val attacker: Piece,
+        val frontAt: Pair<Int, Int>,
+        val front: Piece,
+        val backAt: Pair<Int, Int>,
+        val back: Piece,
+    ) {
+        /** Identity on the board. Pieces are left out: their classes carry no value equality. */
+        val key get() = listOf(motif, attackerAt, frontAt, backAt)
+
+        fun sentence(): String {
+            val verb = if (motif == PIN) "pins" else "skewers"
+            return "Your ${attacker.name.lowercase()} on ${UciMoveConverter.positionToUciSquare(attackerAt)} $verb the " +
+                "${front.name.lowercase()} on ${UciMoveConverter.positionToUciSquare(frontAt)} against the " +
+                "${back.name.lowercase()} on ${UciMoveConverter.positionToUciSquare(backAt)}."
+        }
+    }
+
+    /** Pins and skewers on the board after the move that were not there before it, in scan order. */
+    private fun createdLines(stateBefore: GameUiState, stateAfter: GameUiState, movingSide: Set): List<Line> {
+        val before = lines(stateBefore, movingSide).map { it.key }.toSet()
+        return lines(stateAfter, movingSide).filter { it.key !in before }
+    }
+
+    /**
+     * Every pin and skewer [side]'s bishops, rooks and queens hold in [state]: a ray that meets two
+     * enemy pieces before any friendly one. The detection and the sentence both read this, so the
+     * coach cannot narrate a line the detector refused to call a pin.
+     */
+    private fun lines(state: GameUiState, side: Set): List<Line> {
+        val white = side == Set.WHITE
+        val allyPieces = if (white) state.piecesWhite else state.piecesBlack
+        val allyPositions = if (white) state.positionsWhite else state.positionsBlack
+        val enemyPieces = if (white) state.piecesBlack else state.piecesWhite
+        val enemyPositions = if (white) state.positionsBlack else state.positionsWhite
+        val found = mutableListOf<Line>()
         for (i in allyPieces.indices) {
             val attacker = allyPieces[i]
             if (attacker !is Bishop && attacker !is Rook && attacker !is Queen) continue
@@ -342,19 +346,15 @@ object MotifDetector {
                 if (enemyHits.size < 2 || ray.any { it in allyPositions }) continue
                 val front = enemyPieces[enemyPositions.indexOf(enemyHits[0])]
                 val back = enemyPieces[enemyPositions.indexOf(enemyHits[1])]
-                // Same predicates as the detection above, or this would narrate a line the
-                // detector already refused to call a pin.
-                val matches = if (motif == PIN) isPin(front, back) else isSkewer(front, back)
-                if (!matches) continue
-                val attackerAt = UciMoveConverter.positionToUciSquare(allyPositions[i])
-                val frontAt = UciMoveConverter.positionToUciSquare(enemyHits[0])
-                val backAt = UciMoveConverter.positionToUciSquare(enemyHits[1])
-                val verb = if (motif == PIN) "pins" else "skewers"
-                return "Your ${attacker.name.lowercase()} on $attackerAt $verb the " +
-                    "${front.name.lowercase()} on $frontAt against the ${back.name.lowercase()} on $backAt."
+                val motif = when {
+                    isPin(front, back) -> PIN
+                    isSkewer(front, back) -> SKEWER
+                    else -> continue
+                }
+                found += Line(motif, allyPositions[i], attacker, enemyHits[0], front, enemyHits[1], back)
             }
         }
-        return null
+        return found
     }
 
     /**

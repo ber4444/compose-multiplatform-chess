@@ -12,7 +12,10 @@ settings:
 packages:
   ChessKitEngine:
     url: https://github.com/chesskit-app/chesskit-engine
-    exactVersion: 0.6.0   # 0.7.0 needs swift-tools 6.2 (Xcode 26+); bump deliberately
+    # 0.7.0 needs swift-tools 6.2, i.e. Xcode 26+ (CI builds with Xcode 27). Same bundled Stockfish
+    # sources as 0.6.0, so the two NNUE files in Resources still match. Behaviour change: start()
+    # with no coreCount now uses one core fewer than the device has (minimum 1).
+    exactVersion: 0.7.0
 targets:
   iosApp:
     type: application
@@ -36,10 +39,12 @@ targets:
         # HTTPS through the system TLS stack only, which is export-exempt. Without this key every
         # TestFlight upload sits in "Missing Compliance" until someone answers the prompt in ASC.
         ITSAppUsesNonExemptEncryption: false
+        # iPhone runs in landscape only: a square board in portrait leaves most of the screen empty,
+        # so the game screen puts its buttons in side rails (GameScreen.usesSideControls). iPad
+        # keeps every orientation; the layout follows the window's shape there.
         UISupportedInterfaceOrientations:
-          - UIInterfaceOrientationPortrait
-          - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+          - UIInterfaceOrientationLandscapeLeft
         UISupportedInterfaceOrientations~ipad:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationPortraitUpsideDown

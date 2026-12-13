@@ -1,0 +1,1369 @@
+{
+    "surface": "move-coach",
+    "source": "../build/pr241/audit-input/combined-pairs.jsonl",
+    "seed": 241224,
+    "eligible": 170,
+    "excluded": 0,
+    "entries": [
+        {
+            "auditId": "audit-001",
+            "caseId": "opening-044",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-002",
+            "caseId": "opening-069",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-003",
+            "caseId": "opening-038",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-004",
+            "caseId": "opening-094",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-005",
+            "caseId": "opening-030",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-006",
+            "caseId": "opening-073",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-007",
+            "caseId": "opening-074",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-008",
+            "caseId": "opening-017",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-009",
+            "caseId": "opening-075",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-010",
+            "caseId": "opening-044",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-011",
+            "caseId": "opening-059",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-012",
+            "caseId": "opening-003",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-013",
+            "caseId": "opening-035",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-014",
+            "caseId": "opening-004",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-015",
+            "caseId": "opening-038",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-016",
+            "caseId": "opening-081",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-017",
+            "caseId": "opening-093",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-018",
+            "caseId": "opening-054",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-019",
+            "caseId": "opening-025",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-020",
+            "caseId": "opening-022",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-021",
+            "caseId": "opening-019",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-022",
+            "caseId": "opening-062",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-023",
+            "caseId": "opening-100",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-024",
+            "caseId": "opening-051",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-025",
+            "caseId": "opening-028",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-026",
+            "caseId": "opening-022",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-027",
+            "caseId": "opening-064",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-028",
+            "caseId": "opening-012",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-029",
+            "caseId": "opening-091",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-030",
+            "caseId": "opening-031",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-031",
+            "caseId": "opening-023",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-032",
+            "caseId": "opening-046",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-033",
+            "caseId": "opening-080",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-034",
+            "caseId": "opening-001",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-035",
+            "caseId": "opening-075",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-036",
+            "caseId": "opening-021",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-037",
+            "caseId": "opening-013",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-038",
+            "caseId": "opening-087",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-039",
+            "caseId": "opening-055",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-040",
+            "caseId": "opening-069",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-041",
+            "caseId": "opening-035",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-042",
+            "caseId": "opening-026",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-043",
+            "caseId": "opening-048",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-044",
+            "caseId": "opening-050",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-045",
+            "caseId": "opening-070",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-046",
+            "caseId": "opening-032",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-047",
+            "caseId": "opening-042",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-048",
+            "caseId": "opening-031",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-049",
+            "caseId": "opening-031",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-050",
+            "caseId": "opening-041",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-051",
+            "caseId": "opening-008",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-052",
+            "caseId": "opening-098",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-053",
+            "caseId": "opening-041",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-054",
+            "caseId": "opening-076",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-055",
+            "caseId": "opening-061",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-056",
+            "caseId": "opening-008",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-057",
+            "caseId": "opening-065",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-058",
+            "caseId": "opening-014",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-059",
+            "caseId": "opening-073",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-060",
+            "caseId": "opening-020",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-061",
+            "caseId": "opening-090",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-062",
+            "caseId": "opening-097",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-063",
+            "caseId": "opening-071",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-064",
+            "caseId": "opening-088",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-065",
+            "caseId": "opening-028",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-066",
+            "caseId": "opening-075",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-067",
+            "caseId": "opening-022",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-068",
+            "caseId": "opening-046",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-069",
+            "caseId": "opening-097",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-070",
+            "caseId": "opening-057",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-071",
+            "caseId": "opening-087",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-072",
+            "caseId": "opening-014",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-073",
+            "caseId": "opening-015",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-074",
+            "caseId": "opening-034",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-075",
+            "caseId": "opening-063",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-076",
+            "caseId": "opening-071",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-077",
+            "caseId": "opening-053",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-078",
+            "caseId": "opening-091",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-079",
+            "caseId": "opening-029",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-080",
+            "caseId": "opening-074",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-081",
+            "caseId": "opening-039",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-082",
+            "caseId": "opening-003",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-083",
+            "caseId": "opening-096",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-084",
+            "caseId": "opening-060",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-085",
+            "caseId": "opening-074",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-086",
+            "caseId": "opening-005",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-087",
+            "caseId": "opening-004",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-088",
+            "caseId": "opening-046",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-089",
+            "caseId": "opening-026",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-090",
+            "caseId": "opening-008",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-091",
+            "caseId": "opening-052",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-092",
+            "caseId": "opening-060",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-093",
+            "caseId": "opening-068",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-094",
+            "caseId": "opening-054",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-095",
+            "caseId": "opening-040",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-096",
+            "caseId": "opening-076",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-097",
+            "caseId": "opening-092",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-098",
+            "caseId": "opening-044",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-099",
+            "caseId": "opening-090",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-100",
+            "caseId": "opening-064",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-101",
+            "caseId": "opening-092",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-102",
+            "caseId": "opening-032",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-103",
+            "caseId": "opening-030",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-104",
+            "caseId": "opening-014",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-105",
+            "caseId": "opening-070",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-106",
+            "caseId": "opening-051",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-107",
+            "caseId": "opening-004",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-108",
+            "caseId": "opening-056",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-109",
+            "caseId": "opening-065",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-110",
+            "caseId": "opening-007",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-111",
+            "caseId": "opening-092",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-112",
+            "caseId": "opening-084",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-113",
+            "caseId": "opening-049",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-114",
+            "caseId": "opening-033",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-115",
+            "caseId": "opening-040",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-116",
+            "caseId": "opening-058",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-117",
+            "caseId": "opening-030",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-118",
+            "caseId": "opening-099",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-119",
+            "caseId": "opening-047",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-120",
+            "caseId": "opening-049",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-121",
+            "caseId": "opening-077",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-122",
+            "caseId": "opening-029",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-123",
+            "caseId": "opening-073",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-124",
+            "caseId": "opening-097",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-125",
+            "caseId": "opening-043",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-126",
+            "caseId": "opening-026",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-127",
+            "caseId": "opening-061",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-128",
+            "caseId": "opening-024",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-129",
+            "caseId": "opening-033",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-130",
+            "caseId": "opening-064",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-131",
+            "caseId": "opening-093",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-132",
+            "caseId": "opening-088",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-133",
+            "caseId": "opening-042",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-134",
+            "caseId": "opening-051",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-135",
+            "caseId": "opening-038",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-136",
+            "caseId": "opening-079",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-137",
+            "caseId": "opening-065",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-138",
+            "caseId": "opening-069",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-139",
+            "caseId": "opening-091",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-140",
+            "caseId": "opening-003",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-141",
+            "caseId": "opening-052",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-142",
+            "caseId": "opening-095",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-143",
+            "caseId": "opening-025",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-144",
+            "caseId": "opening-033",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-145",
+            "caseId": "opening-060",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-146",
+            "caseId": "opening-093",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-147",
+            "caseId": "opening-061",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-148",
+            "caseId": "opening-088",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-149",
+            "caseId": "opening-023",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-150",
+            "caseId": "opening-083",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-151",
+            "caseId": "opening-024",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-152",
+            "caseId": "opening-082",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-153",
+            "caseId": "opening-063",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-154",
+            "caseId": "opening-076",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-155",
+            "caseId": "opening-040",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-156",
+            "caseId": "opening-084",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-157",
+            "caseId": "opening-047",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-158",
+            "caseId": "opening-045",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-159",
+            "caseId": "opening-016",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-160",
+            "caseId": "opening-090",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-161",
+            "caseId": "opening-024",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-162",
+            "caseId": "opening-018",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-163",
+            "caseId": "opening-052",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-164",
+            "caseId": "opening-011",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-165",
+            "caseId": "opening-063",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-166",
+            "caseId": "opening-021",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-167",
+            "caseId": "opening-006",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-168",
+            "caseId": "opening-027",
+            "optionASource": "BASELINE",
+            "optionBSource": "MODEL",
+            "modelIdentifier": "FoundationModels/prompt-C",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-169",
+            "caseId": "opening-077",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-B",
+            "baselineName": "DeterministicCoach"
+        },
+        {
+            "auditId": "audit-170",
+            "caseId": "opening-034",
+            "optionASource": "MODEL",
+            "optionBSource": "BASELINE",
+            "modelIdentifier": "FoundationModels/prompt-A",
+            "baselineName": "DeterministicCoach"
+        }
+    ]
+}

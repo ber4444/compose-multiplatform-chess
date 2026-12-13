@@ -14,6 +14,11 @@ private let sharedReadyTimeout: TimeInterval = 90
 private let sharedBestMoveResponseTimeout: TimeInterval = 30
 private let sharedEvalResponseTimeout: TimeInterval = 20
 private let sharedStopGraceTimeout: TimeInterval = 5
+// getBestMove/evaluate block for up to a minute. A caller on the main thread is moved here, so it
+// gets an answer through its completion handler instead of nil (#225). Calls from any other thread
+// still run on the caller's thread, as before. Concurrent: the searches already serialise on
+// SharedStockfishCore.requestLock, and close() must not wait behind a queued search to be read.
+private let offMainCallQueue = DispatchQueue(label: "stockfish.adapter.calls", qos: .userInitiated, attributes: .concurrent)
 
 func waitForSearchCompletion(
     done: DispatchSemaphore,
@@ -128,7 +133,13 @@ private final class SharedStockfishCore {
         timeout: TimeInterval,
         checkClosed: () -> Bool
     ) -> String? {
-        guard !Thread.isMainThread else { return nil }
+        // The public entry points move main-thread callers off it first, so this only fires if a new
+        // caller skips them. Blocking the main thread for a search would hang the UI; say why the
+        // answer is missing instead of returning nil silently.
+        guard !Thread.isMainThread else {
+            NSLog("[StockfishChessEngine] runSearch called on the main thread; returning nil without searching")
+            return nil
+        }
         requestLock.lock(); defer { requestLock.unlock() }
         
         guard !checkClosed() else { return nil }
@@ -166,8 +177,9 @@ private final class SharedStockfishCore {
 }
 
 /// Bridges the synchronous Kotlin ChessEngine interface to ChessKitEngine's async API.
-/// getBestMove/evaluate block and MUST be called off the main thread
-/// (GameViewModel calls them from Dispatchers.Default).
+/// getBestMove/evaluate block the calling thread until the search ends (GameViewModel calls them
+/// from Dispatchers.Default). Called on the main thread, they run on offMainCallQueue instead and
+/// call the completion handler from there.
 final class StockfishChessEngine: NSObject, ChessEngine {
     private var isClosed = false
     private let localQueue = DispatchQueue(label: "stockfish.local.state")
@@ -184,6 +196,10 @@ final class StockfishChessEngine: NSObject, ChessEngine {
     /// `evaluate`. Note this parameter is part of the Obj-C selector — dropping it silently breaks
     /// the protocol conformance and the Kotlin side falls back to the embedded CPU engine.
     func getBestMove(fen: String, thinkTimeMs: KotlinLong?, completionHandler: @escaping (BestMoveResult?, Error?) -> Void) {
+        if Thread.isMainThread {
+            offMainCallQueue.async { self.getBestMove(fen: fen, thinkTimeMs: thinkTimeMs, completionHandler: completionHandler) }
+            return
+        }
         let checkClosed = { [weak self] in self?.localQueue.sync { self?.isClosed ?? true } ?? true }
         // The first search after engine init can fail on slow/contended CI runners — the engine's
         // async response pipeline isn't fully primed yet, so the bestmove response is missed and
@@ -226,6 +242,10 @@ final class StockfishChessEngine: NSObject, ChessEngine {
     }
 
     func evaluate(fen: String, thinkTimeMs: KotlinLong?, completionHandler: @escaping (KotlinInt?, Error?) -> Void) {
+        if Thread.isMainThread {
+            offMainCallQueue.async { self.evaluate(fen: fen, thinkTimeMs: thinkTimeMs, completionHandler: completionHandler) }
+            return
+        }
         let checkClosed = { [weak self] in self?.localQueue.sync { self?.isClosed ?? true } ?? true }
 
         // Like getBestMove, a search on a cold/contended CI pipeline can have its bestmove

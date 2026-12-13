@@ -8,14 +8,20 @@ primary_region = "sjc"
 
 [env]
   PORT = "8080"
+  COACH_LLM_MODEL = "gemini-3.8-flash"
+  COACH_LLM_REASONING_EFFORT = "low"
+  # Use the published January 2027 rates now as conservative spend-rail estimates. The temporary
+  # November/December discount lowers the actual bill without weakening either budget rail.
+  COACH_LLM_INPUT_USD_PER_MILLION = "1.50"
+  COACH_LLM_OUTPUT_USD_PER_MILLION = "7.50"
 
   # Sized against the 512 MB in [[vm]] below, and the two must move together. The JVM does not read
   # the machine's memory from fly.toml, so bumping one without the other either wastes the RAM or
   # gets the process OOM-killed.
   #
-  #   MaxRAMPercentage=45  -> ~230 MB heap, leaving room for what lives *outside* it: ONNX Runtime
-  #                           holds MiniLM in native memory (~120 MB), plus metaspace, code cache
-  #                           and Netty's direct buffers. A percentage rather than -Xmx so the
+  #   MaxRAMPercentage=45  -> ~230 MB heap, leaving room for metaspace, code cache and Netty's
+  #                           direct buffers. BM25 uses JVM heap; no embedding model is loaded.
+  #                           A percentage rather than -Xmx so the
   #                           heap tracks the [[vm]] size on the next resize.
   #   UseSerialGC          -> already the JVM's own choice on one shared vCPU; pinned so a future
   #                           larger [[vm]] doesn't silently switch to G1 and its region overhead.
@@ -27,10 +33,8 @@ primary_region = "sjc"
 # Sizes used to live only in Fly's own state, which meant `fly launch` or a fresh clone could
 # silently resize the machine and nobody would find out from the repo. They are pinned here now.
 #
-# 512 MB is a deliberate step down from the 1 GB this ran on: the server no longer holds a Hikari
-# pool, a JDBC driver or pgvector, and the corpus it *does* hold in heap is ~10 MB (3,825 rows,
-# 384-dimension vectors). If the process starts OOM-killing, raise this and MaxRAMPercentage's
-# denominator together — memory = "1gb" restores the previous shape exactly.
+# Keep the existing 512 MB allocation during the BM25 migration. The former 304 MB peak RSS
+# included ONNX; resizing requires a fresh production-shaped measurement after this change.
 [[vm]]
   size = "shared-cpu-1x"
   memory = "512mb"
@@ -45,8 +49,8 @@ primary_region = "sjc"
   # would never wait on a machine boot — a real concern, but one worth about $6/month, which at zero
   # users bought protection against a cold start nobody was experiencing.
   #
-  # "suspend" rather than "stop" because this is a JVM: stop means a cold start (JVM + a ~90 MB ONNX
-  # session + the corpus index), suspend restores the process image. Fly falls back to stopping when
+  # "suspend" rather than "stop" because this is a JVM: stop means a cold start (JVM + corpus index),
+  # suspend restores the process image. Fly falls back to stopping when
   # a machine can't be suspended, so the worst case is the old behaviour, not a broken one. Either
   # way the clients degrade gracefully — DefaultOpeningExplainer and DefaultPositionChat both fall
   # back to deterministic offline text on a timeout, so a slow wake is a handled state.

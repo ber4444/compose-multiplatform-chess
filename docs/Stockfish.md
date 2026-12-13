@@ -53,7 +53,7 @@ For the browser target, we vendor `stockfish-18-lite-single.js` in `app/src/wasm
 
 ## iOS path
 
-For iOS, we use `ChessKitEngine` (version 0.6.0 via SPM) which compiles Stockfish 17 into the app (GPLv3 already covered by `docs/Stockfish-COPYING.txt`). 
+For iOS, we use `ChessKitEngine` (version 0.7.0 via SPM) which compiles Stockfish 17 into the app (GPLv3 already covered by `docs/Stockfish-COPYING.txt`). 
 Because iOS apps cannot spawn subprocesses, the Swift `StockfishChessEngine` acts as an adapter, starting the engine asynchronously and bridging calls synchronously back to Kotlin via a semaphore lock on `Dispatchers.Default`.
 
 `ChessKitEngine` does not bundle NNUE networks, so Stockfish 17 defaults (`nn-1111cefa1111.nnue` and `nn-37f18f62d772.nnue`) are committed raw into `iosApp/iosApp/Resources/`. These download URLs and shasums must match official Stockfish test networks, as their filenames encode the first 12 characters of their sha256 hashes.

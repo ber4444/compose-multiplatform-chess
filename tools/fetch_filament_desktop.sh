@@ -7,7 +7,7 @@
 # The fetched release is intentionally gitignored, matching tools/fetch_filament_ios.sh.
 set -euo pipefail
 
-VERSION="${1:-1.72.0}"
+VERSION="${1:-1.81.0}"
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DEST="$REPO_ROOT/app/src/desktopMain/filament/filament"
 

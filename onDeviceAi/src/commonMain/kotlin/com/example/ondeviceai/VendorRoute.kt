@@ -17,7 +17,6 @@ sealed interface VendorRoute {
     val isCloudCapable: Boolean
 
     data class MlKitPrompt(val preference: ModelPreference = ModelPreference.FAST) : VendorRoute { override val isCloudCapable = false }
-    data class CactusLocal(val modelId: String = "default") : VendorRoute { override val isCloudCapable = false }
     data class AppleFoundationModels(val profileId: String = "LOCAL_ONLY") : VendorRoute { override val isCloudCapable = false }
     data class LiteRtLm(val preference: ModelPreference = ModelPreference.FAST) : VendorRoute { override val isCloudCapable = false }
 }

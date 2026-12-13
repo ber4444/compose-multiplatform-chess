@@ -19,14 +19,19 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -58,6 +63,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -67,13 +73,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.window.Dialog
@@ -118,29 +124,71 @@ internal val THREE_D_CONTROL_ACCENT_COLOR = Color.LightGray.copy(alpha = 0.70f)
 internal val THREE_D_CONTROL_DISABLED_CONTENT_COLOR = Color.Black.copy(alpha = 0.38f)
 internal val THREE_D_CONTROL_DISABLED_ACCENT_COLOR = Color.LightGray.copy(alpha = 0.38f)
 
+/**
+ * Whether the game screen puts its buttons in rails beside the board instead of above and below it.
+ *
+ * Decided by the window's shape, not the device: a phone (which the Android manifest and the iOS
+ * Info.plist hold in landscape), a tablet on its side, and a wide desktop or browser window all get
+ * the rails. A window wider than it is tall has its spare room at the sides, so that is where the
+ * buttons go, and the board keeps the full height.
+ */
+internal fun usesSideControls(width: Dp, height: Dp): Boolean = width > height
+
+/**
+ * Width of the slot each landscape button rail sits in, sized for the longest label, "Cancel
+ * Explain". The buttons take their own label's width and hug the slot's outer edge; a larger font
+ * scale wraps a label onto two lines rather than clipping it.
+ */
+internal val SIDE_RAIL_WIDTH = 136.dp
+
+/** Narrower than Material's 24dp, so a rail button's label sits close to the edge it hugs. */
+private val SIDE_RAIL_BUTTON_PADDING = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+
+/**
+ * The most of the window's height the coach strip may take under the 3D board in landscape. Longer
+ * text scrolls inside it.
+ *
+ * The default camera would leave the board's near edge at about 77% of the viewport's height, and
+ * its frame to the bottom edge, so the strip (plus the bottom inset under it) is passed to the
+ * camera as a viewport reserve and the board is lifted clear of it rather than shrunk.
+ */
+private const val LANDSCAPE_3D_COACH_HEIGHT_FRACTION = 0.2f
+
+/** In the 2D landscape layout the coach shares the right-hand margin with the game buttons. */
+private const val LANDSCAPE_2D_COACH_HEIGHT_FRACTION = 0.4f
+
 @Composable
 private fun TransparentUnderlineButton(
     onClick: () -> Unit,
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
+    // The 3D defaults read on the rendered scene; the 2D board sits on a themed surface, where
+    // light grey on the light theme's paper background would all but vanish.
+    accentColor: Color = THREE_D_CONTROL_ACCENT_COLOR,
+    disabledAccentColor: Color = THREE_D_CONTROL_DISABLED_ACCENT_COLOR,
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val underlineColor = if (enabled) THREE_D_CONTROL_ACCENT_COLOR else THREE_D_CONTROL_DISABLED_ACCENT_COLOR
+    val underlineColor = if (enabled) accentColor else disabledAccentColor
     Button(
         onClick = onClick,
         enabled = enabled,
         colors = ButtonDefaults.buttonColors(
             containerColor = THREE_D_CONTROL_CONTAINER_COLOR,
-            contentColor = THREE_D_CONTROL_ACCENT_COLOR,
+            contentColor = accentColor,
             disabledContainerColor = THREE_D_CONTROL_CONTAINER_COLOR,
-            disabledContentColor = THREE_D_CONTROL_DISABLED_ACCENT_COLOR,
+            disabledContentColor = disabledAccentColor,
         ),
+        contentPadding = contentPadding,
         modifier = modifier.drawBehind {
+            // The middle third of the button, so it reads as a mark under the (centred) label
+            // rather than a rule across the rail. The tap target is still the whole button.
             val strokeWidth = 1.dp.toPx()
+            val y = size.height - strokeWidth / 2f
             drawLine(
                 color = underlineColor,
-                start = Offset(0f, size.height - strokeWidth / 2f),
-                end = Offset(size.width, size.height - strokeWidth / 2f),
+                start = Offset(size.width / 3f, y),
+                end = Offset(size.width * 2f / 3f, y),
                 strokeWidth = strokeWidth,
             )
         },
@@ -209,10 +257,10 @@ fun GameScreen(
      * every tap would be swallowed. One-shot means even a mis-tap on the toggle costs one tap, not
      * a stuck mode.
      */
-    // Keyed so a move disarms it: leaving the mode armed across a move would fire it on an unrelated
-    // later tap. A keyed remember rather than a LaunchedEffect that writes `false`, which cost a
-    // coroutine plus a second recomposition on every move.
-    var explainMode by remember(gameState.moveHistory.size) { mutableStateOf(false) }
+    // Save the ply with the flag: rememberSaveable inputs alone are not validated on restoration,
+    // and the engine can finish a move while this destination is absent.
+    var explainModePly by rememberSaveable { mutableIntStateOf(-1) }
+    val explainMode = explainModePly == gameState.moveHistory.size
 
     /**
      * Squares the coach line currently on screen names, as board coordinates.
@@ -269,7 +317,7 @@ fun GameScreen(
     }
     var isEntering3D by remember { mutableStateOf(false) }
     var isTearingDown3D by remember { mutableStateOf(false) }
-    var showResetConfirmation by remember { mutableStateOf(false) }
+    var showResetConfirmation by rememberSaveable { mutableStateOf(false) }
     val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
 
     LaunchedEffect(
@@ -303,16 +351,31 @@ fun GameScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        // Landscape: buttons in rails at the sides, coach text along the bottom. Portrait keeps the
+        // original stack (nav buttons top-right, game buttons and coach text under the board).
+        val sideControls = usesSideControls(maxWidth, maxHeight)
+        val landscape3DCoachMaxHeight = maxHeight * LANDSCAPE_3D_COACH_HEIGHT_FRACTION
+        // What the landscape 3D board must stay clear of, as fractions of its height: the status bar
+        // at the top, and the coach strip at its cap plus the inset under it at the bottom (each
+        // with the rails' 4dp). Zero in portrait, where the camera keeps its original framing.
+        val density = LocalDensity.current
+        val safeTop = with(density) { WindowInsets.safeDrawing.getTop(this).toDp() }
+        val safeBottom = with(density) { WindowInsets.safeDrawing.getBottom(this).toDp() }
+        val board3DReserveTop = if (sideControls) (safeTop + 4.dp) / maxHeight else 0f
+        val board3DReserveBottom =
+            if (sideControls) (safeBottom + 4.dp + landscape3DCoachMaxHeight) / maxHeight else 0f
+        val coachVisible = coachState !is MoveCoachUiState.Hidden
         if (gameState.winState != WinState.NONE && !viewState.hideWindow) {
             // `gameSaved` guards against double-saves of the same finished game (tapping "Save game"
             // twice). Reset whenever a new game-over is shown (winState transitions back to NONE
             // between games, or hideWindow flips). Keyed on the result token so a genuinely new
             // finished game can be saved even if the previous popup wasn't dismissed.
-            var gameSaved by remember(gameState.winState, gameState.fullmoveNumber) { mutableStateOf(false) }
+            var gameSaved by rememberSaveable(gameState.winState, gameState.fullmoveNumber) { mutableStateOf(false) }
             // true = start over; false = just close the popup and keep looking at the final position.
             val resetGame: (Boolean) -> Unit = { reset: Boolean ->
                 if (!reset) viewModel.hideWindow() else {
+                    explainModePly = -1
                     viewModel.resetGame(show3D = board3DEnabled)
                     moveCoachManager?.hideWindow()
                 }
@@ -448,12 +511,14 @@ fun GameScreen(
                         .takeIf { it != INVALID_POSITION }
                         ?.let { BoardSquare(it.first, it.second) },
                     highlightedSquares = allHighlights,
+                    reserveTop = board3DReserveTop,
+                    reserveBottom = board3DReserveBottom,
                     onSquareTapped = onSquareTapped@{ sq ->
                     // Explain mode is opt-in and one-shot (see explainMode). Outside it, a tap is a
                     // move — the board must never stop accepting moves because a panel is open.
                     if (explainMode && moveCoachManager != null) {
                         explainSquareAt(Pair(sq.row, sq.col), gameState, viewModel.playerSide, moveCoachManager)
-                        explainMode = false
+                        explainModePly = -1
                         return@onSquareTapped
                     }
 
@@ -509,48 +574,185 @@ fun GameScreen(
                 }
             }
 
-            // Stack controls + coach panel at the bottom. Panel fills remaining
-            // vertical space below the buttons down to the bottom of the screen;
-            // internally scrolls with a 5s auto-scroll delay if text overflows.
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 4.dp)
-            ) {
-                GameControls(
-                    gameState = gameState,
-                    animState = animState,
-                    viewState = viewState,
-                    viewModel = viewModel,
-                    engineAttached = engineAttached,
-                    onResetGame = { showResetConfirmation = true },
-                    transparentButtons = true,
-                    explainMode = explainMode,
-                    onToggleExplainMode = moveCoachManager?.let { { explainMode = !explainMode } },
-                )
-                if (coachState !is MoveCoachUiState.Hidden) {
-                    MoveCoachPanel(
-                        state = coachState,
-                        modifier = Modifier.weight(1f, fill = false),
-                        onRetry = moveCoachManager?.let { { it.retry() } },
-                    )
+            if (sideControls) {
+                // The 3D board keeps the whole window; the controls overlay its side margins, which
+                // the default camera leaves empty in landscape, and the coach text runs along the
+                // bottom between the rails. Empty parts of the overlay have no pointer input, so
+                // taps there still reach the board.
+                SideRails(
+                    start = {
+                        NavigationButtons(
+                            onOpenChat = onOpenChat,
+                            onOpenRules = onOpenRules,
+                            onOpenSettings = onOpenSettings,
+                            onOpenHistory = onOpenHistory,
+                            onOpenOnline = onOpenOnline,
+                            vertical = true,
+                        )
+                    },
+                    end = {
+                        GameControls(
+                            gameState = gameState,
+                            animState = animState,
+                            viewState = viewState,
+                            viewModel = viewModel,
+                            engineAttached = engineAttached,
+                            onResetGame = { showResetConfirmation = true },
+                            transparentButtons = true,
+                            explainMode = explainMode,
+                            onToggleExplainMode = moveCoachManager?.let { { explainModePly = if (explainMode) -1 else gameState.moveHistory.size } },
+                            vertical = true,
+                        )
+                    },
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+                    ) {
+                        if (coachVisible) {
+                            MoveCoachPanel(
+                                state = coachState,
+                                modifier = Modifier.heightIn(max = landscape3DCoachMaxHeight),
+                                onRetry = moveCoachManager?.let { { it.retry() } },
+                            )
+                        }
+                        belowBoard?.invoke()
+                    }
                 }
-                belowBoard?.invoke()
+            } else {
+                // Stack controls + coach panel at the bottom. Panel fills remaining
+                // vertical space below the buttons down to the bottom of the screen;
+                // internally scrolls with a 5s auto-scroll delay if text overflows.
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                        .padding(horizontal = 16.dp)
+                        .padding(bottom = 4.dp)
+                ) {
+                    GameControls(
+                        gameState = gameState,
+                        animState = animState,
+                        viewState = viewState,
+                        viewModel = viewModel,
+                        engineAttached = engineAttached,
+                        onResetGame = { showResetConfirmation = true },
+                        transparentButtons = true,
+                        explainMode = explainMode,
+                        onToggleExplainMode = moveCoachManager?.let { { explainModePly = if (explainMode) -1 else gameState.moveHistory.size } },
+                    )
+                    if (coachVisible) {
+                        MoveCoachPanel(
+                            state = coachState,
+                            modifier = Modifier.weight(1f, fill = false),
+                            onRetry = moveCoachManager?.let { { it.retry() } },
+                        )
+                    }
+                    belowBoard?.invoke()
+                }
+            }
+        } else if (sideControls) {
+            // 2D landscape. Unlike the 3D board, this one is a square laid out by Compose, so a coach
+            // strip under it would come straight out of the board's size. It takes the full height
+            // instead, and the coach text shares the right-hand margin with the game buttons.
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(sideRailInsets())
+                    .padding(horizontal = SIDE_RAIL_EDGE_MARGIN, vertical = 4.dp)
+            ) {
+                val boardSize = maxOf(0.dp, minOf(maxHeight, maxWidth - SIDE_RAIL_WIDTH * 2))
+                // Read here, not inside the Row/Column below: layout scopes are DSL-marked, so the
+                // outer scope's maxHeight is not implicitly reachable from in there.
+                val coachMaxHeight = maxHeight * LANDSCAPE_2D_COACH_HEIGHT_FRACTION
+                val accent = MaterialTheme.colorScheme.primary
+                val disabledAccent = accent.copy(alpha = 0.38f)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.Start,
+                        modifier = Modifier.weight(1f).fillMaxHeight().testTag("side_rail_start"),
+                    ) {
+                        NavigationButtons(
+                            onOpenChat = onOpenChat,
+                            onOpenRules = onOpenRules,
+                            onOpenSettings = onOpenSettings,
+                            onOpenHistory = onOpenHistory,
+                            onOpenOnline = onOpenOnline,
+                            vertical = true,
+                            accentColor = accent,
+                        )
+                    }
+                    Board(
+                        gameState = gameState,
+                        animState = animState,
+                        windowSize = windowSize,
+                        playerSide = playerSide,
+                        updateSelected = viewModel::updateSelected,
+                        playerMove = viewModel::playerMove,
+                        animationEnd = viewModel::animationEnd,
+                        boardMaxSize = boardSize,
+                        highlightedSquares = allHighlights,
+                        onSquareTapped = if (explainMode && moveCoachManager != null) {
+                            { pos ->
+                                explainSquareAt(pos, gameState, viewModel.playerSide, moveCoachManager)
+                                explainModePly = -1
+                            }
+                        } else null,
+                    )
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        modifier = Modifier.weight(1f).fillMaxHeight().testTag("side_rail_end"),
+                    ) {
+                        // The buttons start at the top; the coach text sits at the bottom.
+                        Box(
+                            contentAlignment = Alignment.TopEnd,
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                        ) {
+                            GameControls(
+                                gameState = gameState,
+                                animState = animState,
+                                viewState = viewState,
+                                viewModel = viewModel,
+                                engineAttached = engineAttached,
+                                onResetGame = { showResetConfirmation = true },
+                                transparentButtons = true,
+                                explainMode = explainMode,
+                                onToggleExplainMode = moveCoachManager?.let { { explainModePly = if (explainMode) -1 else gameState.moveHistory.size } },
+                                vertical = true,
+                                accentColor = accent,
+                                disabledAccentColor = disabledAccent,
+                            )
+                        }
+                        if (coachVisible) {
+                            MoveCoachPanel(
+                                state = coachState,
+                                // The frame leaves the cutout side unpadded for the buttons'
+                                // sake; the text clears a cutout on its edge outright.
+                                modifier = Modifier
+                                    .heightIn(max = coachMaxHeight)
+                                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.End)),
+                                onRetry = moveCoachManager?.let { { it.retry() } },
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        belowBoard?.invoke()
+                    }
+                }
             }
         } else {
             // Measure the viewport OUTSIDE the verticalScroll — the scroll gives children infinite
             // max height, so BoxWithConstraints inside it can't cap the board. Capping the board at
-            // min(width, 0.85 × height) keeps it fully visible on wide/landscape windows (web/desktop)
-            // while still using the full width on portrait.
+            // min(width, 0.85 × height) keeps it fully visible on squat portrait windows while still
+            // using the full width on a phone. Landscape windows take the side-rail branch above.
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 // Shrink the board cap when the coach panel is visible so it has guaranteed
                 // room above the fold (otherwise the panel — which can't use `weight` inside a
                 // scrollable Column — sits below the board + controls and needs scrolling).
-                val coachVisible = coachState !is MoveCoachUiState.Hidden
                 val boardHeightFraction = if (coachVisible) 0.65f else 0.85f
                 val boardMaxSize = minOf(maxWidth, maxHeight * boardHeightFraction)
                 Column(
@@ -574,7 +776,7 @@ fun GameScreen(
                         onSquareTapped = if (explainMode && moveCoachManager != null) {
                             { pos ->
                                 explainSquareAt(pos, gameState, viewModel.playerSide, moveCoachManager)
-                                explainMode = false
+                                explainModePly = -1
                             }
                         } else null,
                     )
@@ -589,7 +791,7 @@ fun GameScreen(
                         engineAttached = engineAttached,
                         onResetGame = { showResetConfirmation = true },
                         explainMode = explainMode,
-                        onToggleExplainMode = moveCoachManager?.let { { explainMode = !explainMode } },
+                        onToggleExplainMode = moveCoachManager?.let { { explainModePly = if (explainMode) -1 else gameState.moveHistory.size } },
                     )
 
                     // Move Coach panel. Unlike the 3D branch (which overlays a non-scrollable
@@ -624,6 +826,7 @@ fun GameScreen(
                         modifier = Modifier.padding(5.dp),
                         onClick = {
                             showResetConfirmation = false
+                            explainModePly = -1
                             viewModel.resetGame(show3D = board3DEnabled)
                             moveCoachManager?.hideWindow()
                         }
@@ -640,71 +843,114 @@ fun GameScreen(
             }
         }
 
-        Column(
-            horizontalAlignment = Alignment.End,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .zIndex(1f)
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
-                .offset(y = switchTopPadding)
-                .padding(start = 12.dp, end = 8.dp, top = 4.dp, bottom = 4.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (onOpenChat != null) {
-                    TextButton(
-                        onClick = onOpenChat,
-                        modifier = Modifier.testTag("open_chat_button")
-                    ) {
-                        Text(
-                            text = "Chat",
-                            color = THREE_D_CONTROL_ACCENT_COLOR,
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(4.dp))
-                }
-                if (onOpenRules != null) {
-                    TextButton(
-                        onClick = onOpenRules,
-                        modifier = Modifier.testTag("open_rules_button")
-                    ) {
-                        Text(
-                            text = "Rules",
-                            color = THREE_D_CONTROL_ACCENT_COLOR,
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(4.dp))
-                }
-                // Settings + History entry points (issue #39). The 3D toggle moved to SettingsScreen.
-                TextButton(
-                    onClick = onOpenSettings,
-                    modifier = Modifier.testTag("open_settings_button")
+        // Portrait only: in landscape the same buttons are the left-hand rail.
+        if (!sideControls) {
+            NavigationButtons(
+                onOpenChat = onOpenChat,
+                onOpenRules = onOpenRules,
+                onOpenSettings = onOpenSettings,
+                onOpenHistory = onOpenHistory,
+                onOpenOnline = onOpenOnline,
+                vertical = false,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .zIndex(1f)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                    .offset(y = switchTopPadding)
+                    .padding(start = 12.dp, end = 8.dp, top = 4.dp, bottom = 4.dp)
+            )
+        }
+    }
+}
+
+/**
+ * The Chat / Rules / Settings / History entry points (issue #39; the 3D toggle lives in Settings),
+ * and Play Online where the build has it. A null action hides its button — the web build has no Chat.
+ *
+ * [vertical] is the landscape rail: the same underlined, transparent buttons as Reset/Hint/Explain,
+ * stacked from the top against the left edge (see [RailColumn]). Portrait keeps the plain text row.
+ */
+@Composable
+private fun NavigationButtons(
+    onOpenChat: (() -> Unit)?,
+    onOpenRules: (() -> Unit)?,
+    onOpenSettings: () -> Unit,
+    onOpenHistory: () -> Unit,
+    onOpenOnline: (() -> Unit)?,
+    vertical: Boolean,
+    accentColor: Color = THREE_D_CONTROL_ACCENT_COLOR,
+    modifier: Modifier = Modifier,
+) {
+    val entries = listOfNotNull(
+        onOpenChat?.let { NavEntry("Chat", "open_chat_button", it) },
+        onOpenRules?.let { NavEntry("Rules", "open_rules_button", it) },
+        NavEntry("Settings", "open_settings_button", onOpenSettings),
+        NavEntry("History", "open_history_button", onOpenHistory),
+        onOpenOnline?.let { NavEntry("Play Online", "open_online_button", it) },
+    )
+    if (vertical) {
+        RailColumn(alignEnd = false, modifier = modifier) {
+            entries.forEach { entry ->
+                TransparentUnderlineButton(
+                    onClick = entry.onClick,
+                    modifier = Modifier.testTag(entry.testTag),
+                    accentColor = accentColor,
+                    contentPadding = SIDE_RAIL_BUTTON_PADDING,
                 ) {
-                    Text(
-                        text = "Settings",
-                        color = THREE_D_CONTROL_ACCENT_COLOR,
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                }
-                Spacer(modifier = Modifier.width(4.dp))
-                TextButton(
-                    onClick = onOpenHistory,
-                    modifier = Modifier.testTag("open_history_button")
-                ) {
-                    Text(
-                        text = "History",
-                        color = THREE_D_CONTROL_ACCENT_COLOR,
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                }
-            }
-            if (onOpenOnline != null) {
-                TextButton(onClick = onOpenOnline, modifier = Modifier.testTag("open_online_button")) {
-                    Text("Play Online", color = THREE_D_CONTROL_ACCENT_COLOR)
+                    Text(entry.label, textAlign = TextAlign.Center)
                 }
             }
         }
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
+            entries.forEachIndexed { index, entry ->
+                if (index > 0) Spacer(modifier = Modifier.width(4.dp))
+                TextButton(
+                    onClick = entry.onClick,
+                    modifier = Modifier.testTag(entry.testTag)
+                ) {
+                    Text(
+                        text = entry.label,
+                        color = accentColor,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+            }
+        }
+    }
+}
+
+private class NavEntry(val label: String, val testTag: String, val onClick: () -> Unit)
+
+/**
+ * The landscape frame over the 3D board: [start] and [end] rails against the window's side edges,
+ * starting just under the status bar, and [center] filling the strip between them. The sides are
+ * padded by [sideRailInsets], not the full safe area: the rails clear a display cutout per button.
+ */
+@Composable
+private fun SideRails(
+    start: @Composable ColumnScope.() -> Unit,
+    end: @Composable ColumnScope.() -> Unit,
+    modifier: Modifier = Modifier,
+    center: @Composable BoxScope.() -> Unit,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxSize()
+            .windowInsetsPadding(sideRailInsets())
+            .padding(horizontal = SIDE_RAIL_EDGE_MARGIN, vertical = 4.dp),
+    ) {
+        Column(
+            horizontalAlignment = Alignment.Start,
+            modifier = Modifier.width(SIDE_RAIL_WIDTH).fillMaxHeight().testTag("side_rail_start"),
+            content = start,
+        )
+        Box(modifier = Modifier.weight(1f).fillMaxHeight(), content = center)
+        Column(
+            horizontalAlignment = Alignment.End,
+            modifier = Modifier.width(SIDE_RAIL_WIDTH).fillMaxHeight().testTag("side_rail_end"),
+            content = end,
+        )
     }
 }
 
@@ -719,66 +965,64 @@ private fun GameControls(
     transparentButtons: Boolean = false,
     explainMode: Boolean = false,
     onToggleExplainMode: (() -> Unit)? = null,
+    /** Stack the buttons as the right-hand landscape rail (see [RailColumn]). */
+    vertical: Boolean = false,
+    accentColor: Color = THREE_D_CONTROL_ACCENT_COLOR,
+    disabledAccentColor: Color = THREE_D_CONTROL_DISABLED_ACCENT_COLOR,
     modifier: Modifier = Modifier
 ) {
+    val hintEnabled = gameState.turn == viewModel.playerSide &&
+        gameState.winState == WinState.NONE &&
+        animState.pieceToAnimate == null
+    // Each button is declared once; the same set is laid out as a row under the board or as a rail.
+    val controlButton: @Composable (label: String, tag: String, enabled: Boolean, onClick: () -> Unit) -> Unit =
+        { label, tag, enabled, onClick ->
+            val buttonModifier = Modifier.testTag(tag)
+            if (transparentButtons) {
+                TransparentUnderlineButton(
+                    onClick = onClick,
+                    enabled = enabled,
+                    modifier = buttonModifier,
+                    accentColor = accentColor,
+                    disabledAccentColor = disabledAccentColor,
+                    contentPadding = if (vertical) SIDE_RAIL_BUTTON_PADDING else ButtonDefaults.ContentPadding,
+                ) { Text(label, textAlign = TextAlign.Center) }
+            } else {
+                Button(onClick = onClick, enabled = enabled, modifier = buttonModifier) { Text(label) }
+            }
+        }
+    val buttons: @Composable () -> Unit = {
+        controlButton(stringResource(Res.string.reset_button), "reset_button", true, onResetGame)
+        if (engineAttached) {
+            controlButton("Hint", "hint_button", hintEnabled) { viewModel.requestHint() }
+        }
+        if (onToggleExplainMode != null) {
+            controlButton(
+                if (explainMode) "Cancel Explain" else "Explain",
+                "move_coach_explain_toggle",
+                true,
+                onToggleExplainMode,
+            )
+        }
+    }
+
     Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
+        horizontalAlignment = if (vertical) Alignment.End else Alignment.CenterHorizontally,
         modifier = modifier
     ) {
         if (viewState.board3DUnavailable) {
             Text(
                 text = stringResource(Res.string.board_3d_unavailable),
                 color = MaterialTheme.colorScheme.error,
+                textAlign = TextAlign.Center,
                 modifier = Modifier.testTag("board_3d_unavailable")
             )
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (transparentButtons) {
-                TransparentUnderlineButton(
-                    onClick = onResetGame,
-                    modifier = Modifier.testTag("reset_button")
-                ) {
-                    Text(stringResource(Res.string.reset_button))
-                }
-                if (engineAttached) {
-                    TransparentUnderlineButton(
-                        onClick = viewModel::requestHint,
-                        enabled = gameState.turn == viewModel.playerSide && gameState.winState == WinState.NONE && animState.pieceToAnimate == null,
-                        modifier = Modifier.testTag("hint_button")
-                    ) { Text("Hint") }
-                }
-                if (onToggleExplainMode != null) {
-                    TransparentUnderlineButton(
-                        onClick = onToggleExplainMode,
-                        modifier = Modifier.testTag("move_coach_explain_toggle")
-                    ) {
-                        Text(if (explainMode) "Cancel Explain" else "Explain")
-                    }
-                }
-            } else {
-                Button(
-                    onClick = onResetGame,
-                    modifier = Modifier.testTag("reset_button")
-                ) {
-                    Text(stringResource(Res.string.reset_button))
-                }
-                if (engineAttached) {
-                    Button(
-                        onClick = viewModel::requestHint,
-                        enabled = gameState.turn == viewModel.playerSide && gameState.winState == WinState.NONE && animState.pieceToAnimate == null,
-                        modifier = Modifier.testTag("hint_button")
-                    ) { Text("Hint") }
-                }
-                if (onToggleExplainMode != null) {
-                    Button(
-                        onClick = onToggleExplainMode,
-                        modifier = Modifier.testTag("move_coach_explain_toggle")
-                    ) {
-                        Text(if (explainMode) "Cancel Explain" else "Explain")
-                    }
-                }
-            }
+        if (vertical) {
+            RailColumn(alignEnd = true) { buttons() }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
         }
     }
 }
@@ -883,18 +1127,13 @@ fun Board(
     updateSelected: (Pair<Int, Int>) -> Unit,
     playerMove: (Int, Pair<Int, Int>) -> Unit,
     animationEnd: () -> Unit,
-    /** Caps the board's size so it fits within the viewport on wide/landscape windows.
-     *  On portrait this equals the full width; on landscape it equals ~85% of the height. */
+    /** Caps the board's size so it fits within the viewport. In portrait this is about the full
+     *  width; in landscape it is the full height between the side rails. */
     boardMaxSize: Dp = Dp.Unspecified,
     /** Squares named in the current coach line (B16). Rendered on the 2D board as a tint. */
     highlightedSquares: List<HighlightedSquare> = emptyList(),
     onSquareTapped: ((Pair<Int, Int>) -> Unit)? = null,
 ) {
-    // One grid cell, which is what an animated piece steps by. Every cell is the same weighted 1:1
-    // square, so the grid is measured once: an onGloballyPositioned on each of the 64 squares ran
-    // on every frame the 2D layout scrolled, and the castling rook needed a fallback size because
-    // its own start square might not have been measured.
-    var squareSizePx by remember { mutableStateOf(IntSize.Zero) }
     // A set, not the list: this is tested once per square, 64 times per recomposition.
     // Last tone wins on a collision, which only happens when a hint and a coach line name the same
     // square; the coach's verdict is the more specific statement, and it is appended second.
@@ -932,131 +1171,147 @@ fun Board(
             }
         )
 
-    Box(
-        modifier = boxModifier
-    ) {
-        Column(
-            modifier = Modifier
-                .testTag("chess_board")
-                .onSizeChanged { squareSizePx = IntSize(it.width / BOARD_SIZE, it.height / BOARD_SIZE) }
-        ) {
-            for (row in 0 until BOARD_SIZE) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                    for (column in 0 until BOARD_SIZE) {
-                        // The grid index is a *view* position; `currentSquare` is the board square
-                        // it shows. Playing Black rotates the board 180°, which is what "flip the
-                        // board" means — and because the rotation preserves (row + col) parity, the
-                        // light/dark pattern comes out right without a second case.
-                        val currentSquare = viewToBoard(row, column, playingWhite)
+    Layout(
+        modifier = boxModifier,
+        content = {
+            Column(
+                modifier = Modifier
+                    .testTag("chess_board")
+            ) {
+                for (row in 0 until BOARD_SIZE) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                        for (column in 0 until BOARD_SIZE) {
+                            // The grid index is a *view* position; `currentSquare` is the board square
+                            // it shows. Playing Black rotates the board 180°, which is what "flip the
+                            // board" means — and because the rotation preserves (row + col) parity, the
+                            // light/dark pattern comes out right without a second case.
+                            val currentSquare = viewToBoard(row, column, playingWhite)
 
-                        val squareType = if (currentSquare == gameState.selectedSquare) {
-                            // The selected square says whether the piece on it can go anywhere.
-                            if (targets.isEmpty()) SquareType.CannotMove else SquareType.CanMove
-                        } else {
-                            when {
-                                currentSquare in targets ->
-                                    if (currentSquare in enemyPositions) SquareType.PossibleCapture else SquareType.PossibleMove
-                                // These two stay literally white/black: they pick which drawable is
-                                // rendered and they name the test tag. Whether a square is *yours*
-                                // is `currentSquare in ownPositions`, asked separately below.
-                                currentSquare in gameState.positionsWhite -> SquareType.WhitePiece
-                                currentSquare in gameState.positionsBlack -> SquareType.BlackPiece
-                                else -> SquareType.Empty
+                            val squareType = if (currentSquare == gameState.selectedSquare) {
+                                // The selected square says whether the piece on it can go anywhere.
+                                if (targets.isEmpty()) SquareType.CannotMove else SquareType.CanMove
+                            } else {
+                                when {
+                                    currentSquare in targets ->
+                                        if (currentSquare in enemyPositions) SquareType.PossibleCapture else SquareType.PossibleMove
+                                    // These two stay literally white/black: they pick which drawable is
+                                    // rendered and they name the test tag. Whether a square is *yours*
+                                    // is `currentSquare in ownPositions`, asked separately below.
+                                    currentSquare in gameState.positionsWhite -> SquareType.WhitePiece
+                                    currentSquare in gameState.positionsBlack -> SquareType.BlackPiece
+                                    else -> SquareType.Empty
+                                }
                             }
-                        }
 
-                        val isOwnPiece = currentSquare in ownPositions
-                        val clickable = onSquareTapped != null || squareType == SquareType.PossibleMove ||
-                            squareType == SquareType.PossibleCapture ||
-                            isOwnPiece
+                            val isOwnPiece = currentSquare in ownPositions
+                            val clickable = onSquareTapped != null || squareType == SquareType.PossibleMove ||
+                                squareType == SquareType.PossibleCapture ||
+                                isOwnPiece
 
-                        Square(
-                            modifier = Modifier,
-                            isDarkSquare = (currentSquare.first + currentSquare.second) % 2 == 1,
-                            squareType = squareType,
-                            clickable = clickable,
-                            testTag = squareTestTag(currentSquare, squareType),
-                            coachHighlight = highlightedPositions[currentSquare],
-                            onClick = { currentSquareType ->
-                                // `onSquareTapped` is non-null only while Explain mode is armed, and
-                                // it is what made every square clickable above — so in that mode any
-                                // square is a valid target, including empty ones the move logic
-                                // would reject. `else` rather than an early return: two lambdas are
-                                // passed to Square(), so `return@Square` is ambiguous to read even
-                                // where it resolves.
-                                if (onSquareTapped != null) {
-                                    onSquareTapped(currentSquare)
-                                } else when (currentSquareType) {
-                                    SquareType.PossibleMove, SquareType.PossibleCapture -> {
-                                        // Resolve the mover before the selection is cleared.
-                                        val idx = ownPositions.indexOf(gameState.selectedSquare)
-                                        updateSelected(INVALID_POSITION)
-                                        if (idx != -1) {
-                                            playerMove(idx, currentSquare)
+                            Square(
+                                modifier = Modifier,
+                                isDarkSquare = (currentSquare.first + currentSquare.second) % 2 == 1,
+                                squareType = squareType,
+                                clickable = clickable,
+                                testTag = squareTestTag(currentSquare, squareType),
+                                coachHighlight = highlightedPositions[currentSquare],
+                                onClick = { currentSquareType ->
+                                    // `onSquareTapped` is non-null only while Explain mode is armed, and
+                                    // it is what made every square clickable above — so in that mode any
+                                    // square is a valid target, including empty ones the move logic
+                                    // would reject. `else` rather than an early return: two lambdas are
+                                    // passed to Square(), so `return@Square` is ambiguous to read even
+                                    // where it resolves.
+                                    if (onSquareTapped != null) {
+                                        onSquareTapped(currentSquare)
+                                    } else when (currentSquareType) {
+                                        SquareType.PossibleMove, SquareType.PossibleCapture -> {
+                                            // Resolve the mover before the selection is cleared.
+                                            val idx = ownPositions.indexOf(gameState.selectedSquare)
+                                            updateSelected(INVALID_POSITION)
+                                            if (idx != -1) {
+                                                playerMove(idx, currentSquare)
+                                            }
                                         }
+                                        // Both colours reach here now — `clickable` only lets a square
+                                        // through when it holds one of *your* pieces, so the branch is
+                                        // on the turn, not on the colour.
+                                        SquareType.WhitePiece, SquareType.BlackPiece ->
+                                            if (gameState.turn == playerSide) {
+                                                updateSelected(currentSquare)
+                                            }
+                                        // The selected square holds your piece, so `isOwnPiece` makes it
+                                        // clickable too, and tapping it again deselects. Since #153 widened
+                                        // `clickable` to own pieces, this case fell into an
+                                        // `else -> error("Should not be clickable")` and crashed the app.
+                                        // BoardSelectionUiTest pins it.
+                                        SquareType.CanMove, SquareType.CannotMove ->
+                                            updateSelected(INVALID_POSITION)
+                                        // Not clickable outside Explain mode; listed so this `when` stays
+                                        // exhaustive and a new SquareType is a compile error, not a crash.
+                                        SquareType.Empty -> Unit
                                     }
-                                    // Both colours reach here now — `clickable` only lets a square
-                                    // through when it holds one of *your* pieces, so the branch is
-                                    // on the turn, not on the colour.
-                                    SquareType.WhitePiece, SquareType.BlackPiece ->
-                                        if (gameState.turn == playerSide) {
-                                            updateSelected(currentSquare)
-                                        }
-                                    else -> error("Should not be clickable")
                                 }
-                            }
-                        ) {
-                            if (!(animState.pieceToAnimate != null &&
-                                    (animState.animatePositionStart == currentSquare ||
-                                        animState.animatePositionEnd == currentSquare)) &&
-                                !(animState.secondaryPiece != null &&
-                                    (animState.secondaryStart == currentSquare ||
-                                        animState.secondaryEnd == currentSquare))) {
-                                // Look the square up in both lists rather than deriving the colour
-                                // from `squareType`: a square can hold only one piece, and the old
-                                // form drew the white list for CanMove/CannotMove, which is the
-                                // *selected* square — so a Black player's selected piece vanished.
-                                val whiteIdx = gameState.positionsWhite.indexOf(currentSquare)
-                                if (whiteIdx != -1) {
-                                    Piece(pieceModel = gameState.piecesWhite[whiteIdx])
-                                }
-                                val blackIdx = gameState.positionsBlack.indexOf(currentSquare)
-                                if (blackIdx != -1) {
-                                    Piece(pieceModel = gameState.piecesBlack[blackIdx])
+                            ) {
+                                if (!(animState.pieceToAnimate != null &&
+                                        (animState.animatePositionStart == currentSquare ||
+                                            animState.animatePositionEnd == currentSquare)) &&
+                                    !(animState.secondaryPiece != null &&
+                                        (animState.secondaryStart == currentSquare ||
+                                            animState.secondaryEnd == currentSquare))) {
+                                    // Look the square up in both lists rather than deriving the colour
+                                    // from `squareType`: a square can hold only one piece, and the old
+                                    // form drew the white list for CanMove/CannotMove, which is the
+                                    // *selected* square — so a Black player's selected piece vanished.
+                                    val whiteIdx = gameState.positionsWhite.indexOf(currentSquare)
+                                    if (whiteIdx != -1) {
+                                        Piece(pieceModel = gameState.piecesWhite[whiteIdx])
+                                    }
+                                    val blackIdx = gameState.positionsBlack.indexOf(currentSquare)
+                                    if (blackIdx != -1) {
+                                        Piece(pieceModel = gameState.piecesBlack[blackIdx])
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
-        }
 
-        val primaryPiece = animState.pieceToAnimate
-        if (primaryPiece != null) {
-            if (animState.moveIsValid()) {
-                // The animated piece is offset in grid cells from the board's top-left corner, so
-                // it travels in *view* coordinates. Feeding it raw board squares on a flipped board
-                // sent every piece to the mirrored square and back.
-                AnimatedChessPiece(
-                    piece = primaryPiece,
-                    squareSizePx = squareSizePx,
-                    from = boardToView(animState.animatePositionStart, playingWhite),
-                    to = boardToView(animState.animatePositionEnd, playingWhite),
-                    animationEnd = animationEnd
-                )
-                val secondaryPiece = animState.secondaryPiece
-                if (secondaryPiece != null) {
+            val primaryPiece = animState.pieceToAnimate
+            if (primaryPiece != null) {
+                if (animState.moveIsValid()) {
+                    // The animated piece is offset in grid cells from the board's top-left corner, so
+                    // it travels in *view* coordinates. Feeding it raw board squares on a flipped board
+                    // sent every piece to the mirrored square and back.
                     AnimatedChessPiece(
-                        piece = secondaryPiece,
-                        squareSizePx = squareSizePx,
-                        from = boardToView(animState.secondaryStart, playingWhite),
-                        to = boardToView(animState.secondaryEnd, playingWhite),
-                        animationEnd = {}
+                        piece = primaryPiece,
+                        from = boardToView(animState.animatePositionStart, playingWhite),
+                        to = boardToView(animState.animatePositionEnd, playingWhite),
+                        animationEnd = animationEnd
                     )
+                    val secondaryPiece = animState.secondaryPiece
+                    if (secondaryPiece != null) {
+                        AnimatedChessPiece(
+                            piece = secondaryPiece,
+                            from = boardToView(animState.secondaryStart, playingWhite),
+                            to = boardToView(animState.secondaryEnd, playingWhite),
+                            animationEnd = {}
+                        )
+                    }
+                } else {
+                    error("Invalid move")
                 }
-            } else {
-                error("Invalid move")
             }
+        },
+    ) { measurables, constraints ->
+        val board = measurables.first().measure(constraints)
+        // Measure overlays from this frame's grid, without writing its size back to composition.
+        val cellConstraints = Constraints.fixed(board.width / BOARD_SIZE, board.height / BOARD_SIZE)
+        val pieces = measurables.drop(1).map { it.measure(cellConstraints) }
+        layout(board.width, board.height) {
+            board.place(0, 0)
+            pieces.forEach { it.place(0, 0) }
         }
     }
 }
@@ -1072,17 +1327,14 @@ fun Piece(pieceModel: Piece) {
 
 /**
  * A piece gliding from [from] to [to], both in *view* grid cells. Position is animated in cell
- * units and scaled by [squareSizePx] at layout time, so a resize mid-flight cannot strand it.
+ * units and measured to one cell by [Board], so a resize mid-flight cannot strand it.
  * [animationEnd] fires once both axes have arrived.
  */
 @Composable
-fun AnimatedChessPiece(piece: Piece, squareSizePx: IntSize, from: Pair<Int, Int>, to: Pair<Int, Int>, animationEnd: () -> Unit) {
+fun AnimatedChessPiece(piece: Piece, from: Pair<Int, Int>, to: Pair<Int, Int>, animationEnd: () -> Unit) {
     // Re-keyed on `from`: a new move restarts from its own origin rather than wherever the last one ended.
     val row = remember(from) { Animatable(from.first.toFloat()) }
     val col = remember(from) { Animatable(from.second.toFloat()) }
-    val cellDp = with(LocalDensity.current) {
-        DpSize(width = squareSizePx.width.toDp(), height = squareSizePx.height.toDp())
-    }
 
     // The glide outlives the composition that launched it, so it reads the latest callback rather
     // than the one captured at launch.
@@ -1099,8 +1351,15 @@ fun AnimatedChessPiece(piece: Piece, squareSizePx: IntSize, from: Pair<Int, Int>
 
     Box(
         Modifier
-            .offset { IntOffset((col.value * squareSizePx.width).roundToInt(), (row.value * squareSizePx.height).roundToInt()) }
-            .size(cellDp)
+            .layout { measurable, constraints ->
+                val piece = measurable.measure(constraints)
+                layout(piece.width, piece.height) {
+                    piece.place(
+                        (col.value * piece.width).roundToInt(),
+                        (row.value * piece.height).roundToInt(),
+                    )
+                }
+            }
             .zIndex(1f) // above the squares it passes over
     ) {
         Piece(pieceModel = piece)

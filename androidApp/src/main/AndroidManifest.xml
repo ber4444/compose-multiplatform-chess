@@ -5,6 +5,17 @@
     <!-- Cactus downloads the LLM model from Hugging Face on first launch -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- LiteRT (Maia-3's runtime) declares these for downloading models as Play AI packs, which
+         this app never does: the model is bundled and runs on the CPU interpreter. Kept, they make
+         Play ask for a dataSync foreground-service declaration with no use case behind it. The rest
+         of that chain (Play AI/Asset Delivery, WorkManager) is excluded in app/build.gradle.kts. -->
+    <uses-permission
+        android:name="android.permission.FOREGROUND_SERVICE"
+        tools:node="remove" />
+    <uses-permission
+        android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"
+        tools:node="remove" />
+
     <application
         android:name="com.example.myapplication.ChessApplication"
         android:allowBackup="true"
@@ -13,9 +24,17 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="false"
         android:theme="@style/Theme.Chess">
+        <!-- Landscape on phones: a square board in portrait leaves most of the screen empty above
+             and below it, so the game screen puts its buttons in side rails instead
+             (GameScreen.usesSideControls). userLandscape allows both landscape directions and
+             honours the user's rotation lock between them. Android 16+ ignores the request on large
+             screens (targetSdk 36), where the layout follows the window's shape instead. -->
         <activity
             android:name="com.example.myapplication.MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:screenOrientation="userLandscape"
+            android:windowSoftInputMode="adjustResize"
+            tools:ignore="LockedOrientationActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 

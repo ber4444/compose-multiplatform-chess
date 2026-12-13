@@ -54,6 +54,23 @@ data class DeviceBenchRow(
     val fallbackTriggered: Boolean = false,
     val fallbackReason: String? = null,
     val rawOutput: String? = null,
+    val initStartMs: Long = 0L,
+    val initEndMs: Long = 0L,
+    val generateStartMs: Long = 0L,
+    val firstTokenMs: Long = 0L,
+    val completeMs: Long = 0L,
+    val peakMemoryBytes: Long = 0L,
+    val thermalStatusBefore: Int = 0,
+    val thermalStatusAfter: Int = 0,
+    /**
+     * End-to-end columns, absent from runs recorded before they existed (they read as 0 and the
+     * end-to-end lines render n/a). `assessmentMs` is the on-device engine assessment of the case —
+     * the bench's stand-in for `runIdleAnalysis`; `routeStartMs`/`routeDecidedMs` bracket the
+     * orchestrator's context snapshot and route decision (BenchProbe.onRouteStart/onRouteDecided).
+     */
+    val assessmentMs: Long = 0L,
+    val routeStartMs: Long = 0L,
+    val routeDecidedMs: Long = 0L,
 ) {
     /** The device's own validator verdict, or null when it never got a text to validate. */
     val deviceAcceptedText: Boolean?
@@ -145,24 +162,60 @@ data class DeviceRunReport(
      */
     val modelRejections: Map<String, Int>,
     val baselineRejections: Map<String, Int>,
+    val fallbackUiStates: Map<FallbackUiState, Int> = emptyMap(),
+    val initP50Ms: Long? = null,
+    val ttftP50Ms: Long? = null,
+    val ttftP95Ms: Long? = null,
+    val completeP50Ms: Long? = null,
+    val completeP95Ms: Long? = null,
+    /** Context snapshot + route decision, from BenchProbe's route marks. */
+    val routingP50Ms: Long? = null,
+    val routingP95Ms: Long? = null,
+    /** The engine assessment a player waits through before the coach can start. */
+    val assessmentP50Ms: Long? = null,
+    /**
+     * What a player waits for: assessment + routing + time to the first streamed text (or to the
+     * whole answer), over rows that carry all three. Model warmup is excluded — the app warms the
+     * model once, not per move, and init p50 reports it separately.
+     */
+    val e2eFirstTextP50Ms: Long? = null,
+    val e2eFirstTextP95Ms: Long? = null,
+    val e2eCompleteP50Ms: Long? = null,
+    val e2eCompleteP95Ms: Long? = null,
+    val e2eSamples: Int = 0,
+    val peakMemoryMb: Double? = null,
+    val thermalEscalations: Int = 0,
 ) {
     fun render(): String = buildString {
         appendLine("device run: $file")
         appendLine("  device/model:      $device / $model")
         appendLine("  rows:              $rows (scored $scored, placeholder $placeholderRows)")
         unusable.forEach { (reason, n) -> appendLine("  no answer:         $n × $reason") }
-        appendLine("  grounded (model):  $modelGrounded/$scored $modelRejections")
-        appendLine("  grounded (determ): $baselineGrounded/$baselineScored $baselineRejections")
-        appendLine("  length violations: $modelLengthViolations")
-        appendLine("  fluency violations:$modelFluencyViolations")
-        appendLine("  move classes:      $moveClasses")
-        appendLine("  rows citing a better move: $withBetterMove")
+        appendLine("  [L2 Grounding & Validator Parity]")
+        appendLine("    grounded (model):  $modelGrounded/$scored $modelRejections")
+        appendLine("    grounded (determ): $baselineGrounded/$baselineScored $baselineRejections")
         if (disagreements.isEmpty()) {
-            appendLine("  agrees with the device's own validator on all $scored scored rows")
+            appendLine("    agrees with the device's own validator on all $scored scored rows")
         } else {
-            appendLine("  DISAGREES with the device on ${disagreements.size} row(s) — the row's facts no")
-            appendLine("  longer rebuild the request it validated against: ${disagreements.take(8)}")
+            appendLine("    DISAGREES with the device on ${disagreements.size} row(s) — the row's facts no")
+            appendLine("    longer rebuild the request it validated against: ${disagreements.take(8)}")
         }
+        appendLine("  [L3 Inference & Device Resources]")
+        appendLine("    init p50:          ${initP50Ms?.let { "$it ms" } ?: "n/a"}")
+        appendLine("    TTFT p50 / p95:    ${ttftP50Ms?.let { "${it} / ${ttftP95Ms} ms" } ?: "n/a"}")
+        appendLine("    complete p50/p95:  ${completeP50Ms?.let { "${it} / ${completeP95Ms} ms" } ?: "n/a"}")
+        appendLine("    routing p50/p95:   ${routingP50Ms?.let { "${it} / ${routingP95Ms} ms" } ?: "n/a"}")
+        appendLine("    assessment p50:    ${assessmentP50Ms?.let { "$it ms" } ?: "n/a"}")
+        appendLine("    e2e first text p50/p95: ${e2eFirstTextP50Ms?.let { "${it} / ${e2eFirstTextP95Ms} ms (n=$e2eSamples)" } ?: "n/a"}")
+        appendLine("    e2e complete p50/p95:   ${e2eCompleteP50Ms?.let { "${it} / ${e2eCompleteP95Ms} ms" } ?: "n/a"}")
+        appendLine("    peak memory max:   ${peakMemoryMb?.let { "%.1f MiB".format(it) } ?: "n/a"}")
+        appendLine("    thermal spikes:    $thermalEscalations")
+        appendLine("  [L4 Product Quality & Baseline Comparison]")
+        appendLine("    length violations: $modelLengthViolations")
+        appendLine("    fluency violations:$modelFluencyViolations")
+        appendLine("    fallback UI states: ${FallbackTaxonomy.render(fallbackUiStates)}")
+        appendLine("    move classes:      $moveClasses")
+        appendLine("    rows citing a better move: $withBetterMove")
     }
 }
 
@@ -190,7 +243,30 @@ fun scoreDeviceRun(rows: List<DeviceBenchRow>, cases: List<GoldenCase>): DeviceR
     // look identical to real ones. Never score them.
     val (measurable, placeholder) = rows.partition { it.factsPopulated && !it.isFallbackGolden }
 
+    val initSamples = mutableListOf<Long>()
+    val ttftSamples = mutableListOf<Long>()
+    val completeSamples = mutableListOf<Long>()
+    val routingSamples = mutableListOf<Long>()
+    val assessmentSamples = mutableListOf<Long>()
+    val e2eFirstTextSamples = mutableListOf<Long>()
+    val e2eCompleteSamples = mutableListOf<Long>()
+    var maxMemoryBytes = 0L
+    var thermalEscalations = 0
+
     for (row in measurable) {
+        if (row.initStartMs > 0L && row.initEndMs >= row.initStartMs) {
+            initSamples += row.initEndMs - row.initStartMs
+        }
+        if (row.peakMemoryBytes > maxMemoryBytes) {
+            maxMemoryBytes = row.peakMemoryBytes
+        }
+        if (row.thermalStatusAfter > row.thermalStatusBefore) {
+            thermalEscalations++
+        }
+        val routed = row.routeStartMs > 0L && row.routeDecidedMs >= row.routeStartMs
+        if (routed) routingSamples += row.routeDecidedMs - row.routeStartMs
+        if (row.assessmentMs > 0L) assessmentSamples += row.assessmentMs
+
         val case = byId[row.caseId] ?: continue
         val request = row.toMoveCoachRequest(case)
 
@@ -207,6 +283,23 @@ fun scoreDeviceRun(rows: List<DeviceBenchRow>, cases: List<GoldenCase>): DeviceR
             continue
         }
 
+        if (row.generateStartMs > 0L && row.firstTokenMs >= row.generateStartMs) {
+            ttftSamples += row.firstTokenMs - row.generateStartMs
+        }
+        if (row.generateStartMs > 0L && row.completeMs >= row.generateStartMs) {
+            completeSamples += row.completeMs - row.generateStartMs
+        }
+        // Only rows that carry every leg: a pre-assessed or pre-route-mark row would understate
+        // the wait by exactly the leg it lacks.
+        if (routed && row.assessmentMs > 0L) {
+            if (row.firstTokenMs >= row.routeStartMs) {
+                e2eFirstTextSamples += row.assessmentMs + (row.firstTokenMs - row.routeStartMs)
+            }
+            if (row.completeMs >= row.routeStartMs) {
+                e2eCompleteSamples += row.assessmentMs + (row.completeMs - row.routeStartMs)
+            }
+        }
+
         scored++
         val score = EvalScorer.scoreMove(request, text)
         if (score.grounded) modelGrounded++
@@ -217,6 +310,13 @@ fun scoreDeviceRun(rows: List<DeviceBenchRow>, cases: List<GoldenCase>): DeviceR
         val deviceVerdict = row.deviceAcceptedText
         if (deviceVerdict != null && deviceVerdict != score.grounded) disagreements += row.caseId
     }
+
+    val sortedInit = initSamples.sorted()
+    val sortedTtft = ttftSamples.sorted()
+    val sortedComplete = completeSamples.sorted()
+    val sortedRouting = routingSamples.sorted()
+    val sortedE2eFirst = e2eFirstTextSamples.sorted()
+    val sortedE2eComplete = e2eCompleteSamples.sorted()
 
     return DeviceRunReport(
         file = "",
@@ -238,7 +338,31 @@ fun scoreDeviceRun(rows: List<DeviceBenchRow>, cases: List<GoldenCase>): DeviceR
         placeholderRows = placeholder.size,
         modelRejections = modelRejections,
         baselineRejections = baselineRejections,
+        fallbackUiStates = FallbackTaxonomy.countStates(
+            measurable.filter { it.fallbackTriggered || it.fallbackReason != null }.map { it.fallbackReason },
+        ),
+        initP50Ms = nearestRankPercentile(sortedInit, 0.50),
+        ttftP50Ms = nearestRankPercentile(sortedTtft, 0.50),
+        ttftP95Ms = nearestRankPercentile(sortedTtft, 0.95),
+        completeP50Ms = nearestRankPercentile(sortedComplete, 0.50),
+        completeP95Ms = nearestRankPercentile(sortedComplete, 0.95),
+        routingP50Ms = nearestRankPercentile(sortedRouting, 0.50),
+        routingP95Ms = nearestRankPercentile(sortedRouting, 0.95),
+        assessmentP50Ms = nearestRankPercentile(assessmentSamples.sorted(), 0.50),
+        e2eFirstTextP50Ms = nearestRankPercentile(sortedE2eFirst, 0.50),
+        e2eFirstTextP95Ms = nearestRankPercentile(sortedE2eFirst, 0.95),
+        e2eCompleteP50Ms = nearestRankPercentile(sortedE2eComplete, 0.50),
+        e2eCompleteP95Ms = nearestRankPercentile(sortedE2eComplete, 0.95),
+        e2eSamples = sortedE2eFirst.size,
+        peakMemoryMb = maxMemoryBytes.takeIf { it > 0L }?.let { it / (1024.0 * 1024.0) },
+        thermalEscalations = thermalEscalations,
     )
+}
+
+internal fun nearestRankPercentile(sorted: List<Long>, q: Double): Long? {
+    if (sorted.isEmpty()) return null
+    val index = (kotlin.math.ceil(sorted.size * q).toInt().coerceIn(1, sorted.size)) - 1
+    return sorted[index]
 }
 
 /**

@@ -1,5 +1,9 @@
 # Review fixes — hybrid inference vendor adoption
 
+> **Historical note (#237):** Cactus is no longer part of `:onDeviceAi`. `VendorRoute.CactusLocal`
+> and the unused Firebase BOM were removed, and `VendorRoute.MlKitPrompt` is the only Android route left.
+> Where this document describes Cactus as live, read it as a record of the plan at the time.
+
 Scope: PR #106 (`feature/hybrid-inference-vendor-adoption`), PR #107 (docs), and the
 blocked companion article. Ordered by severity. P0 blocks merge.
 

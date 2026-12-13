@@ -1,5 +1,12 @@
 # LiteRT-LM reason-faithfulness bypass
 
+> [!NOTE]
+> **Historical. `:litert-eval` and the desktop LiteRT-LM coach it drove were removed in
+> 2026-11**, after the first golden-set run through the shipped orchestrator
+> (`docs/benchmarks/on-device-ai/desktop-qwen3-coach-2026-11.md`). That page supersedes the
+> 10-case numbers this workflow produced, which were generated with every case graded BEST and
+> no engine facts in the prompt. The commands below no longer run on `main`.
+
 Measures whether the on-device LiteRT-LM model (Qwen3-0.6B-int4) stays faithful
 to the deterministic tags the Move Coach prompt supplies — the measurement the
 roadmap's Sequence 2 calls for, done without building a LiteRT-LM provider into

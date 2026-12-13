@@ -85,6 +85,15 @@ internal suspend fun pickMoveStockfish(
  * The engine side's move from [chooser], validated like [pickMoveStockfish]'s, or `null` when the
  * chooser declines, fails, or names a move that is not legal here. The caller then falls back to the
  * engine.
+ *
+ * "Fails" means any [Throwable] except cancellation, `Error`s included. A chooser backed by a native
+ * runtime fails with an `Error` when that runtime cannot load (the JVM's `UnsatisfiedLinkError`,
+ * then `NoClassDefFoundError` on every later call); catching only [Exception] let it kill the
+ * engine-move coroutine, and the game sat on the engine's turn forever.
+ *
+ * A failed chooser is asked again on the next move rather than dropped for the game: after a load
+ * failure each retry throws immediately, so retrying costs one log line per move, and a transient
+ * failure (memory pressure mid-inference) gets the chooser back without the app re-installing it.
  */
 internal suspend fun pickMoveFromChooser(
     chooser: OpponentMoveChooser,
@@ -98,8 +107,8 @@ internal suspend fun pickMoveFromChooser(
         chooser.chooseMove(earlier + current)
     } catch (cancelled: kotlinx.coroutines.CancellationException) {
         throw cancelled
-    } catch (failure: Exception) {
-        logger.w { "${chooser.name} failed to choose a move (${failure.message}), falling back" }
+    } catch (failure: Throwable) {
+        logger.w { "${chooser.name} failed to choose a move ($failure), falling back" }
         null
     } ?: return null
     val appMove = runCatching { UciMoveConverter.uciMoveToAppMove(uci, allyPositions) }.getOrNull()

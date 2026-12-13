@@ -1,0 +1,57 @@
+name: Three.js renderer
+
+# Unit tests and a headless-Chrome smoke test for the @ber4444/chess-three-renderer package.
+# The Kotlin side of the scene contract (Board3DSceneContractTest) runs in :chess-core:check.
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'threejs-renderer/**'
+      - 'app/src/wasmJsMain/resources/chess.glb'
+      - 'app/src/wasmJsMain/resources/papermill_*.hdr'
+      - '.github/workflows/threejs-renderer.yml'
+  pull_request:
+    paths:
+      - 'threejs-renderer/**'
+      - 'app/src/wasmJsMain/resources/chess.glb'
+      - 'app/src/wasmJsMain/resources/papermill_*.hdr'
+      - '.github/workflows/threejs-renderer.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  test:
+    name: Renderer tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: threejs-renderer
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: threejs-renderer/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Unit tests
+        run: npm test
+
+      # Uses the Chrome preinstalled on the runner (no browser download) with SwiftShader WebGL2.
+      - name: Browser smoke test
+        run: npm run test:browser
+
+      - name: Package contents
+        run: npm pack --dry-run

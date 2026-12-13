@@ -125,36 +125,31 @@ class OpeningRetrievalGroundingTest {
     }
 
     @Test
-    fun `the in-memory repository retrieves exactly what the SQL retrieves`() {
-        // InMemoryPassageRepository is what production serves from; this SQL is the reference it was
-        // written against. Nothing at runtime can tell them apart — a divergence produces a fluent,
-        // cited, validator-approved answer about a different opening — so the only place the two can
-        // be held together is here, running both over one corpus.
-        //
-        // Passage *order* is compared, not just membership: the composers quote the first passage's
-        // first sentence, so a repository that returns the right four in the wrong order returns a
-        // different answer.
+    fun `lexical retrieval preserves the SQL book prefix and ordering`() {
+        // Only the exact book tier is shared with the historical SQL reference now. Lexical
+        // related-material ranking is intentionally different and has its own concept probes.
         val inMemory = InMemoryPassageRepository(
             SeedMain.loadCorpus(Path.of("corpus")).map { entry ->
                 IndexedPassage(
                     passage = entry.passage,
-                    embedding = ZERO_VECTOR,
                     eco = entry.eco,
                     moves = entry.moves,
                 )
             },
         )
 
+        val bookIndex = CorpusBookIndex.fromCorpus(Path.of("corpus"))
         val disagreements = RetrievalProbes.MOVE_PROBES.flatMap { moves ->
             (1..4).mapNotNull { limit ->
                 val sql = repository.retrieve(ZERO_VECTOR, limit, moves, null)
-                val memory = inMemory.retrieve(ZERO_VECTOR, limit, moves, null)
-                val sqlIds = sql.passages.map { it.sourceId }
+                val memory = inMemory.retrieve("", limit, moves, null)
+                val expectedBookIds = bookIndex.retrieve(moves, minOf(BOOK_LIMIT, limit)).map { it.sourceId }
+                val sqlIds = sql.passages.take(expectedBookIds.size).map { it.sourceId }
                 val memoryIds = memory.passages.map { it.sourceId }
                 when {
                     sql.resolvedEco != memory.resolvedEco ->
                         "$moves limit=$limit: eco sql=${sql.resolvedEco} memory=${memory.resolvedEco}"
-                    sqlIds != memoryIds ->
+                    sqlIds != expectedBookIds || memoryIds != expectedBookIds ->
                         "$moves limit=$limit: passages sql=$sqlIds memory=$memoryIds"
                     else -> null
                 }

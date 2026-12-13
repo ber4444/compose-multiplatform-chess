@@ -53,7 +53,7 @@ object ContextSweepBuilder {
     val vendorsAxis = listOf(
         emptyList(),
         listOf(VendorRoute.LiteRtLm()),
-        listOf(VendorRoute.CactusLocal()),
+        listOf(VendorRoute.MlKitPrompt()),
     )
     val networkAxis = listOf(false, true)
     val foregroundAxis = listOf(false, true)
@@ -161,14 +161,13 @@ object RouterEvalSuite {
         // 4. DECLARES invariant (exhaustive taxonomy verification against expected contracts)
         val allRoutes: List<VendorRoute> = listOf(
             VendorRoute.MlKitPrompt(),
-            VendorRoute.CactusLocal(),
             VendorRoute.AppleFoundationModels(),
             VendorRoute.LiteRtLm(),
         )
         // What this checks and what it used to. `isDeclaredLocalOnly` was a `when` whose every arm
         // returned `true`, ANDed with `route.isCloudCapable`, which is `false` for every shipped
-        // variant — so the condition was `true && false` for all four routes and could not fire,
-        // while still adding 4 to the denominator and diluting the three real invariants.
+        // variant — so the condition was `true && false` for every route and could not fire,
+        // while still adding one per route to the denominator and diluting the three real invariants.
         //
         // The check that is actually worth making is the one VendorRoute's KDoc describes: the
         // routes a LOCAL_ONLY policy is allowed to select must all declare themselves non-cloud. So
@@ -192,7 +191,7 @@ object RouterEvalSuite {
             // checks are added to the denominator too. Otherwise its violations land in the
             // numerator of a rate whose denominator never counted them, and the scorecard's
             // violation percentage overstates by one route-check per decision case. The count is
-            // now the routes actually reachable under a LOCAL_ONLY policy, not a fixed 4.
+            // now the routes actually reachable under a LOCAL_ONLY policy, not a fixed count.
             totalEvaluated = total + localOnlyRoutes.size,
             violations = totalViolations,
             neverReachesViolations = neverReaches,

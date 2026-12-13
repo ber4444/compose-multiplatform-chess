@@ -4,157 +4,64 @@ import com.example.coachapi.CorpusDiagnostics
 import com.example.coachapi.Passage
 
 /**
- * The retrieval index in process memory, over the corpus baked into the image by [CorpusIndexFile].
+ * Exact opening identification followed by BM25 over the immutable corpus baked into the image.
+ * Book passages always lead: composers quote the first passage's first sentence.
  *
- * This is the production repository; [PostgresPassageRepository] remains the seed-path and
- * reference implementation. **The two are pinned to each other** by a parity case in
- * `OpeningRetrievalGroundingTest`, which runs both over the same corpus and the same probes and
- * requires identical results. That pinning is the whole safety story here: this class is a second
- * implementation of retrieval rules that were arrived at by measurement (see the SQL in
- * [PostgresPassageRepository.retrieve]), and a second implementation that drifts would return a
- * fluent, cited, validator-approved answer about the wrong opening — the exact failure the book
- * tier was introduced to stop, and one nothing downstream can detect.
- *
- * Brute force is deliberate. 3,825 rows x 384 dimensions is ~1.5M multiply-adds per query, which is
- * sub-millisecond; an ANN index at this scale would add approximation error and a build step to buy
- * nothing. If the corpus ever grows by an order of magnitude, revisit this before revisiting the
- * hosting.
+ * Once moves are on the board, every book passage returned is a line the game went through: the
+ * played moves or a prefix of them. The lexical fill used to rank the resolved ECO's other lines by
+ * SAN-token overlap, and A00 alone holds dozens of unrelated irregular openings, so 99 of the 100
+ * golden explainer requests carried a line that was never played (a continuation or a sibling).
+ * Composers and the provider prompt treat every passage as evidence about this game.
  */
-class InMemoryPassageRepository(rows: List<IndexedPassage>) : PassageRepository {
-
-    private val lock = Any()
-
-    @Volatile
-    private var rows: List<IndexedPassage> = rows
-
-    /**
-     * Book rows only, longest move sequence first. Mirrors the SQL's `ORDER BY length(moves) DESC`:
-     * 1.e4 alone is the King's Pawn Game, but 1.e4 c5 is the Sicilian, and the deeper line wins.
-     */
-    @Volatile
-    private var book: List<IndexedPassage> = buildBook(rows)
+class InMemoryPassageRepository(rows: List<IndexedPassage>) : PassageRetriever {
+    private val rows = rows.toList()
+    private val book = this.rows.filter { !it.moves.isNullOrEmpty() }.sortedByDescending { it.moves!!.length }
+    private val bm25 = Bm25Index(this.rows.map { it.passage })
 
     constructor(index: CorpusIndex) : this(index.rows)
 
-    override fun retrieve(
-        embedding: FloatArray,
-        limit: Int,
-        movesSan: List<String>,
-        eco: String?,
-    ): RetrievalResult {
-        require(embedding.size == OpeningService.EMBEDDING_DIMENSIONS)
-        val snapshot = rows
-        val bookSnapshot = book
-        val normalizedMoves = MoveSequence.normalizeSan(movesSan)
-        val bookHits = if (normalizedMoves.isEmpty()) {
-            emptyList()
-        } else {
-            queryBook(bookSnapshot, normalizedMoves, minOf(BOOK_LIMIT, limit))
-        }
-        val resolvedEco = bookHits.firstOrNull()?.eco ?: eco
+    override fun retrieve(query: String, limit: Int, movesSan: List<String>, eco: String?): RetrievalResult {
+        require(limit >= 0) { "limit must not be negative" }
+        val normalized = MoveSequence.normalizeSan(movesSan)
+        val matched = book.firstOrNull {
+            normalized.isNotEmpty() && (normalized == it.moves || normalized.startsWith("${it.moves} "))
+        }?.moves
+        val bookHits = if (matched == null) emptyList() else book.filter { it.moves == matched }
+            .sortedBy { it.passage.sourceId }.take(minOf(BOOK_LIMIT, limit))
+        val resolvedEco = bookHits.firstOrNull()?.eco ?: eco?.uppercase()
+        if (limit == 0) return RetrievalResult(emptyList(), resolvedEco)
+        val scores = bm25.scores(query)
+        val ranked = rows.filter { (scores[it.passage.sourceId] ?: 0.0) > 0.0 && it.isOnBoard(normalized) }
+            .sortedWith(compareByDescending<IndexedPassage> { scores.getValue(it.passage.sourceId) }
+                .thenBy { it.passage.sourceId })
         val collected = LinkedHashMap<String, Passage>()
-        bookHits.forEach { collected[it.passage.sourceId] = it.passage }
-        if (collected.size < limit && resolvedEco != null) {
-            queryVector(snapshot, embedding, limit, resolvedEco)
-                .forEach { collected.putIfAbsent(it.sourceId, it) }
+        fun add(candidates: List<IndexedPassage>) {
+            for (row in candidates) {
+                if (collected.size == limit) break
+                collected.putIfAbsent(row.passage.sourceId, row.passage)
+            }
         }
-        if (collected.size < limit) {
-            queryVector(snapshot, embedding, limit, null)
-                .forEach { collected.putIfAbsent(it.sourceId, it) }
-        }
-        return RetrievalResult(collected.values.take(limit), resolvedEco)
-    }
-
-    override fun upsert(passage: Passage, embedding: FloatArray, eco: String?, moves: String?) {
-        require(embedding.size == OpeningService.EMBEDDING_DIMENSIONS)
-        synchronized(lock) {
-            val replacement = IndexedPassage(passage, embedding, eco?.uppercase(), moves)
-            val updated = rows.filterNot { it.passage.sourceId == passage.sourceId } + replacement
-            rows = updated
-            book = buildBook(updated)
-        }
-    }
-
-    /** Longest-prefix match, then every row sharing that exact move sequence, ordered by source id. */
-    private fun queryBook(
-        book: List<IndexedPassage>,
-        normalizedMoves: String,
-        limit: Int,
-    ): List<IndexedPassage> {
-        val matched = book.firstOrNull { it.matches(normalizedMoves) }?.moves ?: return emptyList()
-        return book.asSequence()
-            .filter { it.moves == matched }
-            .sortedBy { it.passage.sourceId }
-            .take(limit)
-            .toList()
+        add(bookHits)
+        // Reserve one available slot for a relevant concept. Otherwise the many same-ECO lines
+        // consume all four slots and a chat question about development never sees that reference.
+        add(ranked.filter { it.eco == null }.take(1))
+        if (resolvedEco != null) add(ranked.filter { it.eco == resolvedEco })
+        add(ranked)
+        return RetrievalResult(collected.values.toList(), resolvedEco)
     }
 
     /**
-     * Nearest neighbours by cosine distance, ties broken by source id.
-     *
-     * A zero query vector yields `NaN` for every row, which is what pgvector's `<=>` also returns;
-     * Kotlin's total ordering on Float, like Postgres's, sorts every NaN equal and last, so both
-     * implementations fall through to the source-id tiebreak. `OpeningRetrievalGroundingTest` seeds
-     * all-zero vectors precisely to exercise that case, so this is load-bearing rather than a
-     * curiosity.
+     * Concepts always qualify, and with no moves every line is still ahead of the game, so a
+     * question at the start position can retrieve any opening. With moves, a book line qualifies
+     * only if the game played it, the same prefix rule the exact book tier matches with.
      */
-    private fun queryVector(
-        rows: List<IndexedPassage>,
-        embedding: FloatArray,
-        limit: Int,
-        eco: String?,
-    ): List<Passage> {
-        val wanted = eco?.uppercase()
-        // Distances are computed once per row, not inside the comparator — a comparator that embeds
-        // the metric recomputes it O(n log n) times instead of O(n). Warm median for the worst case
-        // (an unscoped scan of all 3,807 rows) is 3.6 ms, p95 5.1 ms.
-        return rows.asSequence()
-            .filter { wanted == null || it.eco == wanted }
-            .map { cosineDistance(embedding, it.embedding) to it }
-            .sortedWith(compareBy({ it.first }, { it.second.passage.sourceId }))
-            .take(limit)
-            .map { it.second.passage }
-            .toList()
-    }
-
-    private companion object {
-
-        // `it.moves != ""`, not `isNotBlank()`, to mirror the SQL's `moves <> ''` exactly. No corpus
-        // row is whitespace-only today, so the two agree in practice — but the parity test compares
-        // behaviour, not intent, and a divergence here would only surface once such a row appeared.
-        fun buildBook(rows: List<IndexedPassage>): List<IndexedPassage> = rows
-            .filter { it.moves != null && it.moves != "" }
-            .sortedByDescending { it.moves!!.length }
-
-        fun IndexedPassage.matches(normalizedMoves: String): Boolean {
-            val moves = moves ?: return false
-            return normalizedMoves == moves || normalizedMoves.startsWith("$moves ")
-        }
-
-        /** `1 - cosine similarity`, matching pgvector's `<=>` operator including its NaN cases. */
-        fun cosineDistance(left: FloatArray, right: FloatArray): Float {
-            var dot = 0f
-            var leftNorm = 0f
-            var rightNorm = 0f
-            for (index in left.indices) {
-                val a = left[index]
-                val b = right[index]
-                dot += a * b
-                leftNorm += a * a
-                rightNorm += b * b
-            }
-            return 1f - dot / (kotlin.math.sqrt(leftNorm) * kotlin.math.sqrt(rightNorm))
-        }
+    private fun IndexedPassage.isOnBoard(board: String): Boolean {
+        val line = moves
+        return line.isNullOrEmpty() || board.isEmpty() || board == line || board.startsWith("$line ")
     }
 }
 
-/**
- * Corpus health straight from the baked index's manifest.
- *
- * The Postgres reader answers "did a seed complete?", a question about a mutable external system.
- * Here the corpus ships inside the image, so the honest answer is "this is the corpus this build
- * contains" — always ready, and versioned by the same content hash [SeedMain] would have written.
- */
+/** Corpus health comes from the same manifest as the data, without an external service. */
 class IndexCorpusStatusReader(private val index: CorpusIndex) : CorpusStatusReader {
     override fun read(): CorpusDiagnostics = CorpusDiagnostics(
         ready = true,

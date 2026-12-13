@@ -41,7 +41,7 @@ actual suspend fun probeAvailableLocalVendors(): List<VendorRoute> {
             // not the "borrow and return" release() the interface warns about; leaving them open
             // leaked a GenerativeModel per probe call, and the bench calls this repeatedly inside
             // the window it is timing.
-            runCatching { mlKit.release() }
+            runCatching { mlKit.close() }
         }
     }
 

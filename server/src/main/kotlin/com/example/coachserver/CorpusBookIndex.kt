@@ -4,28 +4,16 @@ import com.example.coachapi.Passage
 import java.nio.file.Path
 
 /**
- * The book tier of retrieval, in memory and without a database.
- *
- * `PostgresPassageRepository.queryBook` is the production implementation, and it is only checkable
- * where Docker is: `OpeningRetrievalGroundingTest` is `disabledWithoutDocker`. That left the
- * *correctness* of opening identification — the thing that was measured wrong 8/8 times and shipped
- * anyway, because every wrong answer was fluent, cited and validator-approved — resting entirely on
- * a suite that a runner can silently skip, and on nothing at all in the eval scorecard.
- *
- * This class exists so the same question ("does this move prefix resolve to the right opening?") can
- * be asked from a plain JVM process over the checked-in corpus, and therefore gated as an AUTOMATED
- * eval row on every PR.
- *
- * **It is a second implementation of a rule that already exists in SQL, so it is pinned to the
- * first one**: `OpeningRetrievalGroundingTest` runs both over the same move lists and asserts they
- * resolve identically. Without that, this index drifting from the SQL would turn the new gate green
- * while production regressed — a worse outcome than having no gate.
+ * Independent book-only reference. Production uses [InMemoryPassageRepository] for both book and
+ * lexical retrieval; the Docker-backed grounding suite checks this reference and production
+ * against the historical SQL book tier. Keeping this small index separate makes that comparison
+ * independent of the live implementation.
  */
 class CorpusBookIndex(entries: List<SeedMain.CorpusEntry>) {
 
     /**
      * Book rows only (a passage with no move sequence — a concept note — is reachable in production
-     * solely through the vector tier), longest first. The ordering mirrors the SQL's
+     * through the lexical tier), longest first. The ordering mirrors the SQL's
      * `ORDER BY length(moves) DESC`: 1.e4 alone is the King's Pawn Game, but 1.e4 c5 is the
      * Sicilian, and the deeper line has to win.
      */

@@ -7,11 +7,12 @@ import com.example.coachapi.Passage
 import com.example.coachapi.PositionChatRequest
 import com.example.coachserver.ChatServerDependencies
 import com.example.coachserver.ComposeAttempt
-import com.example.coachserver.CorpusBookIndex
-import com.example.coachserver.Embedder
+import com.example.coachserver.InMemoryPassageRepository
+import com.example.coachserver.IndexedPassage
+import com.example.coachserver.SeedMain
 import com.example.coachserver.LlmComposer
 import com.example.coachserver.OpeningQueryBuilder
-import com.example.coachserver.PassageRepository
+import com.example.coachserver.PassageRetriever
 import com.example.coachserver.PositionChatQueryBuilder
 import com.example.coachserver.PositionChatService
 import com.example.coachserver.RequestRateLimiter
@@ -48,6 +49,7 @@ import com.example.ondeviceai.ThermalState
 import com.example.ondeviceai.VendorRoute
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.toList
@@ -78,7 +80,12 @@ fun main() {
     // runBlocking with no ceiling, then merge its stats into the scorecard.
     val llmStats = runBlocking { evaluateLlmComposed(openingCases) }
 
-    val stats = deterministicStats + llmStats
+    // The deployed route is the same shape: real HTTP to a provider-backed server, paced under its
+    // rate limit, so 100 cases take minutes. Inside testApplication it hit the 60s ceiling and
+    // failed the whole run.
+    val deployedStats = runBlocking { evaluateDeployed(openingCases) }
+
+    val stats = deterministicStats + deployedStats + llmStats
     // Recalibration aid: `EVAL_CALIBRATION=1 ./gradlew :evals:run` prints the reading-grade
     // distribution the FluencySurface bounds are derived from. See
     // docs/benchmarks/on-device-ai/fluency-calibration.md.
@@ -92,6 +99,11 @@ fun main() {
         .filter { it.groundingViolations > 0 || it.diagRetrievalViolations > 0 || it.diagTerminalViolations > 0 || it.diagCorpusViolations > 0 }
     check(regressions.isEmpty()) {
         "Grounding/diagnostic violations detected: ${regressions.joinToString { "${it.route}=${it.groundingViolations}/${it.diagRetrievalViolations}/${it.diagTerminalViolations}/${it.diagCorpusViolations}" }}"
+    }
+
+    val routingViolations = stats.firstOrNull { it.route == "route-selection" && it.available }?.fallbacks ?: 0
+    check(routingViolations == 0) {
+        "Layer 2 routing invariant violations detected: $routingViolations"
     }
 
     val templateChat = stats.firstOrNull { it.route == "local-template-chat" }
@@ -136,7 +148,6 @@ private fun runTestApplicationRoutes(
             }.body()
         }
         collected += evaluateChatRoute("local-template-chat", openingCases.toChatTranscripts(), localClient)
-        collected += evaluateDeployed(openingCases)
     }
     return collected
 }
@@ -173,31 +184,19 @@ internal fun caseSpecificOpeningDependencies(
         )
     }
     return ServerDependencies(
-        embedder = Embedder { query ->
-            FloatArray(384).also { embedding ->
-                embedding[0] = (indexByQuery[query]?.plus(1) ?: 0).toFloat()
-            }
-        },
-        passageRepository = object : PassageRepository {
+        passageRepository = object : PassageRetriever {
             override fun retrieve(
-                embedding: FloatArray,
+                query: String,
                 limit: Int,
                 movesSan: List<String>,
                 eco: String?,
             ): RetrievalResult {
-                val index = embedding[0].toInt() - 1
+                val index = indexByQuery[query] ?: -1
                 return RetrievalResult(
                     passages.getOrNull(index)?.let(::listOf).orEmpty().take(limit),
                     eco,
                 )
             }
-
-            override fun upsert(
-                passage: Passage,
-                embedding: FloatArray,
-                eco: String?,
-                moves: String?,
-            ) = Unit
         },
         composer = composer,
         corpusStatusReader = com.example.coachserver.CorpusStatusReader { com.example.coachapi.CorpusDiagnostics(ready = true) },
@@ -230,31 +229,19 @@ internal fun caseSpecificChatDependencies(cases: List<GoldenCase>): ChatServerDe
         }
     }
     return ChatServerDependencies(
-        embedder = Embedder { query ->
-            FloatArray(384).also { embedding ->
-                embedding[0] = (indexByQuery[query]?.plus(1) ?: 0).toFloat()
-            }
-        },
-        passageRepository = object : PassageRepository {
+        passageRepository = object : PassageRetriever {
             override fun retrieve(
-                embedding: FloatArray,
+                query: String,
                 limit: Int,
                 movesSan: List<String>,
                 eco: String?,
             ): RetrievalResult {
-                val index = embedding[0].toInt() - 1
+                val index = indexByQuery[query] ?: -1
                 return RetrievalResult(
                     passages.getOrNull(index)?.let(::listOf).orEmpty().take(limit),
                     eco,
                 )
             }
-
-            override fun upsert(
-                passage: Passage,
-                embedding: FloatArray,
-                eco: String?,
-                moves: String?,
-            ) = Unit
         },
         streamingChatComposer = TemplateChatComposer(),
         corpusStatusReader = com.example.coachserver.CorpusStatusReader { com.example.coachapi.CorpusDiagnostics(ready = true) },
@@ -304,7 +291,7 @@ private fun describeConcept(concept: String): String? = when (concept.lowercase(
  *
  * Every golden case carries the ECO its move sequence belongs to, so the check is exact rather than
  * statistical: resolve the ECO from the moves through the same longest-prefix rule production uses
- * (see [CorpusBookIndex], pinned to the SQL by `OpeningRetrievalGroundingTest`), and a mismatch is a
+ * (see [InMemoryPassageRepository], whose book tier is checked against the SQL reference), and a mismatch is a
  * grounding violation. This runs with no database, no Docker, no network and no key, which is what
  * makes it AUTOMATED — and being AUTOMATED is what makes it fail the build.
  */
@@ -312,11 +299,14 @@ internal fun evaluateBookRetrieval(openingCases: List<GoldenCase>, corpusDirecto
     val stats = RouteStats(route = "book-retrieval", collection = CollectionMode.AUTOMATED)
     // Deliberately not guarded by a directory-exists check that degrades to "unavailable": a gate
     // that disappears when its input moves is the thing this row exists to prevent.
-    val index = CorpusBookIndex.fromCorpus(Path.of(corpusDirectory))
+    val repository = InMemoryPassageRepository(SeedMain.loadCorpus(Path.of(corpusDirectory)).map {
+        IndexedPassage(it.passage, it.eco, it.moves)
+    })
     val failures = openingCases.mapNotNull { case ->
-        val resolved = index.resolve(case.movesSan)?.eco
+        val retrieval = repository.retrieve(OpeningQueryBuilder.build(case.toOpeningRequest()), 4, case.movesSan, null)
+        val resolved = retrieval.resolvedEco
         stats.cases++
-        if (resolved == case.eco) {
+        if (resolved == case.eco && retrieval.passages.firstOrNull()?.title?.startsWith("${case.eco} ") == true) {
             null
         } else {
             stats.groundingViolations++
@@ -358,35 +348,42 @@ private suspend fun evaluateFake(cases: List<GoldenCase>): RouteStats {
 }
 
 /**
- * @param knowsRetrievedPassage whether this route's retrieval is the harness's own fixture, in
- * which case the passage each case was grounded in is known and the answer can be anchored to it.
- * The deployed route retrieves from the live corpus, so it is scored on concept coverage alone —
- * see [EvalScorer.scoreOpening].
+ * @param score grounds one answer. The default anchors it to the harness's own fixture passage,
+ * which is what the local server retrieves. The deployed route retrieves from the live corpus and
+ * passes [EvalScorer.scoreOpeningAgainstReturnedPassages] instead.
  */
 private suspend fun evaluateOpeningRoute(
     name: String,
     cases: List<GoldenCase>,
+    layer: EvalLayer = EvalLayer.ROUTING_RETRIEVAL_GROUNDING,
     collection: CollectionMode = CollectionMode.AUTOMATED,
-    knowsRetrievedPassage: Boolean = true,
+    score: (GoldenCase, OpeningExplainRequest, OpeningExplainResponse) -> OutputScore = { case, _, response ->
+        EvalScorer.scoreOpening(case, response.text, passageText = openingConceptsPassage(case.expectedConcepts))
+    },
     request: suspend (OpeningExplainRequest) -> OpeningExplainResponse,
 ): RouteStats {
-    val stats = RouteStats(route = name, collection = collection)
+    val stats = RouteStats(route = name, layer = layer, collection = collection)
     cases.forEach { case ->
-        val response = request(case.toOpeningRequest())
+        val openingRequest = case.toOpeningRequest()
+        val response = request(openingRequest)
         val diagnosticScore = response.diagnostics?.let { EvalScorer.scoreDiagnostics(case.eco, it) }
         stats.record(
-            EvalScorer.scoreOpening(
-                case,
-                response.text,
-                passageText = openingConceptsPassage(case.expectedConcepts).takeIf { knowsRetrievedPassage },
-            ),
+            score(case, openingRequest, response),
             retried = false,
-            fellBack = response.composerId.contains("fallback"),
+            fellBack = response.fellBack(),
             diagnosticScore = diagnosticScore
         )
     }
     return stats
 }
+
+/**
+ * A provider answer the server replaced. The server reports that as `template-v1` with a
+ * non-`completed` finishReason, never as a composer id containing "fallback", so the id alone
+ * scored every vetoed LLM answer on a deployment as a success.
+ */
+private fun OpeningExplainResponse.fellBack(): Boolean =
+    composerId.contains("fallback") || (diagnostics?.finishReason ?: "completed") != "completed"
 
 /**
  * Scores the multi-turn chat route. Each scripted transcript is streamed turn-by-turn against the
@@ -395,18 +392,35 @@ private suspend fun evaluateOpeningRoute(
  * deterministic template composer neither retries nor falls back, so a violation here is a real
  * regression in the chat grounding path.
  */
+private data class StreamedChatTurn(
+    val events: List<ChatStreamEvent>,
+    val ttftMs: Long,
+    val completeMs: Long,
+    val tokenEvents: Int,
+    val timing: ChatStreamTiming,
+)
+
 private suspend fun evaluateChatRoute(
     name: String,
     transcripts: List<ChatTranscript>,
     client: HttpClient,
 ): RouteStats {
     val stats = RouteStats(route = name, collection = CollectionMode.AUTOMATED)
+    val ttftSamples = mutableListOf<Long>()
+    val completeSamples = mutableListOf<Long>()
+    val tokenCounts = mutableListOf<Int>()
+    val streamTimings = mutableListOf<ChatStreamTiming>()
     transcripts.forEach { transcript ->
         transcript.turns.forEachIndexed { turnIndex, turn ->
-            val events = streamChat(client, transcript.toRequest(turnIndex))
+            val streamed = streamChat(client, transcript.toRequest(turnIndex))
+            val events = streamed.events
             val text = events.accumulateTurnText()
             val diagEvent = events.lastOrNull { it.type == ChatStreamEvent.TYPE_DIAGNOSTICS }
             val diagnosticScore = diagEvent?.diagnostics?.let { EvalScorer.scoreDiagnostics(transcript.case.eco, it) }
+            ttftSamples += streamed.ttftMs
+            completeSamples += streamed.completeMs
+            tokenCounts += streamed.tokenEvents
+            streamTimings += streamed.timing
             stats.record(
                 EvalScorer.scoreChat(turn, text),
                 retried = false,
@@ -415,13 +429,42 @@ private suspend fun evaluateChatRoute(
             )
         }
     }
+    writeChatTimingSummary(name, ttftSamples, completeSamples, tokenCounts, streamTimings)
     return stats
 }
 
-/** Streams one chat turn over the in-process server, collecting the SSE [ChatStreamEvent]s. */
-private suspend fun streamChat(client: HttpClient, request: PositionChatRequest): List<ChatStreamEvent> {
+private fun writeChatTimingSummary(
+    route: String,
+    ttftSamples: List<Long>,
+    completeSamples: List<Long>,
+    tokenCounts: List<Int>,
+    streamTimings: List<ChatStreamTiming>,
+) {
+    if (ttftSamples.isEmpty()) return
+    val sortedTtft = ttftSamples.sorted()
+    val sortedComplete = completeSamples.sorted()
+    val sortedTokens = tokenCounts.sorted()
+    val summary = buildString {
+        appendLine("route=$route turns=${ttftSamples.size}")
+        appendLine("ttft_ms p50=${nearestRankPercentile(sortedTtft, 0.50)} p95=${nearestRankPercentile(sortedTtft, 0.95)}")
+        appendLine("complete_ms p50=${nearestRankPercentile(sortedComplete, 0.50)} p95=${nearestRankPercentile(sortedComplete, 0.95)}")
+        // Nearest-rank like the two lines above; `sorted[size / 2]` picked the upper median, so the
+        // three p50s in this file were computed two different ways.
+        val tokenP50 = nearestRankPercentile(sortedTokens.map { it.toLong() }, 0.50)
+        appendLine("token_events min=${sortedTokens.first()} p50=$tokenP50 max=${sortedTokens.last()}")
+        ChatStreamTiming.summaryLines(streamTimings).forEach { appendLine(it) }
+    }
+    java.io.File("build/$route-timings.txt").apply { parentFile?.mkdirs() }.writeText(summary)
+}
+
+/** Streams one chat turn over the in-process server, collecting the SSE [ChatStreamEvent]s and timing. */
+private suspend fun streamChat(client: HttpClient, request: PositionChatRequest): StreamedChatTurn {
     val events = mutableListOf<ChatStreamEvent>()
     val json = Json { ignoreUnknownKeys = true }
+    val startNs = System.nanoTime()
+    var firstTokenNs: Long? = null
+    var tokenEvents = 0
+    val tokenArrivalNs = mutableListOf<Long>()
     client.preparePost("/v1/positions/chat/stream") {
         contentType(ContentType.Application.Json)
         setBody(request)
@@ -435,6 +478,14 @@ private suspend fun streamChat(client: HttpClient, request: PositionChatRequest)
             if (payload.isEmpty()) continue
             val event = runCatching { json.decodeFromString(ChatStreamEvent.serializer(), payload) }.getOrNull()
                 ?: continue
+            if (event.type == ChatStreamEvent.TYPE_TOKEN) {
+                tokenEvents++
+                val now = System.nanoTime()
+                tokenArrivalNs += now
+                if (firstTokenNs == null) firstTokenNs = now
+            } else if (firstTokenNs == null && (event.type == ChatStreamEvent.TYPE_FALLBACK || event.type == ChatStreamEvent.TYPE_DONE)) {
+                firstTokenNs = System.nanoTime()
+            }
             events.add(event)
             if (event.type == ChatStreamEvent.TYPE_DONE ||
                 event.type == ChatStreamEvent.TYPE_FALLBACK ||
@@ -442,44 +493,102 @@ private suspend fun streamChat(client: HttpClient, request: PositionChatRequest)
             ) break
         }
     }
-    return events
+    val endNs = System.nanoTime()
+    val ttftMs = ((firstTokenNs ?: endNs) - startNs) / 1_000_000L
+    val completeMs = (endNs - startNs) / 1_000_000L
+    return StreamedChatTurn(
+        events = events,
+        ttftMs = ttftMs.coerceAtLeast(0L),
+        completeMs = completeMs.coerceAtLeast(0L),
+        tokenEvents = tokenEvents,
+        timing = ChatStreamTiming.of(tokenArrivalNs),
+    )
 }
 
 private suspend fun evaluateDeployed(cases: List<GoldenCase>): RouteStats {
     val baseUrl = System.getenv("COACH_DEPLOYED_URL")?.trim()?.trimEnd('/')
         ?: return RouteStats(
             route = "deployed-cloud",
+            layer = EvalLayer.PRODUCT_QUALITY,
             collection = CollectionMode.OPTIONAL,
             available = false,
             note = "COACH_DEPLOYED_URL not set",
         )
+    // A provider-backed deployment answers in ~2-7 s and the first request may wake a suspended
+    // machine, so the old 3 s timeout turned the whole row into "unreachable" on the first slow
+    // answer. The deployment also allows 30 requests/minute per IP (FixedWindowRateLimiter), so
+    // the cases are paced below that instead of being sent back to back into 429s.
+    val intervalMs = System.getenv("EVAL_DEPLOYED_INTERVAL_MS")?.toLongOrNull()?.takeIf { it >= 0 } ?: 2_100L
     val client = HttpClient(CIO) {
         install(ContentNegotiation) { json(Json { ignoreUnknownKeys = false }) }
         install(HttpTimeout) {
-            requestTimeoutMillis = 3_000
-            connectTimeoutMillis = 3_000
+            requestTimeoutMillis = 30_000
+            socketTimeoutMillis = 30_000
+            connectTimeoutMillis = 10_000
         }
     }
+    val composers = sortedMapOf<String, Int>()
+    val finishReasons = sortedMapOf<String, Int>()
+    val latenciesMs = mutableListOf<Long>()
+    val attemptLog = StringBuilder()
+    val grounding = ReturnedPassageTally()
+    var lastStart = 0L
     return try {
         client.get("$baseUrl/health")
         evaluateOpeningRoute(
             name = "deployed-cloud",
             cases = cases,
+            layer = EvalLayer.PRODUCT_QUALITY,
             collection = CollectionMode.OPTIONAL,
-            // The live corpus decides what comes back; the harness cannot know which passage was
-            // retrieved, so this row is concept coverage only.
-            knowsRetrievedPassage = false,
+            // The live corpus decides what comes back, and the response says what that was. Score
+            // against it: the fixture passage states concepts the live corpus does not.
+            score = { case, request, response ->
+                val scored = EvalScorer.scoreOpeningAgainstReturnedPassages(
+                    case,
+                    response.text,
+                    response.passages,
+                    movesSan = request.movesSan,
+                )
+                grounding.record(scored)
+                attemptLog.appendLine(
+                    "case=${case.id} moves=${request.movesSan.joinToString(" ")} " +
+                        "composer=${response.composerId} finish=${response.diagnostics?.finishReason} " +
+                        "latency_ms=${latenciesMs.lastOrNull()} grounded=${scored.score.grounded} " +
+                        "required=${scored.requiredConcepts} unsupported=${scored.unsupportedConcepts} " +
+                        "uncovered=${scored.uncoveredConcepts} anchored=${scored.anchored} " +
+                        "cited_lines=${scored.citedBookLines.map { "${it.sourceId}:${it.relation}" }} " +
+                        "passages=${response.passages.map { it.sourceId }}",
+                )
+                attemptLog.appendLine(response.text).appendLine()
+                scored.score
+            },
         ) { request ->
-            client.post("$baseUrl/v1/openings/explain") {
+            val wait = intervalMs - (System.currentTimeMillis() - lastStart)
+            if (lastStart != 0L && wait > 0) delay(wait)
+            lastStart = System.currentTimeMillis()
+            val response: OpeningExplainResponse = client.post("$baseUrl/v1/openings/explain") {
                 contentType(ContentType.Application.Json)
                 setBody(request)
             }.body()
+            latenciesMs += System.currentTimeMillis() - lastStart
+            composers.merge(response.composerId, 1, Int::plus)
+            finishReasons.merge(response.diagnostics?.finishReason ?: "none", 1, Int::plus)
+            response
+        }.also { stats ->
+            java.io.File("build/deployed-cloud-attempts.txt").apply { parentFile?.mkdirs() }.writeText(attemptLog.toString())
+            val sorted = latenciesMs.sorted()
+            fun p(q: Double) = sorted[((sorted.size - 1) * q).toInt()]
+            stats.note = "url=$baseUrl — composers $composers — finishReason $finishReasons — " +
+                grounding.summary() +
+                (if (sorted.isEmpty()) "" else " — client latency ms p50=${p(0.5)} p90=${p(0.9)} max=${sorted.last()}") +
+                " — answers in evals/build/deployed-cloud-attempts.txt"
         }
     } catch (exception: CancellationException) {
         throw exception
     } catch (exception: Exception) {
         RouteStats(
             route = "deployed-cloud",
+            layer = EvalLayer.PRODUCT_QUALITY,
             collection = CollectionMode.OPTIONAL,
             available = false,
             note = "unreachable: ${exception::class.simpleName}",
@@ -519,25 +628,27 @@ private suspend fun evaluateLlmComposed(cases: List<GoldenCase>): RouteStats {
     if (composer !is LlmComposer) {
         return RouteStats(
             route = "local-llm-compose",
+            layer = EvalLayer.PRODUCT_QUALITY,
             collection = CollectionMode.OPTIONAL,
             available = false,
             note = "COACH_LLM_API_KEY or token prices not set",
         )
     }
-    // A redacted fingerprint of the credential actually in the JVM, printed once. "Please pass a
-    // valid API key" on all 100 calls, from a key that works in curl, is a value-transport problem
-    // (stray quotes, a trailing newline, an unexpanded placeholder, a stale daemon environment) and
-    // nothing in the run could distinguish those from a revoked key. Four characters of prefix
-    // cannot reconstruct a 39-character secret, and the length alone settles the common cases.
+    // Report credential shape only, never any of its characters. This diagnoses whitespace or
+    // quoting errors without retaining credential material in evaluation artifacts.
     val environment = System.getenv()
     environment["COACH_LLM_API_KEY"]?.let { key ->
         System.err.println(
-            "[llm-route] key chars=${key.length} prefix=${key.take(4)}… " +
+            "[llm-route] key chars=${key.length} " +
                 "trailing_whitespace=${key != key.trim()} quoted=${key.startsWith("'") || key.startsWith("\"")} " +
                 "model=${environment["COACH_LLM_MODEL"]} url=${environment["COACH_LLM_API_URL"]}",
         )
     }
-    val stats = RouteStats(route = "local-llm-compose", collection = CollectionMode.OPTIONAL)
+    val stats = RouteStats(
+        route = "local-llm-compose",
+        layer = EvalLayer.PRODUCT_QUALITY,
+        collection = CollectionMode.OPTIONAL,
+    )
     val (_, passagesByCase) = caseSpecificRetrieval(cases)
     val composedByCase = mapCasesConcurrently(cases) { case ->
         // LlmComposer.compose() does a blocking java.net.http.HttpClient.send() to a real LLM
@@ -566,6 +677,27 @@ private suspend fun evaluateLlmComposed(cases: List<GoldenCase>): RouteStats {
             diagnosticScore = null // Local LLM compose skips the HTTP layer
         )
     }
+    // Blind-audit input (Layer 4): each accepted LLM answer beside what TemplateComposer writes
+    // from the same passages — the text the product shows without a provider. Feed it to
+    // `./gradlew :evals:exportAuditPack -Psurface=pairs -Pfile=build/audit-input/local-llm-compose-pairs.jsonl`.
+    val template = TemplateComposer()
+    AuditCandidates.writePairsFile(
+        composedByCase.filter { (_, composed) -> composed.composerId == LlmComposer.ID }.map { (case, composed) ->
+            AuditCandidate(
+                caseId = case.id,
+                surface = "opening-explainer",
+                modelText = composed.text,
+                baselineText = template.compose(case.toOpeningRequest(), passagesByCase[case.id].orEmpty()).text,
+                baselineName = "TemplateComposer",
+                modelIdentifier = environment["COACH_LLM_MODEL"].orEmpty(),
+                context = buildMap {
+                    case.eco?.let { put("eco", it) }
+                    put("moves", case.movesSan.joinToString(" "))
+                },
+            )
+        },
+        Path.of("build/audit-input/local-llm-compose-pairs.jsonl"),
+    )
     // Same reason: the attempt log is sorted back into case order so two runs of the same build
     // produce a diffable file.
     val caseOrder = cases.withIndex().associate { (index, case) -> case.id to index }
@@ -625,6 +757,7 @@ private fun summarizeAttempts(attempts: List<ComposeAttempt>): String {
         // and the two are routinely different — so a row quoted as "the cloud composer's numbers"
         // may describe a model the deployment has never run.
         "model=${System.getenv("COACH_LLM_MODEL") ?: "unset (gpt-4.1-mini default)"}",
+        "reasoning=${System.getenv("COACH_LLM_REASONING_EFFORT") ?: "provider default"}",
         byLabel.entries.sortedByDescending { it.value }.joinToString(", ") { "${it.key} ${it.value}" },
         detail,
         billedOutputTokens(attempts),
@@ -762,6 +895,7 @@ data class RouteStats(
     val route: String,
     val collection: CollectionMode,
     val available: Boolean = true,
+    val layer: EvalLayer = EvalLayer.ROUTING_RETRIEVAL_GROUNDING,
     // var, not val: the LLM route can only explain its fallback rate after the run.
     var note: String = "",
     var cases: Int = 0,
@@ -830,12 +964,16 @@ object ScorecardWriter {
         appendLine()
         appendLine("> Candidate dataset: $totalCases total cases, $openingCases opening cases. Owner hand-review is still required before article publication.")
         appendLine()
-        appendLine("| Route | Cases | Grounding violation | Diag retrieval | Diag terminal | Diag corpus | Reading grade | Fluency violation | Retry | Fallback | Length violation | Collection |")
-        appendLine("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|")
+        appendLine(EvalLayer.renderOverviewTable())
+        appendLine()
+        appendLine("## Route scorecard")
+        appendLine()
+        appendLine("| Route | Layer | Cases | Grounding violation | Diag retrieval | Diag terminal | Diag corpus | Reading grade | Fluency violation | Retry | Fallback | Length violation | Collection |")
+        appendLine("|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|")
         stats.forEach { stat ->
             if (stat.available) {
                 appendLine(
-                    "| ${stat.route} | ${stat.cases} | ${percent(stat.groundingViolations, stat.cases)} | " +
+                    "| ${stat.route} | ${stat.layer.code} | ${stat.cases} | ${percent(stat.groundingViolations, stat.cases)} | " +
                         // "—", not "0.0%", when the row never collected a diagnostic. A row that was
                         // not measured must not read as a clean row — the same rule the absent-row
                         // banner already applies at row granularity, applied at column granularity.
@@ -857,7 +995,7 @@ object ScorecardWriter {
                         "${stat.collection.name.lowercase()}${stat.note.takeIf(String::isNotBlank)?.let { " ($it)" }.orEmpty()} |",
                 )
             } else {
-                appendLine("| ${stat.route} | — | — | — | — | — | — | — | — | — | — | ${stat.collection.name.lowercase()} (${stat.note}) |")
+                appendLine("| ${stat.route} | ${stat.layer.code} | — | — | — | — | — | — | — | — | — | — | ${stat.collection.name.lowercase()} (${stat.note}) |")
             }
         }
         MANUAL_ROWS.forEach { appendLine(it.render()) }
@@ -867,7 +1005,7 @@ object ScorecardWriter {
             appendLine(it)
         }
         appendLine()
-        appendLine("The scorer is rule-based: move cases use `MoveCoachResponseValidator`; opening cases require all `expectedConcepts`; multi-turn chat cases require at least one expected concept per turn (the no-drift check). No judge model is used.")
+        appendLine("The scorer is rule-based: move cases use `MoveCoachResponseValidator`; opening cases require all `expectedConcepts` and content shared with the retrieved passage (on `deployed-cloud`, with the passages the response returned, and only the concepts those passages support); multi-turn chat cases require at least one expected concept per turn (the no-drift check). No judge model is used.")
     }
 
     /**
@@ -904,8 +1042,14 @@ object ScorecardWriter {
      *
      * **Cell count must match the header.** These rows are rendered by hand, so a new column added
      * to the automated rows above does not reach them — it silently shifts every manual value one
-     * column left. [fluencyViolation] is `—` because these runs predate the fluency scorer and were
-     * transcribed from device output, not re-scored.
+     * column left. That happened once: the three `Diag` columns landed after `Grounding violation`
+     * and every manual row published its reading grade under `Diag retrieval` and its fluency
+     * figure under `Diag terminal`. `ScorecardWriterTest` now fails on any row whose cell count
+     * differs from the header's. [fluencyViolation] is `—` because these runs predate the fluency
+     * scorer and were transcribed from device output, not re-scored.
+     *
+     * The `Diag` cells are always `—`: they score the server's `CloudDiagnostics` event, and a
+     * device run has no server to emit one.
      */
     private data class ManualRow(
         val route: String,
@@ -917,9 +1061,10 @@ object ScorecardWriter {
         val note: String,
         val fluencyViolation: String = "—",
         val readingGrade: String = "—",
+        val layer: EvalLayer = EvalLayer.PRODUCT_QUALITY,
     ) {
         fun render(): String =
-            "| $route | $cases | $groundingViolation | $readingGrade | $fluencyViolation | " +
+            "| $route | ${layer.code} | $cases | $groundingViolation | — | — | — | $readingGrade | $fluencyViolation | " +
                 "$retry | $fallback | $lengthViolation | manual ($note) |"
     }
 

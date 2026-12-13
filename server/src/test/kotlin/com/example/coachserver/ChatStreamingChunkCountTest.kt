@@ -26,9 +26,10 @@ import kotlin.test.assertTrue
  *   lines arriving together.
  * - **[LlmChatComposer]'s think-stripping state machine** — ruled out here: given deltas, it emits
  *   chunks, including across a `<think>` block and a code fence.
- * - **The provider**, which leaves it upstream of this codebase. `OpenAiCompatibleStreamingLlmClient`
- *   already knows this happens and handles it (`deltas == 0` → emit the whole completion as one
- *   chunk, with a `chat-provider-oneshot` log line naming it).
+ * - **The outbound request** — a later HTTP capture found `stream=true` was a defaulted Kotlin
+ *   field, so serialization omitted it. [ProviderReasoningEffortTest] now pins that it is actually
+ *   sent. The client still supports providers that return a whole JSON response to a stream request.
+
  */
 class ChatStreamingChunkCountTest {
 
@@ -46,7 +47,7 @@ class ChatStreamingChunkCountTest {
     )
 
     private fun composerOver(deltas: List<String>) = LlmChatComposer(
-        client = { _, _, _, _ -> flow { deltas.forEach { emit(it) } } },
+        client = { _, _, _, _ -> flow { deltas.forEach { emit(LlmStreamEvent.Text(it)) } } },
         fallback = TemplateChatComposer(),
         budget = ProviderCostBudget(maxUsdCents = 5.0, inputUsdPerMillionTokens = 0.0, outputUsdPerMillionTokens = 0.0),
     )

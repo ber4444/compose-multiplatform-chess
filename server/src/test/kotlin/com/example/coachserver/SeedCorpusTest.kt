@@ -1,8 +1,11 @@
 package com.example.coachserver
 
+import com.example.coachapi.OpeningExplainRequest
+import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
@@ -36,5 +39,37 @@ class SeedCorpusTest {
             )
         }
         assertTrue(entries.any { it.passage.sourceId.startsWith("concept-") })
+    }
+
+    @Test
+    fun `no corpus passage title keeps a markdown heading marker`() {
+        // Titles are quoted verbatim ("Central control: Controlling central squares…"), so a stray
+        // '#' left by the markdown loader reaches the user. It did: a deployed template-v1 answer on
+        // 2026-11-28 read "… # Central control: Controlling central squares …".
+        val entries = SeedMain.loadCorpus(Path.of("corpus"))
+
+        val marked = entries.filter { it.passage.title.startsWith("#") }.map { it.passage.title }
+        assertTrue(marked.isEmpty(), "Titles still carrying '#': $marked")
+        assertTrue(entries.none { it.passage.title.isBlank() }, "Every passage needs a title")
+
+        val headings = Files.readAllLines(Path.of("corpus/concepts.md"))
+            .filter { it.startsWith("## ") }
+            .map { it.removePrefix("## ").trim() }
+        val conceptTitles = entries.filter { it.passage.sourceId.startsWith("concept-") }.map { it.passage.title }
+        assertEquals(headings, conceptTitles)
+    }
+
+    @Test
+    fun `template answer quoting a concept passage carries no heading marker`() {
+        val concept = SeedMain.loadCorpus(Path.of("corpus"))
+            .first { it.passage.sourceId.startsWith("concept-") }.passage
+
+        val text = TemplateComposer().compose(
+            OpeningExplainRequest(fen = "startpos", movesSan = listOf("e4")),
+            listOf(concept),
+        ).text
+
+        assertTrue(text.startsWith("${concept.title}: "), text)
+        assertFalse('#' in text, text)
     }
 }

@@ -145,8 +145,8 @@ class EvalScorerTest {
         )
         val dependencies = caseSpecificOpeningDependencies(listOf(first, second))
 
-        val embedding = dependencies.embedder.embed(OpeningQueryBuilder.build(second.toOpeningRequest()))
-        val passages = dependencies.passageRepository.retrieve(embedding, 4).passages
+        val query = OpeningQueryBuilder.build(second.toOpeningRequest())
+        val passages = dependencies.passageRepository.retrieve(query, 4).passages
 
         assertEquals(listOf("lichess-d00-second"), passages.map { it.sourceId })
         // Was `assertFalse(scoreOpening(first, secondsPassage).grounded)` — using the scorer as a

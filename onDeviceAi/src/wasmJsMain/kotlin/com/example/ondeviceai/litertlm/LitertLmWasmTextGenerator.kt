@@ -205,12 +205,15 @@ class LitertLmWasmTextGenerator(
         // backend's Qwen3-0.6B (~347 MB), but correctness wins over size for an opt-in
         // feature, and `@litert-lm/core` only verifies the Gemma 4 `-web.litertlm`
         // files — non-documented models are not guaranteed to load on WebGPU.
+        // From 0.20.0 the package documents the same file as `-gpu.litertlm` and treats
+        // `-web.litertlm` as its old name (`OLD_GPU_FILE` in dist/model_input.js); the repo
+        // still serves both, so this URL is unchanged.
         const val DEFAULT_MODEL_URL =
             "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it-web.litertlm"
 
         // @litert-lm/core (LiteRT-LM for Web) on the jsdelivr ESM CDN.
         const val DEFAULT_LITERTLM_MODULE_URL =
-            "https://cdn.jsdelivr.net/npm/@litert-lm/core@0.14.0/+esm"
+            "https://cdn.jsdelivr.net/npm/@litert-lm/core@0.20.0/+esm"
     }
 }
 

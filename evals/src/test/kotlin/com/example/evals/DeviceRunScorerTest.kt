@@ -57,16 +57,37 @@ class DeviceRunScorerTest {
     }
 
     /**
-     * Both rows that carry text carry a baseline — and one of them is rejected by a rule that
-     * cannot mean here what it says: the deterministic line *is* the prompt's baseline sentence, so
-     * it echoes the prompt by construction. On the full 100-case run that rule accounts for 17 of
-     * the 28 baseline rejections, and reading `72/100` as a verdict on `DeterministicCoach` is the
-     * mistake this breakdown exists to prevent.
+     * Both rows that carry text carry a baseline, scored as their own column.
+     *
+     * On a current run one of these would be rejected by a rule that cannot mean here what it says:
+     * `DeterministicCoach`'s win-probability line is the same sentence as the prompt's
+     * `It drops your winning chances by N%` fact, so it echoes the prompt by construction. On the
+     * full 100-case run that rule accounted for 17 of the 28 baseline rejections, and reading
+     * `72/100` as a verdict on `DeterministicCoach` is the mistake this breakdown exists to prevent.
+     *
+     * This fixture predates #224. Its `opening-001` baseline was written when both sides truncated
+     * the 7.53-point loss to "7%"; the rebuilt prompt now rounds it to "8%", so the recorded line no
+     * longer matches the prompt line and both baselines pass. That is drift in an old recording, not
+     * a change in what the rule measures, and the next test pins the rule itself.
      */
     @Test
-    fun `scores the deterministic baseline as its own column, with the rule that rejected it`() {
+    fun `scores the deterministic baseline as its own column`() {
         val report = report()
         assertEquals(2, report.baselineScored)
+        assertEquals(2, report.baselineGrounded)
+        assertEquals(emptyMap(), report.baselineRejections)
+    }
+
+    /** The `opening-001` row as a run recorded after #224 would carry it: both sides say 8%. */
+    @Test
+    fun `echoes the prompt when the baseline and the prompt quote the same loss`() {
+        val rounded = fixture.readLines().map { line ->
+            line.replace(
+                "It drops your winning chances by 7%. e4 was stronger.",
+                "It drops your winning chances by 8%. e4 was stronger.",
+            )
+        }
+        val report = report(rounded)
         assertEquals(1, report.baselineGrounded)
         assertEquals(mapOf("echoed the prompt instead of answering it" to 1), report.baselineRejections)
     }
@@ -133,6 +154,65 @@ class DeviceRunScorerTest {
     }
 
     @Test
+    fun `extracts layer 3 latency memory and thermal telemetry ignoring zeroed failed rows`() {
+        val report = report()
+        assertEquals(985L, report.initP50Ms)
+        assertEquals(550L, report.ttftP50Ms)
+        assertEquals(587L, report.ttftP95Ms)
+        assertEquals(4385L, report.completeP50Ms)
+        assertEquals(5229L, report.completeP95Ms)
+        assertEquals(0, report.thermalEscalations)
+        assertTrue((report.peakMemoryMb ?: 0.0) > 130.0)
+        // One validator veto and one ErrorCode 30 background block: both silent in the app.
+        assertEquals(mapOf(FallbackUiState.SILENT to 2), report.fallbackUiStates)
+        val rendered = report.render()
+        assertTrue("[L2 Grounding & Validator Parity]" in rendered)
+        assertTrue("[L3 Inference & Device Resources]" in rendered)
+        assertTrue("[L4 Product Quality & Baseline Comparison]" in rendered)
+    }
+
+    /** Runs recorded before the end-to-end columns existed must still score, with those lines n/a. */
+    @Test
+    fun `a run without end-to-end columns reports them as n-a`() {
+        val report = report()
+        assertEquals(null, report.routingP50Ms)
+        assertEquals(null, report.assessmentP50Ms)
+        assertEquals(null, report.e2eFirstTextP50Ms)
+        assertEquals(0, report.e2eSamples)
+        assertTrue("e2e first text p50/p95: n/a" in report.render())
+    }
+
+    @Test
+    fun `end-to-end latency adds assessment and routing to generation`() {
+        // Per case: assessment ms, route start and route decided as offsets before generateStartMs.
+        val legs = mapOf(
+            "opening-001" to Triple(1000L, 20L, 10L),
+            "opening-003" to Triple(2000L, 40L, 35L),
+            "opening-074" to Triple(3000L, 20L, 10L),
+        )
+        val extended = fixture.readLines().map { line ->
+            val caseId = Regex("\"caseId\":\"([^\"]+)\"").find(line)!!.groupValues[1]
+            val generateStart = Regex("\"generateStartMs\":(\\d+)").find(line)!!.groupValues[1].toLong()
+            val (assessment, startBefore, decidedBefore) = legs.getValue(caseId)
+            line.dropLast(1) + ",\"assessmentMs\":$assessment,\"routeStartMs\":${generateStart - startBefore}," +
+                "\"routeDecidedMs\":${generateStart - decidedBefore}}"
+        }
+        val report = report(extended)
+        // Routing is measured on every measurable row, the text-less one included.
+        assertEquals(10L, report.routingP50Ms)
+        assertEquals(10L, report.routingP95Ms)
+        assertEquals(2000L, report.assessmentP50Ms)
+        // opening-001: 1000 + (587 TTFT + 20 routing) = 1607; opening-003: 2000 + (550 + 40) = 2590.
+        // The row that never produced text has no first text to wait for and is left out.
+        assertEquals(2, report.e2eSamples)
+        assertEquals(1607L, report.e2eFirstTextP50Ms)
+        assertEquals(2590L, report.e2eFirstTextP95Ms)
+        assertEquals(5405L, report.e2eCompleteP50Ms)
+        assertEquals(7269L, report.e2eCompleteP95Ms)
+        assertTrue("e2e first text p50/p95: 1607 / 2590 ms (n=2)" in report.render())
+    }
+
+    @Test
     fun `summary scoring replays rejected text with the assessed black plies`() {
         val history = """[
             {"uci":"e2e4","san":"e4","fenAfter":""},
@@ -155,6 +235,8 @@ class DeviceRunScorerTest {
             assertEquals(1, report.inventedCitationRows)
             assertEquals(listOf("game-001"), report.disagreements)
             assertEquals(10500L, report.p95Ms)
+            // kind FellBack with no recorded reason still counts, as Silent.
+            assertEquals(mapOf(FallbackUiState.SILENT to 1), report.fallbackUiStates)
         } finally {
             java.nio.file.Files.delete(path)
         }

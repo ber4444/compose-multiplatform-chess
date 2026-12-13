@@ -6,6 +6,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlin.time.TimeSource
 
 /**
  * The golden set, parsed and assessed the same way on every platform.
@@ -70,6 +71,13 @@ data class GoldenCaseFixture(
      * [assessGoldenCase].
      */
     val factsPopulated: Boolean = false,
+    /**
+     * Wall time of this case's engine assessment on this device, in ms — the stand-in for
+     * `runIdleAnalysis`'s searches, which a player waits through before the coach can start.
+     * `:evals:scoreDeviceRun` adds it to routing and generation time for the end-to-end latency.
+     * 0 when nothing was searched here (pre-assessed, built-in or unassessed cases).
+     */
+    val assessmentMs: Long = 0L,
 )
 
 data class GoldenFixtureLoad(
@@ -132,6 +140,7 @@ object GoldenFixtures {
         val unassessed = mutableListOf<String>()
         for (case in cases) {
             val display = case.movesSan.lastOrNull() ?: case.bestMoveUci
+            val assessmentStart = TimeSource.Monotonic.markNow()
             val assessed = if (case.fen != null && engine != null) {
                 runCatching {
                     assessGoldenCase(
@@ -160,6 +169,7 @@ object GoldenFixtures {
                     engineDifficultyName = "Hard",
                 ),
                 factsPopulated = assessed != null,
+                assessmentMs = if (assessed != null) assessmentStart.elapsedNow().inWholeMilliseconds else 0L,
             )
         }
         return GoldenFixtureLoad(fixtures, unassessed, isFallback = false)
@@ -203,6 +213,41 @@ object GoldenFixtures {
     }
 
     /**
+     * [fixtures] in the pre-assessed shape [load] detects, so facts assessed once can be replayed on
+     * every platform being compared.
+     *
+     * Written next to the parser so the two cannot disagree on the shape. The 2026-08-15 facts file
+     * was built by hand from a Pixel run's JSONL instead, and nothing then re-checked it after the
+     * side-aware [com.example.myapplication.MoveAssessor] fix: every Black move in it is still
+     * graded BEST, including moves that lose 17-24% of the mover's winning chances.
+     *
+     * Rows without facts are refused rather than exported: a pre-assessed file is trusted as
+     * `factsPopulated` on load, so a placeholder row written here would come back as data.
+     */
+    fun preAssessedJson(fixtures: List<GoldenCaseFixture>): String {
+        val unassessed = fixtures.filter { !it.factsPopulated || it.isFallbackGolden }.map { it.id }
+        require(unassessed.isEmpty()) { "refusing to export unassessed fixtures as facts: $unassessed" }
+        val rows = fixtures.map { fixture ->
+            val request = fixture.request
+            PreAssessedCaseJson(
+                id = fixture.id,
+                moveUci = request.moveUci,
+                moveDisplay = request.moveDisplay,
+                deterministicHeadline = request.deterministicHeadline,
+                deterministicExplanation = request.deterministicExplanation,
+                tags = fixture.tags,
+                moveClassName = request.moveClassName,
+                motifs = request.motifs,
+                winPercentLost = request.winPercentLost,
+                betterMoveDisplay = request.betterMoveDisplay,
+            )
+        }
+        return prettyJson.encodeToString(ListSerializer(PreAssessedCaseJson.serializer()), rows)
+    }
+
+    private val prettyJson = Json { prettyPrint = true; encodeDefaults = true }
+
+    /**
      * One JSONL row, in the shape `:evals:scoreDeviceRun` and ferryman's scripts both read.
      *
      * Shared so the two platforms cannot drift into emitting different columns, which would make
@@ -229,7 +274,9 @@ object GoldenFixtures {
             """"peakMemoryBytes":${result.peakMemoryBytes},"thermalStatusBefore":${result.thermalStatusBefore},""" +
             """"thermalStatusAfter":${result.thermalStatusAfter},"fallbackTriggered":${result.fallbackTriggered},""" +
             """"isEmulator":${result.isEmulator},"fallbackReason":${jsonStringOrNull(result.fallbackReason)},""" +
-            """"rawOutput":${jsonStringOrNull(result.rawOutput)}}"""
+            """"rawOutput":${jsonStringOrNull(result.rawOutput)},""" +
+            """"assessmentMs":${fixture.assessmentMs},"routeStartMs":${result.routeStartMs},""" +
+            """"routeDecidedMs":${result.routeDecidedMs}}"""
     }
 
     private fun jsonString(s: String): String =

@@ -25,7 +25,15 @@ import co.touchlab.kermit.Logger
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
     document.title = "Chess"
-    ComposeViewport("ComposeTarget") {
+    ComposeViewport(COMPOSE_TARGET_ID) {
+        // A lost WebGL context leaves Compose's canvas blank for good (CMP-10898), so the page
+        // reloads and resumes from the autosave below. Installed from inside the content because
+        // ComposeViewport builds the shadow root holding its canvas asynchronously.
+        DisposableEffect(Unit) {
+            val stopListening = document.getElementById(COMPOSE_TARGET_ID)
+                ?.let(::installWebGlContextLossRecovery)
+            onDispose { stopListening?.invoke() }
+        }
         // One Settings backing store shared by AppSettings and the autosave store (Phase 2).
         val settings = remember { createSettings("chess") }
         val currentGameStore = remember { CurrentGameStore(settings) }
@@ -64,9 +72,9 @@ fun main() {
             }
         }
 
-        // On-device Move Coach (LiteRT-LM for Web). Gated behind ?coach=1 on the URL
-        // so the default page load isn't forced into a ~347 MB model download — mirrors
-        // Android's FLAG_DEBUGGABLE gate and desktop's CHESS_ENABLE_COACH env var.
+        // On-device Move Coach model (LiteRT-LM for Web). Gated behind ?coach=1 on the URL so
+        // the default page load isn't forced into a ~2 GB model download (gemma-4-E2B-it-web).
+        // When off no orchestrator is attached and the coach renders DeterministicCoach's line.
         // Requires WebGPU (Chrome/Edge); on Firefox/Safari the generator's status()
         // returns Unavailable and the orchestrator falls back to MoveCoachFallback.
         val moveCoachManager = remember {
@@ -87,17 +95,21 @@ fun main() {
         AppRoot(
             viewModel = viewModel,
             settings = appSettings,
-            board3D = com.example.myapplication.board3d.wasmBoard3DSupport(viewModel),
+            board3D = com.example.myapplication.board3d.wasmBoard3DSupport(viewModel, appSettings),
             gameHistory = gameHistory,
             pgnSharer = pgnSharer,
             moveCoachManager = moveCoachManager,
             // Chat and the Opening Explainer are billed per request on the coach server; the web
             // page points at the mobile apps instead.
             aiAssistantsEnabled = false,
+            webRendererChoice = true,
             belowBoard = { MobileAppLinks() },
         )
     }
 }
+
+/** The element in `index.html` that `ComposeViewport` renders into. */
+private const val COMPOSE_TARGET_ID = "ComposeTarget"
 
 /** `?coach=1` on the page URL opts in to the on-device coach. */
 private fun isCoachEnabled(): Boolean =

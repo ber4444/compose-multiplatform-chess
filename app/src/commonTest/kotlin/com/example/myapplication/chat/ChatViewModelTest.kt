@@ -39,6 +39,31 @@ class ChatViewModelTest {
     )
 
     @Test
+    fun `repeated messages and retry retain unique stable message ids`() = runTest {
+        val vm = ChatViewModel(fakeChat(flow {
+            emit(ChatStreamEvent(ChatStreamEvent.TYPE_FALLBACK, text = "Same answer"))
+        }), scope = testScope())
+        try {
+            vm.send(gameState, "Same question")
+            advanceUntilIdle()
+            val first = vm.state.value.messages
+            vm.retry(gameState)
+            advanceUntilIdle()
+            val retried = vm.state.value.messages
+            assertEquals(first.first().id, retried.first().id)
+            assertTrue(first.last().id != retried.last().id)
+
+            vm.send(gameState, "Same question")
+            advanceUntilIdle()
+            val messages = vm.state.value.messages
+            assertEquals(4, messages.size)
+            assertEquals(messages.size, messages.map { it.id }.toSet().size)
+        } finally {
+            vm.close()
+        }
+    }
+
+    @Test
     fun `send streams tokens then finalizes the assistant message`() = runTest {
         val chat = fakeChat(
             flow {

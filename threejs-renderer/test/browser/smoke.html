@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>chess-three-renderer smoke test</title>
+  <!-- Served from the repository root by run-browser-smoke.mjs; Three.js comes from the package's
+       own node_modules so the test runs offline. -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "/threejs-renderer/node_modules/three/build/three.module.js",
+      "three/addons/": "/threejs-renderer/node_modules/three/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <script type="module" src="./smoke-page.js"></script>
+</body>
+</html>

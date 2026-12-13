@@ -1,0 +1,188 @@
+name: iOS TestFlight
+
+# Weekly iOS build of AI Chess Coach 3D, uploaded to TestFlight for the internal "Internal Testing"
+# group and the external "Public" group (every external build goes to Beta App Review).
+#
+# A port of codemagic.yaml's ios-release to GitHub's free macOS runners: the same XcodeGen and
+# Filament steps, the same build number rule and the same beta groups, run through the same
+# open-source codemagic-cli-tools that Codemagic uses, so it needs no Codemagic account. Signing
+# follows macos-testflight.yml.
+#
+# One-time setup: "iOS and Android on GitHub Actions" in docs/mobile-releases.md. It uses the four
+# secrets macos-testflight.yml already has:
+#   APP_STORE_CONNECT_ISSUER_ID, APP_STORE_CONNECT_KEY_IDENTIFIER, APP_STORE_CONNECT_PRIVATE_KEY
+#     an App Store Connect API key with the App Manager role (it creates the certificate and profile)
+#   MAC_CERTIFICATE_PRIVATE_KEY
+#     despite the name, also the key the iOS Apple Distribution certificate is issued for: created
+#     on the first run, found by this key after that
+on:
+  schedule:
+    # Mondays 06:23 UTC, off the hour for the reason in macos-testflight.yml.
+    - cron: '23 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Upload to App Store Connect (off = build, sign and export the .ipa only)
+        type: boolean
+        default: true
+  # A change to this file gets a build-only run on its pull request (nothing is uploaded), because
+  # workflow_dispatch only offers workflows that are already on main.
+  pull_request:
+    paths:
+      - '.github/workflows/ios-testflight.yml'
+
+# Releases queue one at a time; a pull request's run is replaced by its next push.
+concurrency:
+  group: ios-testflight-${{ github.event_name == 'pull_request' && github.head_ref || 'release' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  testflight:
+    name: iOS build → TestFlight
+    # The same image and Xcode selection as android-tests.yml's Apple jobs. App Store Connect
+    # refuses uploads built against an SDK older than its current minimum.
+    runs-on: xcode-27
+    # codemagic.yaml allowed 120 minutes for the build; the upload then waits up to 60 for Apple's
+    # processing before it can submit to Beta App Review.
+    timeout-minutes: 180
+    env:
+      BUNDLE_ID: io.github.ber4444.chess.ios
+      BETA_GROUPS: Internal Testing,Public
+    # The App Store Connect secrets are set on the steps that call Apple, not on the job, so the
+    # Gradle build inside the archive step never sees them.
+
+    steps:
+      - name: Check the signing secrets are set
+        env:
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          CERTIFICATE_PRIVATE_KEY: ${{ secrets.MAC_CERTIFICATE_PRIVATE_KEY }}
+        run: |
+          missing=0
+          for name in APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_IDENTIFIER APP_STORE_CONNECT_PRIVATE_KEY CERTIFICATE_PRIVATE_KEY; do
+            if [[ -z "${!name}" ]]; then echo "::error::$name is not set (see docs/mobile-releases.md)"; missing=1; fi
+          done
+          exit $missing
+
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Select the newest Xcode on the image
+        # As in android-tests.yml: the image's default is not always its newest release install, and
+        # the selected Xcode decides the iOS SDK the app is built against.
+        run: |
+          xcode="$(ls -d /Applications/Xcode_*.app | grep -E '/Xcode_[0-9]+(\.[0-9]+)*\.app$' | sort -V | tail -1)"
+          sudo xcode-select -s "$xcode/Contents/Developer"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Set up JDK
+        # The project's "Compile Kotlin Framework" build phase runs Gradle with this JAVA_HOME.
+        uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '21' }
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Install codemagic-cli-tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/cli-tools"
+          "$RUNNER_TEMP/cli-tools/bin/pip" install --quiet codemagic-cli-tools==0.73.1
+          echo "$RUNNER_TEMP/cli-tools/bin" >> "$GITHUB_PATH"
+
+      - name: Prepare the Xcode project
+        # codemagic.yaml's first step, unchanged. TensorFlowLiteC (LiteRT, for Maia-3) needs no step
+        # of its own: `:app:fetchLiteRtIos` runs inside the Kotlin framework build phase.
+        run: |
+          set -euo pipefail
+          command -v xcodegen >/dev/null || brew install xcodegen
+          tools/fetch_filament_ios.sh
+          (cd iosApp && xcodegen generate)
+
+      - name: Create the signing keychain, certificate and profile
+        env:
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          CERTIFICATE_PRIVATE_KEY: ${{ secrets.MAC_CERTIFICATE_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          keychain initialize --path "$RUNNER_TEMP/ios-signing.keychain-db"
+          # An App Store profile resolves to an Apple Distribution certificate. The first run creates
+          # one for CERTIFICATE_PRIVATE_KEY; later runs find it, and the profile, by that key.
+          # Codemagic's own certificate belongs to a key only Codemagic holds, so it is not reused.
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --platform IOS \
+            --type IOS_APP_STORE \
+            --strict-match-identifier \
+            --certificate-key @env:CERTIFICATE_PRIVATE_KEY \
+            --create
+          keychain add-certificates --path "$RUNNER_TEMP/ios-signing.keychain-db"
+          security find-identity -v -p codesigning "$RUNNER_TEMP/ios-signing.keychain-db"
+
+      - name: Apply the App Store signing profile
+        run: xcode-project use-profiles --project iosApp/iosApp.xcodeproj
+
+      - name: Pick the next TestFlight build number
+        # codemagic.yaml's rule: the highest iOS build number across all versions, plus one.
+        env:
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          app_id=$(app-store-connect apps list --bundle-id-identifier "$BUNDLE_ID" --strict-match-identifier --json | jq -er '.[0].id')
+          latest=$(app-store-connect get-latest-build-number "$app_id" --platform IOS --all-versions)
+          latest=${latest:-0}
+          [[ "$latest" =~ ^[0-9]+$ ]] || { echo "::error::expected an integer TestFlight build number, got '$latest'"; exit 1; }
+          echo "IOS_BUILD_NUMBER=$((10#$latest + 1))" >> "$GITHUB_ENV"
+          echo "Building iOS build $((10#$latest + 1)) (latest on App Store Connect: $latest)"
+
+      - name: Archive and export the .ipa
+        run: |
+          xcode-project build-ipa \
+            --project iosApp/iosApp.xcodeproj \
+            --scheme iosApp \
+            --config Release \
+            --archive-directory build/ios \
+            --ipa-directory build/ios/ipa \
+            --archive-xcargs "CURRENT_PROJECT_VERSION=$IOS_BUILD_NUMBER COMPILER_INDEX_STORE_ENABLE=NO"
+
+      - name: Upload to TestFlight
+        if: github.event_name == 'schedule' || inputs.upload
+        # --testflight submits the build to Beta App Review, which the external Public group needs;
+        # codemagic.yaml's submit_to_testflight: true did the same.
+        env:
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          IFS=, read -ra groups <<<"$BETA_GROUPS"
+          app-store-connect publish \
+            --path "build/ios/ipa/*.ipa" \
+            --testflight \
+            --beta-group "${groups[@]}" \
+            --max-build-processing-wait 60
+
+      - name: Keep the .ipa and dSYMs (build-only runs)
+        if: github.event_name != 'schedule' && !inputs.upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-app-store-ipa
+          # build-ipa gives the archive a random suffix (iosApp_<random>.xcarchive), so
+          # codemagic.yaml's literal iosApp.xcarchive path matches nothing.
+          path: |
+            build/ios/ipa/*.ipa
+            build/ios/*.xcarchive/dSYMs/*.dSYM
+          retention-days: 7
+
+      - name: Remove the signing keychain
+        if: always()
+        run: |
+          keychain use-login || true
+          security delete-keychain "$RUNNER_TEMP/ios-signing.keychain-db" 2>/dev/null || true

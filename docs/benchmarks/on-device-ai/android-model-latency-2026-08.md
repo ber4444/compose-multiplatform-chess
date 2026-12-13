@@ -402,6 +402,9 @@ higher rate. From the sample:
 - `opening-056` — the assessment says **inaccuracy**; the answer says *"That move was a mistake."*
   Those are different bands with different thresholds.
 - `opening-064` — the assessment says **best**; the answer says *"That move was bad."*
+  **Correction (2026-11-30):** the model was right. The facts file graded every Black move BEST
+  (it predates the side-aware `MoveAssessor`); g5 here loses 26% of Black's winning chances, a
+  BLUNDER. See `desktop-qwen3-coach-2026-11.md`.
 - `opening-024` — the player's own hanging pawn given as the reason the move was *good*.
 - `opening-099` — *"The engine preferred c4, which means it was a stronger move for the opponent"* —
   c4 was the player's alternative.
