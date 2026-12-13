@@ -64,6 +64,38 @@ object MoveCoachPromptBuilder {
     internal fun humanizeMotif(motif: String): String =
         MOTIF_PHRASES[motif] ?: motif.replace('-', ' ').replace('_', ' ').trim()
 
+    /**
+     * The label in front of the motif list. Neutral on purpose: it was `Tactical features
+     * detected:`, and most motifs are not tactics. Handed only `pawn-push`, Foundation Models copied
+     * the label back as a claim, *"The move is a pawn push with tactical features."*, five times on
+     * two positions in the 2026-12-12 blind audit
+     * (`docs/benchmarks/on-device-ai/foundation-models-coach-audit-2026-12.md`), and
+     * `MoveCoachResponseValidator.validateTacticClaim` now rejects that sentence.
+     *
+     * Long enough that a line holding one short motif (`Features of this move: pin.`) still clears
+     * the echo rule's minimum line length, so an answer that repeats it is still caught.
+     */
+    internal const val MOTIF_LABEL = "Features of this move:"
+
+    /**
+     * Move classes whose gap to the engine's choice is inside the engine's own search noise (under
+     * 10 cp). `DeterministicCoach.counterfactual` names no alternative on these, and neither does
+     * the prompt: given `The engine preferred X.` on a move graded best, Foundation Models said X
+     * was better or preferred on 32 rows of the 2026-12-12 audit, the reviewer preferred the
+     * deterministic line on 22 of them and the model on none, and on 4 of those 15 positions the
+     * played move had actually scored higher. `MoveCoachResponseValidator.validateBetterMoveAttribution`
+     * rejects that ranking, so the prompt no longer hands the model the fact it would be ranking.
+     *
+     * `DeterministicCoach` is also silent on EXCELLENT and GOOD, but for a different reason: a green
+     * square followed by "X was stronger" reads as taking the praise back. There the engine's move
+     * really did score better, so saying so is not false, and the prompt keeps the line.
+     */
+    private val WITHIN_SEARCH_NOISE = setOf("BEST", "BOOK")
+
+    /** True when [moveClassName] is BEST or BOOK, where naming a better move is noise. */
+    internal fun gradedWithinNoise(moveClassName: String?): Boolean =
+        moveClassName?.uppercase() in WITHIN_SEARCH_NOISE
+
     fun build(request: MoveCoachRequest): AiGenerationRequest =
         AiGenerationRequest(
             systemPrompt = systemPrompt(request.bannedOpeningFrames),
@@ -111,19 +143,19 @@ object MoveCoachPromptBuilder {
      * and made Foundation Models worse on every count: fewer answers shown, lower blind-audit
      * preference, more false claims. The echo rejections it was blamed for match the win-chance
      * and engine-preferred fact lines, not this one.
+     *
+     * Two facts are worded or withheld so the prompt does not ask for a claim
+     * `MoveCoachResponseValidator` rejects (see [gradedWithinNoise] and [MOTIF_LABEL]).
      */
     internal fun userPrompt(request: MoveCoachRequest): String = buildString {
         appendLine("The player just played ${request.moveDisplay}.")
         request.moveClassName?.let { appendLine("Engine assessment of that move: ${it.lowercase()}.") }
         winPercentLossPhrase(request.winPercentLost)?.let { appendLine("$it.") }
-        request.betterMoveDisplay?.takeIf { it.isNotBlank() }?.let {
+        request.betterMoveDisplay?.takeIf { it.isNotBlank() && !gradedWithinNoise(request.moveClassName) }?.let {
             appendLine("The engine preferred $it.")
         }
         if (request.motifs.isNotEmpty()) {
-            appendLine(
-                "Tactical features detected: " +
-                    "${request.motifs.joinToString(", ") { humanizeMotif(it) }}.",
-            )
+            appendLine("$MOTIF_LABEL ${request.motifs.joinToString(", ") { humanizeMotif(it) }}.")
         }
         appendLine("Baseline explanation: \"${request.deterministicExplanation}\"")
         appendLine()

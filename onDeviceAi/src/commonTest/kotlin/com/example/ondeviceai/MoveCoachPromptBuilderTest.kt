@@ -3,6 +3,7 @@ package com.example.ondeviceai
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -125,7 +126,60 @@ class MoveCoachPromptBuilderTest {
 
         assertFalse("engine assessment" in prompt, prompt)
         assertFalse("winning chances" in prompt, prompt)
-        assertFalse("tactical features" in prompt, prompt)
+        assertFalse(MoveCoachPromptBuilder.MOTIF_LABEL.lowercase() in prompt, prompt)
+    }
+
+    @Test
+    fun `the engine's alternative is withheld on a move graded best or book`() {
+        // Inside 10 cp the gap is search noise, so DeterministicCoach names no alternative there.
+        // Handed "The engine preferred Bb2." on a best move, Foundation Models ranked Bb2 above the
+        // move played on 32 rows of the 2026-12-12 audit, and the validator now rejects that.
+        listOf("BEST", "BOOK", "best").forEach { moveClass ->
+            val prompt = MoveCoachPromptBuilder.userPrompt(
+                request.copy(moveClassName = moveClass, betterMoveDisplay = "Bb2"),
+            )
+            assertFalse("Bb2" in prompt, "$moveClass: $prompt")
+            assertFalse("preferred" in prompt, "$moveClass: $prompt")
+        }
+    }
+
+    @Test
+    fun `the engine's alternative stays in the prompt below best`() {
+        // There the engine's move really did score better, so the fact is true and worth saying.
+        listOf("EXCELLENT", "GOOD", "INACCURACY", "MISTAKE", "BLUNDER", null).forEach { moveClass ->
+            val prompt = MoveCoachPromptBuilder.userPrompt(
+                request.copy(moveClassName = moveClass, betterMoveDisplay = "Bb2"),
+            )
+            assertTrue("The engine preferred Bb2." in prompt, "$moveClass: $prompt")
+        }
+    }
+
+    @Test
+    fun `positional motifs are not labelled tactical`() {
+        // A lone pawn-push under "Tactical features detected:" came back as "a pawn push with
+        // tactical features", five times in the 2026-12-12 audit.
+        val prompt = MoveCoachPromptBuilder.userPrompt(
+            request.copy(moveClassName = "BEST", motifs = listOf("pawn-push")),
+        )
+
+        assertTrue("${MoveCoachPromptBuilder.MOTIF_LABEL} pawn push." in prompt, prompt)
+        assertFalse("tactic" in prompt.lowercase(), prompt)
+    }
+
+    @Test
+    fun `a copied motif line is still an echo for every motif`() {
+        // The echo rule skips prompt lines shorter than 20 letters and digits. A shorter label would
+        // drop "Features of this move: pin." below that and let a copy of it through.
+        com.example.myapplication.MotifDetector.ALL_MOTIFS.forEach { motif ->
+            val motifRequest = request.copy(moveClassName = "GOOD", motifs = listOf(motif))
+            val line = MoveCoachPromptBuilder.userPrompt(motifRequest)
+                .lineSequence()
+                .single { it.startsWith(MoveCoachPromptBuilder.MOTIF_LABEL) }
+            val result = MoveCoachResponseValidator.validate(line, motifRequest)
+
+            val invalid = assertIs<MoveCoachResponseValidator.Result.Invalid>(result, "$motif: $line")
+            assertEquals("echoed the prompt instead of answering it", invalid.reason, line)
+        }
     }
 
     @Test
