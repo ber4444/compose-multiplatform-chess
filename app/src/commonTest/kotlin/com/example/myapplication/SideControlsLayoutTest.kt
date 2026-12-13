@@ -79,4 +79,20 @@ class SideControlsLayoutTest {
         assertEquals(listOf(0f, 147f, 294f, 441f), left.map { it.y }, "still one column from the top")
         assertTrue(left.all { it.x == notch.right + margin }, "all clear of the notch: $left")
     }
+
+    @Test
+    fun aCutoutWhollyAboveTheRailIsLeftToTheTopInset() {
+        // iPadOS reports its status bar as a display cutout in every orientation: a strip across
+        // the whole top edge. The frame already starts the rail below it (4dp under the safe area,
+        // so the strip ends 10px above the rail here, inside the margin). Counting it wrapped every
+        // button past the strip's far end, which put both rails off-screen.
+        val statusBar = Rect(left = -3000f, top = -64f, right = 3000f, bottom = -10f)
+        assertEquals(layout(nav, alignEnd = false, emptyList()), layout(nav, alignEnd = false, listOf(statusBar)))
+        assertEquals(layout(game, alignEnd = true, emptyList()), layout(game, alignEnd = true, listOf(statusBar)))
+        // A real cutout beside the rail still counts alongside it.
+        assertEquals(
+            layout(nav, alignEnd = false, listOf(leftCamera)),
+            layout(nav, alignEnd = false, listOf(statusBar, leftCamera)),
+        )
+    }
 }
