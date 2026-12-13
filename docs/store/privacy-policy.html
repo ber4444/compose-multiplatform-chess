@@ -1,0 +1,664 @@
+<!doctype html>
+<!-- Source: docs/store/privacy-policy.html on main. .github/workflows/web-release.yml publishes it to the
+     gh-pages branch (https://ber4444.github.io/compose-multiplatform-chess/); edits made on gh-pages are overwritten. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Privacy policy for AI Chess Coach 3D, a chess app for Android, iOS, macOS and the web, by Gabor Berenyi. Accounts are optional, no analytics, no ads.">
+<meta name="color-scheme" content="light dark">
+<title>AI Chess Coach 3D Privacy Policy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&family=Public+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+
+<style>
+  :root {
+    --ground: #F6F7F4;
+    --surface: #FFFFFF;
+    --surface-alt: #EFF2EC;
+    --ink: #141A16;
+    --muted: #5A665E;
+    --accent: #2C6049;
+    --accent-soft: #E3EDE6;
+    --buff: #9A7F4C;
+    --buff-soft: #F2EADA;
+    --rule: #DCE1D8;
+    --shadow: 0 1px 2px rgba(20, 26, 22, .05), 0 8px 24px -16px rgba(20, 26, 22, .25);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground: #101310;
+      --surface: #171B16;
+      --surface-alt: #1D221C;
+      --ink: #E7EDE5;
+      --muted: #9AA697;
+      --accent: #82C3A2;
+      --accent-soft: #1B2A22;
+      --buff: #CBAE79;
+      --buff-soft: #262117;
+      --rule: #272D25;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px -16px rgba(0, 0, 0, .8);
+    }
+  }
+  :root[data-theme="dark"] {
+    --ground: #101310;
+    --surface: #171B16;
+    --surface-alt: #1D221C;
+    --ink: #E7EDE5;
+    --muted: #9AA697;
+    --accent: #82C3A2;
+    --accent-soft: #1B2A22;
+    --buff: #CBAE79;
+    --buff-soft: #262117;
+    --rule: #272D25;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px -16px rgba(0, 0, 0, .8);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  ul, ol, dl, dd, table, p, h1, h2, h3 { margin: 0; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  }
+
+  body {
+    background: var(--ground);
+    color: var(--ink);
+    font-family: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 17px;
+    line-height: 1.62;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page {
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: clamp(2rem, 5vw, 4.5rem) clamp(1.1rem, 4vw, 2.5rem) 5rem;
+  }
+
+  /* ---------- masthead ---------- */
+
+  .masthead {
+    display: flex;
+    flex-direction: column;
+    gap: 1.6rem;
+    padding-bottom: 2.2rem;
+    border-bottom: 2px solid var(--ink);
+  }
+
+  .eyebrow {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: .72rem;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0;
+  }
+
+  h1 {
+    font-family: "Newsreader", Georgia, "Times New Roman", serif;
+    font-weight: 400;
+    font-size: clamp(2.6rem, 7vw, 4.1rem);
+    line-height: 1.02;
+    letter-spacing: -.015em;
+    text-wrap: balance;
+    margin: 0;
+  }
+
+  .colophon {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 1.1rem 2rem;
+    margin: 0;
+  }
+  .colophon dt {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: .68rem;
+    letter-spacing: .13em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: .3rem;
+  }
+  .colophon dd {
+    margin: 0;
+    font-size: .95rem;
+    line-height: 1.4;
+  }
+  .colophon code {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: .84em;
+    color: var(--muted);
+  }
+
+  /* the fields the publisher must fill in before this page ships */
+  .fill {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: .82em;
+    letter-spacing: .02em;
+    background: var(--buff-soft);
+    color: var(--buff);
+    border-bottom: 1px solid var(--buff);
+    padding: .1em .4em;
+    border-radius: 2px;
+    white-space: nowrap;
+  }
+
+  /* ---------- summary ---------- */
+
+  .summary {
+    margin: 2.6rem 0 0;
+    padding: clamp(1.4rem, 3vw, 2rem);
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-left: 3px solid var(--accent);
+    border-radius: 3px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+  }
+  .summary h2 {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: .72rem;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--accent);
+    font-weight: 500;
+    margin: 0;
+  }
+  .summary p { margin: 0; max-width: 66ch; }
+  .lede {
+    font-family: "Newsreader", Georgia, serif;
+    font-size: 1.32rem;
+    line-height: 1.45;
+  }
+  .exceptions {
+    margin: 0;
+    padding-left: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+    max-width: 66ch;
+  }
+  .exceptions li::marker {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    color: var(--accent);
+    font-size: .85em;
+  }
+
+  /* ---------- sections ---------- */
+
+  section {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: .5rem 2.5rem;
+    padding-top: 3.2rem;
+  }
+  section + section { border-top: 1px solid var(--rule); margin-top: 3.2rem; padding-top: 3.2rem; }
+
+  .num {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: .78rem;
+    letter-spacing: .1em;
+    color: var(--muted);
+    padding-top: .55rem;
+  }
+
+  h2.head {
+    font-family: "Newsreader", Georgia, serif;
+    font-weight: 600;
+    font-size: 1.72rem;
+    line-height: 1.2;
+    letter-spacing: -.01em;
+    text-wrap: balance;
+    margin: 0;
+  }
+
+  .body { display: flex; flex-direction: column; gap: 1.05rem; max-width: 68ch; }
+  .body > * { margin: 0; }
+  .body p, .body li { font-size: 1rem; }
+  .body ul { padding-left: 1.35rem; display: flex; flex-direction: column; gap: .55rem; }
+  .body li::marker { color: var(--accent); }
+  .body h3 {
+    font-family: "Public Sans", sans-serif;
+    font-size: .8rem;
+    font-weight: 600;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-top: .6rem;
+  }
+
+  @media (min-width: 880px) {
+    section { grid-template-columns: 3.5rem minmax(0, 1fr); }
+    .num { grid-column: 1; grid-row: 1 / span 2; text-align: right; }
+    h2.head { grid-column: 2; }
+    .body { grid-column: 2; margin-top: .8rem; }
+  }
+
+  strong { font-weight: 600; }
+
+  a {
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-color: var(--accent);
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+  }
+  a:hover { color: var(--accent); }
+  a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+
+  /* ---------- tables ---------- */
+
+  .scroller { overflow-x: auto; }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    min-width: 460px;
+    font-size: .93rem;
+    font-variant-numeric: tabular-nums;
+  }
+  th {
+    text-align: left;
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-weight: 500;
+    font-size: .68rem;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 0 1rem .55rem 0;
+    border-bottom: 1px solid var(--ink);
+    vertical-align: bottom;
+  }
+  td {
+    padding: .7rem 1rem .7rem 0;
+    border-bottom: 1px solid var(--rule);
+    vertical-align: top;
+    line-height: 1.45;
+  }
+  tr td:first-child { font-weight: 500; padding-right: 1.4rem; }
+  td:last-child, th:last-child { padding-right: 0; }
+
+  /* ---------- callout ---------- */
+
+  .note {
+    background: var(--accent-soft);
+    border-radius: 3px;
+    padding: 1rem 1.2rem;
+    font-size: .97rem;
+    line-height: 1.55;
+  }
+
+  footer {
+    margin-top: 4rem;
+    padding-top: 1.6rem;
+    border-top: 2px solid var(--ink);
+    display: flex;
+    flex-wrap: wrap;
+    gap: .6rem 2rem;
+    justify-content: space-between;
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: .72rem;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="masthead">
+    <p class="eyebrow">Privacy Policy</p>
+    <h1>What AI Chess Coach&nbsp;3D knows about you</h1>
+    <dl class="colophon">
+      <div>
+        <dt>App</dt>
+        <dd>AI Chess Coach 3D<br><code>io.github.ber4444.chess</code></dd>
+      </div>
+      <div>
+        <dt>Platform</dt>
+        <dd>Android, via Google Play<br>iOS, via TestFlight beta<br>macOS, via TestFlight beta<br>Web, in a desktop browser</dd>
+      </div>
+      <div>
+        <dt>Developer</dt>
+        <dd>Gabor Berenyi</dd>
+      </div>
+      <div>
+        <dt>Source code</dt>
+        <dd><a href="https://github.com/ber4444/compose-multiplatform-chess">github.com/ber4444/<wbr>compose-multiplatform-chess</a></dd>
+      </div>
+      <div>
+        <dt>Contact</dt>
+        <dd><a href="https://github.com/ber4444/compose-multiplatform-chess/issues">Open an issue</a></dd>
+      </div>
+      <div>
+        <dt>Effective &middot; last updated</dt>
+        <dd>13 December 2026</dd>
+      </div>
+    </dl>
+  </header>
+
+  <div class="summary">
+    <h2>The short version</h2>
+    <p class="lede">AI Chess Coach 3D is free. It has no purchases and no advertising, and we have added no analytics or crash-reporting SDKs. You do not need an account to play. Your games, settings, and history are stored on your device, and are uploaded only if you turn on the optional cloud saves described below.</p>
+    <p>Without a sign-in, two things leave your device, and only in the situations described below:</p>
+    <ol class="exceptions">
+      <li><strong>The two cloud AI features</strong> — Opening Explainer and Position Chat. These send the chess position and, for chat, the question you type.</li>
+      <li><strong>Google ML Kit diagnostics, on Android only.</strong> When you use Rules Q&amp;A on Android, Google's on-device AI library reports diagnostics about its own operation to Google. Your question and the answer are not part of it.</li>
+    </ol>
+    <p>Everything else — the chess engine, the Maia-3 opponent, the 3D board, the move coach, and the answering itself in rules Q&amp;A — runs on your device. The web version has neither of the two exceptions, but it loads its 3D renderer and the Maia-3 model from public file hosts; <a href="#web">section 07</a> lists them.</p>
+    <p><strong>Two features are optional and need you to sign in.</strong> You can play other people with your own <a href="#lichess">Lichess account</a> (section 04), and you can keep your games in the cloud with an <a href="#cloud">email and password account</a> (section 05). Nothing is sent for either one until you sign in.</p>
+    <p><strong>You can turn the AI features off.</strong> Switch off <em>Use AI features</em> in Settings and the app removes the Opening Explainer, Position Chat and the move coach, and answers rules questions straight from its bundled rulebook. With it off the app sends nothing to our AI service, and Rules Q&amp;A no longer uses ML Kit. Playing, hints, your history and your opponent are not affected.</p>
+    <p>The app is open source. If you would rather read the code than take our word for any of this, it is all <a href="https://github.com/ber4444/compose-multiplatform-chess">on GitHub</a>.</p>
+  </div>
+
+  <section>
+    <p class="num">01</p>
+    <h2 class="head">Information stored on your device</h2>
+    <div class="body">
+      <p>The app saves the following locally, in the platform's own app storage — SharedPreferences on Android, UserDefaults on iOS, the app's preferences inside its sandbox container on a Mac, and the browser's local storage for the site on the web:</p>
+      <ul>
+        <li><strong>The game in progress</strong>, so you can resume after closing the app.</li>
+        <li><strong>Your game history</strong> — finished games as PGN, including result, move count, and date, the engine's assessment of each of your moves, and whether you used a hint on it, capped at the 200 most recent games. The habits on the History screen are worked out from these on your device.</li>
+        <li><strong>Your settings</strong> — preferred side, opponent (Maia-3 or Stockfish), engine difficulty, 3D board on or off, AI features on or off, AI coach on or off, and on the web which 3D renderer draws the board (Filament or Three.js).</li>
+        <li><strong>Lichess games you keep</strong> — if you tap <em>Save offline copy</em> on one of your Lichess games, it joins your game history, with both players' Lichess usernames and the Lichess game ID. While a Lichess game is unfinished, the app also keeps that game's ID and your Lichess account ID so it can take you back to it.</li>
+        <li><strong>Cloud-save bookkeeping</strong> — if you use cloud saves, changes that have not reached the cloud yet, kept under your cloud account ID until they are uploaded, and which account the game in progress belongs to.</li>
+      </ul>
+      <p>Apart from what you choose to upload with cloud saves (section 05), this data is never sent to us. It is removed when you delete the app, on Android when you clear the app's data in Settings, and on the web when you clear the site's data in your browser; on iOS, <em>Offload App</em> keeps it, and only deleting the app removes it. On a Mac, deleting the app can leave its container behind; delete the folder <code>~/Library/Containers/io.github.ber4444.chess.ios</code> as well to remove the data. If device backup is turned on — Android's backup to your Google account, iCloud or computer backup on iPhone, or Time Machine on a Mac — this data is included in <strong>your own</strong> backup, which Google or Apple store under your account; we have no access to it. If you use <strong>Share PGN</strong>, the game text is handed to the app you pick — mail, messaging, a file — and that destination's own privacy terms then apply.</p>
+      <p>On the web, if the browser takes away the graphics context the board draws with, the page reloads itself once to resume your saved game, and notes the time of that reload in the tab's session storage so it cannot reload in a loop. The browser removes that note when you close the tab.</p>
+    </div>
+  </section>
+
+  <section>
+    <p class="num">02</p>
+    <h2 class="head">Cloud AI features</h2>
+    <div class="body">
+      <p>Two features send data to our AI service, which runs on <a href="https://fly.io/legal/privacy-policy/">Fly.io</a>. Neither is part of the web version.</p>
+      <p><strong>Opening Explainer</strong> — runs <strong>automatically when a game ends</strong>, without a tap, and sends the final board position (FEN) and the game's first 20 moves in standard notation.</p>
+      <p><strong>Position Chat</strong> — runs when you send a message on the Chat screen. It sends the board position, your recent messages in that conversation (bounded to the last several turns), and the message you type, which is limited to 500 characters.</p>
+      <h3>What this means in practice</h3>
+      <ul>
+        <li>These requests carry <strong>chess data and your typed question only</strong>. The app does not attach a user ID, account data, device identifier, advertising ID, or location to them.</li>
+        <li>Your <strong>IP address</strong> reaches our server as an unavoidable part of any internet request. We use it only for rate limiting — a per-address count over a 60-second window, held in memory, never written to disk or a database, never used to build a profile, and gone when the server restarts.</li>
+        <li>The service has no database: the chess opening reference corpus the answers are drawn from is built into the server itself. <strong>Requests are not stored.</strong> Server logs record errors for reliability purposes. When the model's answer fails our validation, the log line includes up to the first 400 characters of the rejected answer, which can repeat part of your question. Logs are not used to profile users and are retained only briefly.</li>
+      </ul>
+      <p class="note"><strong>Please do not type personal information into the chat box.</strong> It is a free-text field, so anything you write there is sent to our service and on to the model provider named below. Keep it to chess.</p>
+      <h3>Third-party language model</h3>
+      <p>To compose the wording of an answer, our service forwards the position and your question to <strong>Google's Gemini API</strong>, which generates the response text. We use the API's <strong>paid tier</strong>, through a Cloud project with active billing. Under the <a href="https://ai.google.dev/gemini-api/terms">Gemini API terms</a> for paid services, Google <strong>does not use prompts or responses to improve or train its models</strong>, and processes them as a data processor under its Data Processing Addendum. The human review Google applies to its free tier does not apply to paid requests, and we do not use the free tier.</p>
+      <p>Google does, however, <strong>log prompts and responses for a limited period</strong> — solely to detect and prevent abuse of its usage policy, and for any legally required disclosure. That logging happens on Google's systems; it is not visible to us and we never receive it. Google states this data may be stored or cached in any country where it maintains facilities. See also <a href="https://policies.google.com/privacy">Google's privacy policy</a>.</p>
+      <p>If the model is unavailable or its answer fails our validation, the app falls back to text composed from our own reference corpus, and nothing further is sent.</p>
+      <h3>Turning them off</h3>
+      <p>Both features are optional. Switch off <strong>Use AI features</strong> in Settings and the Opening Explainer no longer runs when a game ends, the Chat screen is removed, and the app sends nothing to our service. A request already on its way when you switch it off is not recalled.</p>
+    </div>
+  </section>
+
+  <section>
+    <p class="num">03</p>
+    <h2 class="head">On-device AI</h2>
+    <div class="body">
+      <p>The <strong>Move Coach</strong>, <strong>Rules Q&amp;A</strong>, and the <strong>Maia-3</strong> opponent run entirely on your device.</p>
+      <p>The <strong>Move Coach</strong> does not use an AI model on any platform: its text is computed deterministically from the chess engine's own analysis of your game. So are the habits on the History screen.</p>
+      <p><strong>Maia-3</strong>, the default opponent, is a neural network trained to play like people at a given rating. It ships inside the Android, iOS and Mac apps and runs on your device, and the History screen uses the same model to show what players at your level play in a position. It sends nothing anywhere.</p>
+      <ul>
+        <li><strong>On Android</strong>, <strong>Rules Q&amp;A</strong> uses Google's <strong>ML Kit</strong> library to run Gemini Nano, Google's on-device model, through Android's AICore service on devices that support it. Your question and the answer are processed on the device and are not sent anywhere. Where the model is unavailable, Rules Q&amp;A answers directly from its bundled rulebook. Two things do involve Google:
+          <ul>
+            <li>Each time Rules Q&amp;A runs, ML Kit checks whether the model is available — and, where it is, generates the answer — and reports <strong>diagnostics</strong> about those calls to Google, as described below.</li>
+            <li>On a supported device that does not have the model yet, a Rules Q&amp;A question can prompt Android's AICore service to <strong>download Gemini Nano</strong> from Google. That download is made by Android itself, under Google's terms.</li>
+          </ul>
+        </li>
+        <li><strong>On iOS</strong>, <strong>Rules Q&amp;A</strong> uses Apple's on-device foundation model, part of Apple Intelligence, where your iPhone supports it and Apple Intelligence is turned on (iOS 26 or later). The app uses only the model that runs on your device — not Apple's Private Cloud Compute — so these requests do not leave your iPhone. Where Apple Intelligence is unavailable, Rules Q&amp;A answers directly from its bundled rulebook.</li>
+        <li><strong>On a Mac</strong>, <strong>Rules Q&amp;A</strong> answers straight from its bundled rulebook and uses no model.</li>
+      </ul>
+      <p>With <strong>Use AI features</strong> switched off in Settings, Rules Q&amp;A answers from its bundled rulebook on every platform and uses no model: on Android it does not call ML Kit, so none of the diagnostics below are sent and no model download is prompted, and on iOS it does not call Apple's model. The move coach is switched off with it.</p>
+      <h3>Google ML Kit diagnostics (Android only)</h3>
+      <p>ML Kit is a Google library built into the Android app, and Google collects the following from it for its own diagnostics and usage analytics of ML Kit, as Google describes in its <a href="https://developers.google.com/ml-kit/android-data-disclosure">ML Kit data disclosure</a>:</p>
+      <ul>
+        <li>Device information — manufacturer, model, OS version and build, and available ML hardware accelerators — and the app's package name and version.</li>
+        <li>Performance metrics such as latency, the API configuration, the size of inputs and outputs (not their content), the feature version, event types such as initialization, model download and inference, and error codes.</li>
+        <li>The configured languages.</li>
+        <li>Identifiers: per-installation identifiers that Google says are not meant to uniquely identify a user or device, and — as Google describes its GenAI features — user, device or other identifiers.</li>
+      </ul>
+      <p>This goes directly from the library to Google over HTTPS; <strong>we never receive it</strong>. Google states that it does not transfer this data to third parties. It is governed by <a href="https://policies.google.com/privacy">Google's privacy policy</a>. In this app, ML Kit runs only when you use Rules Q&amp;A on Android with AI features on, so not using Rules Q&amp;A, or switching AI features off, means none of this is sent. The iOS app and the web version do not include ML Kit.</p>
+      <p>The Android, iOS and Mac apps download no AI model of their own: Maia-3 ships inside the app. Apart from the ML Kit diagnostics above, none of these on-device features sends anything anywhere.</p>
+      <p><strong>Nothing about your games is uploaded for these features</strong>, and they work with no network connection.</p>
+    </div>
+  </section>
+
+  <section id="lichess">
+    <p class="num">04</p>
+    <h2 class="head">Playing on Lichess (optional)</h2>
+    <div class="body">
+      <p>Where your version of the app offers it, you can play people online through <a href="https://lichess.org/">Lichess</a>, a free chess server run by a non-profit, with your own Lichess account. Nothing goes to Lichess until you sign in.</p>
+      <ul>
+        <li><strong>Signing in</strong> happens on Lichess's own sign-in page, in your browser or your phone's sign-in window; on the web it opens in a pop-up and returns to a page on compose-chess-web.fly.dev, and on a Mac it opens in your browser and returns to the app through a temporary address on the Mac itself (127.0.0.1), which closes once you are signed in. <strong>The app never sees your Lichess password.</strong> Lichess gives the app a token that only lets it play games for you. The app keeps that token in memory and does not save it, so you sign in again after the app restarts. Signing out revokes it at Lichess.</li>
+        <li><strong>What the app exchanges with Lichess</strong>, directly between your device and Lichess, with no server of ours in between: your Lichess ID, username and ratings; challenges you send or accept, with the other player's username; your moves, draw offers and resignations; your games in progress; and up to your 50 most recent finished games, to show them in the app. Requests identify the app to Lichess by its name and a link to its source code.</li>
+        <li><strong>Opening explorer</strong>: while you are signed in, the History screen asks Lichess's opening explorer (explorer.lichess.org) which moves players near your rating chose in the current position. It sends the position, a rating band and your token. Signed out, the app uses Maia-3 on your device instead.</li>
+        <li><strong>Fair play</strong>: while a Lichess game is in progress, the app pauses its move coach, Opening Explainer, Position Chat and the opening explorer, so nothing about that game goes to our AI service.</li>
+      </ul>
+      <p>Games you play on Lichess are part of your Lichess account and, like other Lichess games, can be seen by other people there. Lichess handles them under its own <a href="https://lichess.org/privacy">privacy policy</a>. We receive none of this data. To withdraw the app's access, sign out in the app, or revoke it in your Lichess account's security settings.</p>
+    </div>
+  </section>
+
+  <section id="cloud">
+    <p class="num">05</p>
+    <h2 class="head">Cloud account and cloud saves (optional)</h2>
+    <div class="body">
+      <p>Where your version of the app offers it, you can create an account with an email address and a password to keep your game history and the game in progress in the cloud, and pick them up on another device. It is optional, and nothing is uploaded until you sign in.</p>
+      <ul>
+        <li><strong>Your account</strong> is held by <strong>Google Firebase Authentication</strong>. The app sends your email and password straight to Google; <strong>our server never receives your password</strong>. Google sends the email that verifies your address and any password-reset email you ask for, and keeps your email, a protected form of your password, and when you signed in, as our processor under <a href="https://firebase.google.com/support/privacy">Firebase's privacy terms</a>. The app keeps your sign-in in memory and does not save it, so you sign in again after the app restarts.</li>
+        <li><strong>What is uploaded</strong>: the games you save, each with its result, the player names shown in the app (Lichess usernames for a Lichess copy), move count, date, the moves as PGN, and the engine's assessment of each of your moves; and the game in progress, with the side you play. These go to our save service, on the same Fly.io server as the AI service, which stores them in <strong>Google Cloud Firestore</strong> under your account ID.</li>
+        <li><strong>How requests are checked</strong>: each request carries a sign-in token issued by Google, which our server checks with Google to learn which account it belongs to. We do not store your email address, and our server logs record only the kind of an error, not your data. Your IP address reaches our server as with any internet request.</li>
+      </ul>
+      <p><strong>Deleting.</strong> Deleting a saved game removes it from the cloud and leaves a small marker so the deletion reaches your other devices. <strong>Delete cloud account</strong> in the app asks for your password, then deletes your saved games, the game in progress and your Firebase account. Where the web version at compose-chess-web.fly.dev offers cloud saves, you can do this there too, without installing the app. We keep only a one-way hash of the deleted account's ID, so an upload still on its way from another device cannot bring the data back. Signing out leaves your cloud saves in place, and the copies on your device stay there.</p>
+    </div>
+  </section>
+
+  <section>
+    <p class="num">06</p>
+    <h2 class="head">Every connection the app can make</h2>
+    <div class="body">
+      <div class="scroller">
+        <table>
+          <thead>
+            <tr><th scope="col">Destination</th><th scope="col">When</th><th scope="col">What it sees</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Our AI service on Fly.io</td>
+              <td>A game ends (Opening Explainer), or you send a chat message. Never with AI features off</td>
+              <td>Position and your typed message; IP address</td>
+            </tr>
+            <tr>
+              <td>Google Gemini API, via our service</td>
+              <td>The same request, to compose the answer</td>
+              <td>Position and your typed message; not your IP</td>
+            </tr>
+            <tr>
+              <td>Google ML Kit (Android only)</td>
+              <td>You use Rules Q&amp;A with AI features on</td>
+              <td>The diagnostics and identifiers listed in section 03; not your question or the answer</td>
+            </tr>
+            <tr>
+              <td>Android's AICore service (Google), Android only</td>
+              <td>A Rules Q&amp;A question, with AI features on, on a supported device that lacks the model</td>
+              <td>A model download made by Android itself, under Google's terms</td>
+            </tr>
+            <tr>
+              <td>lichess.org</td>
+              <td>You sign in to Lichess, then while you play, challenge someone, or open your Lichess games</td>
+              <td>Your Lichess token, account, challenges and moves; IP address. See section 04</td>
+            </tr>
+            <tr>
+              <td>explorer.lichess.org</td>
+              <td>While signed in to Lichess, the History screen looks up a position</td>
+              <td>The position, a rating band and your Lichess token; IP address</td>
+            </tr>
+            <tr>
+              <td>Google Firebase Authentication</td>
+              <td>You create a cloud account, sign in, verify your email, reset your password, or delete the account</td>
+              <td>Your email and password; IP address. See section 05</td>
+            </tr>
+            <tr>
+              <td>Our save service on Fly.io, stored in Google Cloud Firestore</td>
+              <td>Signed in to a cloud account, when you save, delete or sync a game</td>
+              <td>Your saved games and the game in progress; your account ID; IP address</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The app never shows a permission prompt. On Android it declares only permissions that Android grants automatically at install: internet access, viewing network connections, vibration (declared by the 3D board library), and access to Android's own on-device AI service; on iOS it declares none. It does not ask for contacts, location, camera, microphone, photos, or storage access on either platform, and it has no access to them. Apart from the two Android-only rows, the connections above are the same on Android and iOS, and the last four appear only once you sign in to Lichess or to a cloud account. The Mac app makes the same connections as the iOS app and asks for no permissions either; it runs in Apple's App Sandbox, which limits it to outgoing network connections and to a file you choose yourself in a Save dialog (Share PGN).</p>
+    </div>
+  </section>
+
+  <section id="web">
+    <p class="num">07</p>
+    <h2 class="head">The web version</h2>
+    <div class="body">
+      <p>A version of the app runs in desktop web browsers at <a href="https://compose-chess-web.fly.dev/">compose-chess-web.fly.dev</a>. A phone or tablet that opens the page is shown links to the store apps instead and downloads nothing else.</p>
+      <p>The web version has no Opening Explainer or Position Chat, and its Rules Q&amp;A answers from the bundled rulebook with no model, so it sends nothing to our AI service, to Google's Gemini API, or to ML Kit. It stores your game, history and settings in your browser, as section 01 describes. Where it offers them, Lichess play and cloud saves work as sections 04 and 05 describe, with the same connections. The page also loads the following files from public hosts:</p>
+      <div class="scroller">
+        <table>
+          <thead>
+            <tr><th scope="col">Host</th><th scope="col">When</th><th scope="col">What it serves</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>compose-chess-web.fly.dev (Fly.io)</td>
+              <td>You open the page</td>
+              <td>The page itself. Its web server keeps no access log</td>
+            </tr>
+            <tr>
+              <td>unpkg.com</td>
+              <td>The 3D board is shown with the Filament renderer (the default)</td>
+              <td>The 3D renderer, Filament</td>
+            </tr>
+            <tr>
+              <td>cdn.jsdelivr.net</td>
+              <td>The 3D board is shown with the Three.js renderer, chosen in Settings</td>
+              <td>The 3D renderer, Three.js, and the decoder for its board model</td>
+            </tr>
+            <tr>
+              <td>cdn.jsdelivr.net</td>
+              <td>Maia-3 first plays a move, or the History screen first asks it</td>
+              <td>The model runtime, LiteRT.js</td>
+            </tr>
+            <tr>
+              <td>huggingface.co</td>
+              <td>The same moment</td>
+              <td>The Maia-3 model file, about 6 MB</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>These are ordinary file downloads. Like any website, each host sees your IP address and your browser's standard request headers, and handles them under its own privacy policy. Nothing about your games is sent to them. A developer-only option, which nothing on the page links to, also downloads an on-device language model from huggingface.co and its runtime from cdn.jsdelivr.net.</p>
+    </div>
+  </section>
+
+  <section>
+    <p class="num">08</p>
+    <h2 class="head">Beta testing on iOS and macOS (TestFlight)</h2>
+    <div class="body">
+      <p>The iOS and Mac apps are currently distributed as betas through Apple's <a href="https://testflight.apple.com/">TestFlight</a>. Apple runs TestFlight under its own terms and <a href="https://www.apple.com/legal/privacy/">privacy policy</a>, and may make some information about your use of the beta available to us in App Store Connect:</p>
+      <ul>
+        <li><strong>Feedback and screenshots</strong> you choose to send from TestFlight, with any comments you add.</li>
+        <li><strong>Crash reports</strong>, if your device allows sharing crash data with app developers.</li>
+        <li>Basic usage information such as installs, sessions and the build and device model in use.</li>
+        <li>If we invited you <strong>by email</strong>, that email address and the name you were invited under. If you joined through a <strong>public link</strong>, Apple does not give us your name or email.</li>
+      </ul>
+      <p>We use this only to find and fix problems in the beta. It is not combined with anything else, and the app itself sends nothing beyond what this policy describes. To stop, remove the beta in the TestFlight app; data Apple holds is governed by Apple's policy.</p>
+    </div>
+  </section>
+
+  <section>
+    <p class="num">09</p>
+    <h2 class="head">Children</h2>
+    <div class="body">
+      <p>AI Chess Coach 3D is not directed at children under 13, or the equivalent minimum age in your country, and we do not knowingly collect personal information from children. Unless someone creates the optional cloud account, we receive no identifying information. If you believe a child under that age has created a cloud account, delete it with <em>Delete cloud account</em> in the app, or contact us and we will delete it. Lichess sets its own rules for who may hold a Lichess account.</p>
+    </div>
+  </section>
+
+  <section>
+    <p class="num">10</p>
+    <h2 class="head">Your rights</h2>
+    <div class="body">
+      <p>Depending on where you live — for example under the GDPR in the EU and UK, or the CCPA/CPRA in California — you may have rights to access, correct, delete, or port your personal data, and to object to its processing. <strong>Unless you create a cloud account, we do not hold data that identifies you</strong>, so in most cases:</p>
+      <ul>
+        <li><strong>To delete everything the app stores about you</strong>, delete the app, on Android clear its data, on a Mac also delete its container (see section 01), or on the web clear the site's data in your browser. This removes your games, history, and settings permanently — without cloud saves, we hold no copy.</li>
+        <li><strong>For a cloud account</strong>, your saved games and the game in progress are all shown in the app. <em>Delete cloud account</em> deletes them and the account; deleting a saved game removes it from the cloud.</li>
+        <li><strong>For Lichess</strong>, your games and account are held by Lichess; use your Lichess account settings or contact Lichess. Signing out in the app revokes the app's access.</li>
+        <li><strong>To stop sending anything to our AI service or to ML Kit</strong>, switch off <em>Use AI features</em> in Settings.</li>
+        <li><strong>For TestFlight feedback and crash data</strong>, contact Apple, or ask us to delete what reached App Store Connect.</li>
+        <li><strong>For ML Kit diagnostics</strong> (Android), contact Google, which holds them; we never receive them.</li>
+        <li><strong>For anything else</strong>, <a href="https://github.com/ber4444/compose-multiplatform-chess/issues">open an issue</a> and we will respond within the period your local law requires. The issue tracker is <strong>public</strong> — please do not post personal details in it.</li>
+      </ul>
+      <p><strong>We do not sell or share your personal information</strong> as those terms are defined under California law, and we do not engage in targeted advertising.</p>
+      <p>Our AI and save services are hosted on Fly.io in the United States (San Jose, California). Cloud accounts and cloud saves are held by Google in Firebase and Cloud Firestore, and Google may process model requests outside your country — its terms allow prompts and responses to be stored or cached in any country where Google maintains facilities. Where data leaves the EEA or the UK, transfers rely on the standard contractual clauses those providers maintain.</p>
+    </div>
+  </section>
+
+  <section>
+    <p class="num">11</p>
+    <h2 class="head">Retention</h2>
+    <div class="body">
+      <div class="scroller">
+        <table>
+          <thead>
+            <tr><th scope="col">Data</th><th scope="col">Kept for</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Games, history, settings</td><td>Until you delete them or uninstall the app — stored only on your device, or on the web only in your browser</td></tr>
+            <tr><td>ML Kit diagnostics (Android)</td><td>Held by Google under its own policies; never received by us</td></tr>
+            <tr><td>TestFlight feedback, crash reports and usage data</td><td>Held by Apple in App Store Connect under Apple's own retention rules</td></tr>
+            <tr><td>Cloud AI requests</td><td>Not stored. Processed in memory to produce the answer, then discarded</td></tr>
+            <tr><td>Abuse-detection logs at Google</td><td>A limited period set by Google, for enforcing its usage policy and legal disclosure only — see section 02</td></tr>
+            <tr><td>Rate-limiting IP counters</td><td>Counted over a 60-second window, in memory only; gone when the server restarts</td></tr>
+            <tr><td>Cloud saves (saved games, game in progress)</td><td>Until you delete them or delete your cloud account. A deleted game leaves a small marker until the account is deleted</td></tr>
+            <tr><td>Cloud account at Google Firebase</td><td>Until you delete it with <em>Delete cloud account</em></td></tr>
+            <tr><td>One-way hash of a deleted account's ID</td><td>Kept, so late uploads from another device cannot restore deleted data</td></tr>
+            <tr><td>Lichess account and games</td><td>Held by Lichess under its own policy; never received by us</td></tr>
+            <tr><td>Server error logs</td><td>A short operational period, then rotated out. A line about a rejected answer includes up to 400 characters of it — see section 02</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <p class="num">12</p>
+    <h2 class="head">Security</h2>
+    <div class="body">
+      <p>Traffic to our AI service and to the Gemini API, ML Kit's diagnostics to Google, and every file the web version loads use HTTPS. Traffic to Lichess, Firebase and our save service uses HTTPS too. Requests to the AI service are size-limited and rate-limited. The app never sees your Lichess password and does not save your cloud-account password or either sign-in, and our save service checks every request's sign-in token with Google. If you use neither optional sign-in, there is no login to compromise. No system is perfectly secure, but the amount of data at risk here is deliberately kept near zero.</p>
+    </div>
+  </section>
+
+  <section>
+    <p class="num">13</p>
+    <h2 class="head">Changes to this policy</h2>
+    <div class="body">
+      <p>If we change how the app handles data, we will update this page and the "last updated" date above. Material changes will be noted in the app's release notes. Continuing to use the app after a change means you accept the revised policy.</p>
+    </div>
+  </section>
+
+  <section>
+    <p class="num">14</p>
+    <h2 class="head">Contact</h2>
+    <div class="body">
+      <p>Questions about this policy or about your data: <a href="https://github.com/ber4444/compose-multiplatform-chess/issues">open an issue on GitHub</a>. The tracker is public, so please do not include personal details.</p>
+    </div>
+  </section>
+
+  <footer>
+    <span>AI Chess Coach 3D &middot; Gabor Berenyi</span>
+    <span><a href="https://github.com/ber4444/compose-multiplatform-chess">Source on GitHub</a></span>
+  </footer>
+
+</div>
+</body>
+</html>
