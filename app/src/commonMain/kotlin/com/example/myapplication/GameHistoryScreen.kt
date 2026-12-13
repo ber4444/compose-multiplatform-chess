@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -70,14 +71,21 @@ fun GameHistoryScreen(
     val games by gameHistory.games.collectAsState()
     val habits = habitsManager?.summaries?.collectAsState()?.value
     var selectedGameId by rememberSaveable { mutableStateOf<String?>(null) }
+    // A game opened from [extraHistory] (Lichess archive, cloud saves) is not in [games], so it is
+    // held as is rather than looked up by id.
+    var extraGame by remember { mutableStateOf<SavedGame?>(null) }
     // Keep the grid's saveable scroll state alive while its detail replaces the grid.
     val gridState = rememberLazyGridState()
 
-    val current = games.firstOrNull { it.id == selectedGameId }
-    BackHandler(enabled = current != null) { selectedGameId = null }
+    val current = extraGame ?: games.firstOrNull { it.id == selectedGameId }
+    val closeDetail = {
+        selectedGameId = null
+        extraGame = null
+    }
+    BackHandler(enabled = current != null) { closeDetail() }
     SubScreenScaffold(
         title = "Game History",
-        onBack = { if (current == null) onBack() else selectedGameId = null },
+        onBack = { if (current == null) onBack() else closeDetail() },
         scrollable = current != null,
     ) {
         if (current == null) {
@@ -88,7 +96,7 @@ fun GameHistoryScreen(
                 gridState = gridState,
                 onOpen = { selectedGameId = it.id },
                 onDelete = { gameHistory.delete(it.id) },
-                header = extraHistory?.let { extra -> { extra(games) { selectedGame = it } } },
+                header = extraHistory?.let { extra -> { extra(games) { extraGame = it } } },
             )
         } else {
             GameHistoryDetail(

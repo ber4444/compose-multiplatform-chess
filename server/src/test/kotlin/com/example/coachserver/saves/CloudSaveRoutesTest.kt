@@ -1,8 +1,6 @@
 package com.example.coachserver.saves
 
-import com.example.coachapi.Passage
-import com.example.coachserver.Embedder
-import com.example.coachserver.PassageRepository
+import com.example.coachserver.PassageRetriever
 import com.example.coachserver.RetrievalResult
 import com.example.coachserver.ServerDependencies
 import com.example.coachserver.TemplateComposer
@@ -179,12 +177,9 @@ class CloudSaveRoutesTest {
     }
 
     private fun coachDependencies() = ServerDependencies(
-        embedder = Embedder { FloatArray(384) },
-        passageRepository = object : PassageRepository {
-            override fun retrieve(embedding: FloatArray, limit: Int, movesSan: List<String>, eco: String?) =
+        passageRepository = object : PassageRetriever {
+            override fun retrieve(query: String, limit: Int, movesSan: List<String>, eco: String?) =
                 RetrievalResult(emptyList(), eco)
-
-            override fun upsert(passage: Passage, embedding: FloatArray, eco: String?, moves: String?) = Unit
         },
         composer = TemplateComposer(),
     )
