@@ -1,6 +1,9 @@
 # Weekly releases
 
-Every release ships from GitHub Actions, on GitHub's free runners for this public repository. The
+Every release ships from GitHub Actions, on GitHub's free runners for this public repository.
+[`app-release.yml`](../.github/workflows/app-release.yml) runs the three store builds every Monday
+with one version name, then tags and publishes the release (see
+[Version names, tags and GitHub releases](#version-names-tags-and-github-releases)). The
 iOS and Android builds are moving there from [Codemagic](https://codemagic.io/app/6af6989aba82258cb4bd437a/settings)
 ([`codemagic.yaml`](../codemagic.yaml)): [`ios-testflight.yml`](../.github/workflows/ios-testflight.yml)
 and [`android-play-internal.yml`](../.github/workflows/android-play-internal.yml) are ports of its
@@ -13,11 +16,13 @@ and the Mac App Store build from [`macos-testflight.yml`](../.github/workflows/m
 
 | Workflow | Destination | Branch and schedule |
 | --- | --- | --- |
-| `ios-testflight` (GitHub Actions) | TestFlight **Internal Testing** + external **Public** (Beta App Review) | `main`, Monday at 06:23 UTC, or **Run workflow** |
-| `android-play-internal` (GitHub Actions) | Google Play **Internal testing** | `main`, Monday at 06:23 UTC, or **Run workflow** |
-| `web` job (GitHub Actions) | Fly.io app `compose-chess-web` → [compose-chess-web.fly.dev](https://compose-chess-web.fly.dev) | `main`, Monday at 06:23 UTC, or **Run workflow** |
+| `app-release` (GitHub Actions) | Runs the three store workflows below with one version name, then tags `v<version>` and publishes a [GitHub release](https://github.com/ber4444/compose-multiplatform-chess/releases) | `main`, Monday at 06:23 UTC, or **Run workflow** |
+| `ios-testflight` (GitHub Actions) | TestFlight **Internal Testing** + external **Public** (Beta App Review) | called by `app-release`, or **Run workflow** for a one-off build |
+| `android-play-internal` (GitHub Actions) | Google Play **Internal testing** | called by `app-release`, or **Run workflow** for a one-off build |
+| `macos-testflight` (GitHub Actions) | TestFlight **Internal Testing**, macOS | called by `app-release`, or **Run workflow** for a one-off build |
+| `web` job (GitHub Actions) | Fly.io app `compose-chess-web` → [compose-chess-web.fly.dev](https://compose-chess-web.fly.dev), recorded as a deployment to `web` | `main`, Monday at 06:23 UTC, or **Run workflow** |
 | `privacy-policy` job (GitHub Actions) | `gh-pages` branch → [ber4444.github.io/compose-multiplatform-chess](https://ber4444.github.io/compose-multiplatform-chess/) | `main`, Monday at 06:23 UTC, and on every merge that changes the policy |
-| `macos-testflight` (GitHub Actions) | TestFlight **Internal Testing**, macOS | `main`, Monday at 06:23 UTC, or **Run workflow** |
+| `server-deploy` (GitHub Actions) | Fly.io app `compose-chess-opening-coach`, recorded as a deployment to `server` | **Run workflow** only |
 | `ios-release` (Codemagic, being retired) | TestFlight **Internal Testing** + external **Public** (Beta App Review) | `main`, Monday at 06:00 UTC |
 | `android-release` (Codemagic, being retired) | Google Play **Internal testing** | `main`, Monday at 06:00 UTC |
 
@@ -31,9 +36,38 @@ Connect under that exact name. External testers join through the public link con
 the group in App Store Connect.
 
 The workflows take
-the highest build number reported by the store and add one. Bump the public version separately in
-`androidApp/build.gradle.kts` (`versionName`) and `iosApp/project.yml` (`MARKETING_VERSION`;
-regenerate with XcodeGen).
+the highest build number reported by the store and add one. The version name comes from the
+release tags; see the next section.
+
+## Version names, tags and GitHub releases
+
+`app-release.yml` owns the version name. Each run takes the newest `vMAJOR.MINOR.PATCH` tag, bumps
+its minor part (`tools/release/app_version.py`; `1.0.0` before the first tag, so the first tagged
+release is `1.1.0`) and passes it to all three store builds:
+
+- **Android** `versionName`, through `-PappVersionName`.
+- **iOS** `MARKETING_VERSION` (`CFBundleShortVersionString`), through the archive's xcargs.
+- **macOS** `packageVersion`, through `-PappVersionName`.
+
+The build numbers are unchanged: each store's highest plus one. Once at least one store accepts its
+upload, the release job tags the commit `v<version>` and publishes a GitHub release whose notes list
+the build each store got and the pull requests merged since the previous release. If all three
+uploads fail, nothing is tagged and the next run retries the same version.
+
+- **Nothing new, nothing shipped.** A scheduled run whose `main` is the commit the newest tag points
+  at stops after the version job; Beta App Review sees no identical build.
+- **A different bump.** **Run workflow** offers `minor` (the default), `patch` and `major`. With
+  **Upload** off it builds all three with the next version name and tags nothing.
+- **One store only.** Each store workflow keeps its own **Run workflow**. Such a run reuses the
+  newest tag's version name with a new build number and makes no tag or release.
+- **Local builds** report `appVersionName` from `gradle.properties` (`1.0.0`), and iOS reports
+  `MARKETING_VERSION` from `iosApp/project.yml`. Neither is bumped by hand.
+- **Library packages** (`chess-core-v*`, `on-device-ai-v*`, `chess-three-renderer-v*`) are versioned
+  by their own tags and are ignored here.
+
+`codemagic.yaml` does not take part: its builds report the local version name. Retire its
+schedules (below) before the first tagged release, or Codemagic and `app-release` upload different
+version names on the same Monday.
 
 ## iOS and Android on GitHub Actions
 
@@ -56,8 +90,8 @@ to the internal track. What differs from Codemagic:
   `codemagic.yaml` installed `android-37.0`.
 - **The R8 mapping file is uploaded to Play** after each release, so Play Console can deobfuscate
   crash reports. A failed mapping upload is a warning, since the release is already out.
-- **They run at 06:23 UTC**, off the hour like the other Actions workflows, because GitHub delays
-  and drops top-of-hour scheduled runs.
+- **They run at 06:23 UTC**, called by `app-release.yml`, off the hour like the other Actions
+  workflows, because GitHub delays and drops top-of-hour scheduled runs.
 - **A pull request that changes either workflow file gets a build-only run** of that workflow.
   Nothing is uploaded, and `workflow_dispatch` can only start workflows already on `main`, so
   this is the only way to try a change to one before it merges.
@@ -200,10 +234,15 @@ gh secret set FLY_API_TOKEN --repo ber4444/compose-multiplatform-chess --body "$
 
 Then run it once from **Actions → Weekly web release → Run workflow** to confirm the deploy.
 
+Each `web` run is recorded as a deployment to the `web` environment, which the repository's
+**Deployments** list shows with a link to the live site. The coach server is deployed the same way
+by [`server-deploy.yml`](../.github/workflows/server-deploy.yml), to the `server` environment; see
+[server/README.md](../server/README.md#deploying).
+
 ## macOS TestFlight (GitHub Actions)
 
 [`macos-testflight.yml`](../.github/workflows/macos-testflight.yml) builds the desktop app for the Mac
-App Store every Monday at 06:23 UTC and uploads it to TestFlight as the **macOS platform of AI Chess
+App Store every Monday at 06:23 UTC (called by `app-release.yml`) and uploads it to TestFlight as the **macOS platform of AI Chess
 Coach 3D** (universal purchase, so it shares `io.github.ber4444.chess.ios`). It runs on GitHub's
 free macOS runners and uses the same open-source
 [`codemagic-cli-tools`](https://github.com/codemagic-ci-cd/cli-tools) as `ios-release` for

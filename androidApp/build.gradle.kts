@@ -53,7 +53,8 @@ android {
         targetSdk = 37
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = providers.gradleProperty("versionCode").map { it.toInt() }.getOrElse(1)
-        versionName = "1.0"
+        // gradle.properties holds the local default; app-release.yml passes the release tag's version.
+        versionName = providers.gradleProperty("appVersionName").get()
     }
 
     signingConfigs {

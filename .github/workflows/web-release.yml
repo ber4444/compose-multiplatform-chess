@@ -1,15 +1,15 @@
 name: Weekly web release
 
-# The web half of the Monday releases; Codemagic builds the mobile apps in the same slot
-# (codemagic.yaml, docs/mobile-releases.md). Two independent jobs:
+# The web half of the Monday releases; app-release.yml ships the store builds in the same slot
+# (docs/mobile-releases.md). Two independent jobs:
 #   web             — tools/deploy_web.sh: production wasm bundle → Fly.io app compose-chess-web.
 #   privacy-policy  — docs/store/privacy-policy.html → the gh-pages branch, which GitHub Pages
 #                     serves at https://ber4444.github.io/compose-multiplatform-chess/ (the URL
 #                     both store listings point at).
 on:
   schedule:
-    # Monday 06:23 UTC, just after the Codemagic android-release and ios-release schedules. Off
-    # the hour for the reason in macos-testflight.yml: GitHub delays and drops top-of-hour runs.
+    # Monday 06:23 UTC, alongside app-release.yml. Off the hour for the reason given there: GitHub
+    # delays and drops top-of-hour runs.
     - cron: '23 6 * * 1'
   workflow_dispatch:
   # A policy edit goes live when it merges, as it did when gh-pages was edited by hand. A push
@@ -32,6 +32,11 @@ jobs:
     if: ${{ github.event_name != 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Each run is recorded as a deployment to the `web` environment (the repository's Deployments
+    # list and its home page), with a link to the live site.
+    environment:
+      name: web
+      url: https://compose-chess-web.fly.dev
     # One deploy at a time. Kept apart from the privacy-policy job's group so a policy push
     # queued behind a release can never replace (and so cancel) a pending weekly deploy.
     concurrency:

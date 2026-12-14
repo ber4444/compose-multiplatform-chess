@@ -1,6 +1,6 @@
 name: Android Play internal testing
 
-# Weekly Android App Bundle, uploaded to Google Play's Internal testing track as a completed
+# Android App Bundle, uploaded to Google Play's Internal testing track as a completed
 # release. A port of codemagic.yaml's android-release: the same Gradle task, the same version code
 # rule (Play's highest + 1) and the same track, published with the open-source codemagic-cli-tools
 # that Codemagic's own publishing uses, so it needs no Codemagic account.
@@ -16,9 +16,25 @@ name: Android Play internal testing
 # A build-only run (upload off, or a pull request) works without them: it builds the release bundle
 # with the debug key and version code 1, and says so in the run summary. An upload needs all five.
 on:
-  schedule:
-    # Mondays 06:23 UTC, off the hour for the reason in macos-testflight.yml.
-    - cron: '23 6 * * 1'
+  # app-release.yml calls this every Monday (and on demand) with the release's version name; the
+  # schedule lives there so the three store builds share one version and one release tag.
+  workflow_call:
+    inputs:
+      version_name:
+        description: Version name (MAJOR.MINOR.PATCH); empty = the newest v* release tag
+        type: string
+        default: ''
+      upload:
+        description: Upload to the store (off = build only)
+        type: boolean
+        default: true
+    outputs:
+      version_name:
+        description: The version name that was built
+        value: ${{ jobs.play.outputs.version_name }}
+      build_number:
+        description: The Play version code that was built
+        value: ${{ jobs.play.outputs.build_number }}
   workflow_dispatch:
     inputs:
       upload:
@@ -47,6 +63,9 @@ jobs:
     name: Android App Bundle → Play Internal testing
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    outputs:
+      version_name: ${{ steps.version.outputs.version_name }}
+      build_number: ${{ steps.code.outputs.version_code }}
     env:
       PACKAGE_NAME: io.github.ber4444.chess
       UPLOAD: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.upload) }}
@@ -84,6 +103,24 @@ jobs:
       - name: Check out the repository
         uses: actions/checkout@v7
 
+      - name: Pick the version name
+        id: version
+        # The release's version from app-release.yml, or, for a one-off run, the newest release tag
+        # (tools/release/app_version.py), so a standalone upload never goes backwards.
+        env:
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${INPUT_VERSION_NAME:-}" ]]; then
+            version="$INPUT_VERSION_NAME"
+          else
+            version=$(git ls-remote --tags --refs origin 'refs/tags/v*' | python3 tools/release/app_version.py current)
+          fi
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version name must be MAJOR.MINOR.PATCH, got '$version'"; exit 1; }
+          echo "VERSION_NAME=$version" >> "$GITHUB_ENV"
+          echo "version_name=$version" >> "$GITHUB_OUTPUT"
+          echo "Version name: $version"
+
       - name: Set up JDK
         uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: '21' }
@@ -106,6 +143,7 @@ jobs:
           echo "$RUNNER_TEMP/cli-tools/bin" >> "$GITHUB_PATH"
 
       - name: Pick the next version code
+        id: code
         # codemagic.yaml's rule: the highest version code on any Play track, plus one.
         env:
           GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS }}
@@ -113,11 +151,13 @@ jobs:
           set -euo pipefail
           if [[ "$HAVE_PLAY" != true ]]; then
             echo "VERSION_CODE=1" >> "$GITHUB_ENV"
+            echo "version_code=1" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           latest=$(google-play get-latest-build-number --package-name "$PACKAGE_NAME")
           [[ "$latest" =~ ^[0-9]+$ ]] || { echo "::error::No Play build number found; check the first manual upload."; exit 1; }
           echo "VERSION_CODE=$((10#$latest + 1))" >> "$GITHUB_ENV"
+          echo "version_code=$((10#$latest + 1))" >> "$GITHUB_OUTPUT"
           echo "Building version code $((10#$latest + 1)) (latest on Play: $latest)"
 
       - name: Build and sign the App Bundle
@@ -137,7 +177,7 @@ jobs:
             unset CM_KEYSTORE_PASSWORD CM_KEY_ALIAS CM_KEY_PASSWORD
           fi
           unset KEYSTORE_BASE64
-          ./gradlew --no-daemon :androidApp:bundleRelease -PversionCode="$VERSION_CODE"
+          ./gradlew --no-daemon :androidApp:bundleRelease -PversionCode="$VERSION_CODE" -PappVersionName="$VERSION_NAME"
           rm -f "$RUNNER_TEMP/upload.keystore"
           bundle=(androidApp/build/outputs/bundle/release/*.aab)
           [[ ${#bundle[@]} == 1 && -f "${bundle[0]}" ]] || { echo "::error::expected one .aab, found: ${bundle[*]}"; exit 1; }
@@ -180,7 +220,7 @@ jobs:
         run: |
           {
             echo "### Android release bundle"
-            echo "- Version code: ${VERSION_CODE:-not picked}"
+            echo "- Version: ${VERSION_NAME:-not picked} (version code ${VERSION_CODE:-not picked})"
             if [[ "${HAVE_KEYSTORE:-false}" == true ]]; then echo "- Signed with the upload key"; else echo "- **Signed with the debug key** (no ANDROID_UPLOAD_* secrets): Play would reject this bundle"; fi
             if [[ "$UPLOAD" == true ]]; then echo "- Upload to Internal testing: requested"; else echo "- Build only: nothing uploaded"; fi
           } >> "$GITHUB_STEP_SUMMARY"

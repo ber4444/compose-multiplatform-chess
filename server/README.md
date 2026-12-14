@@ -194,11 +194,17 @@ turns both features off whatever the URL is (see [ai-features.md](../docs/ai-fea
 The two-stage [`Dockerfile`](Dockerfile) runs `./gradlew :server:installDist`, bakes the corpus
 index, and copies both into an `eclipse-temurin:21-jre-jammy` runtime. [`fly.toml`](fly.toml) sets the
 app, region `sjc`, a `shared-cpu-1x` machine with 512 MB, and the `GET /health` check; its
-`dockerfile` path is relative to `server/`. Deploys are a manual step:
+`dockerfile` path is relative to `server/`. Deploys are a manual step. The usual way is
+**Actions → Deploy the coach server → Run workflow**
+([`server-deploy.yml`](../.github/workflows/server-deploy.yml)): it runs the same `fly deploy`,
+checks that `/health` reports the new build with a ready corpus, runs
+`tools/verify_opening_retrieval.sh`, and records the deploy in the repository's **Deployments**
+list (`server` environment). It needs a repository secret `FLY_SERVER_API_TOKEN` holding a deploy
+token for this app; the workflow's header has the command. From a terminal:
 
 ```bash
 fly launch --no-deploy --config server/fly.toml   # first time only: create the app
-fly deploy . --config server/fly.toml             # from the repository root, so the build finds gradlew
+fly deploy . --config server/fly.toml             # from the repository root, so the build finds gradlew; not listed under Deployments
 curl https://compose-chess-opening-coach.fly.dev/health   # corpus.ready true, rowCount 3807
 tools/verify_opening_retrieval.sh                 # eight real openings; expect "wrong ECO retrieved: 0/8"
 tools/collect_cloud_samples.sh https://compose-chess-opening-coach.fly.dev   # sample answers for review

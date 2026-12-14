@@ -75,12 +75,19 @@ missing.
 
 ## Releases and publishing
 
+Store releases are [tagged GitHub releases](https://github.com/ber4444/compose-multiplatform-chess/releases),
+web and server deploys are listed under
+[Deployments](https://github.com/ber4444/compose-multiplatform-chess/deployments), and the libraries
+below are [GitHub Packages](https://github.com/ber4444?tab=packages&repo_name=compose-multiplatform-chess).
+
 | What | Workflow |
 |---|---|
+| Weekly store release: version name, tag `v<version>`, GitHub release | [`app-release.yml`](.github/workflows/app-release.yml) |
 | iOS TestFlight | [`ios-testflight.yml`](.github/workflows/ios-testflight.yml) |
 | Google Play internal testing | [`android-play-internal.yml`](.github/workflows/android-play-internal.yml) |
 | macOS TestFlight | [`macos-testflight.yml`](.github/workflows/macos-testflight.yml) |
 | Web build and privacy policy | [`web-release.yml`](.github/workflows/web-release.yml) |
+| Coach server (Fly.io) | [`server-deploy.yml`](.github/workflows/server-deploy.yml) |
 | `io.github.ber4444:chess-core` (tag `chess-core-v<version>`) | [`publish-chess-core.yml`](.github/workflows/publish-chess-core.yml) |
 | `io.github.ber4444:onDeviceAi` and `coachApi` (tag `on-device-ai-v<version>`) | [`publish-on-device-ai.yml`](.github/workflows/publish-on-device-ai.yml) |
 | `@ber4444/chess-three-renderer` (tag `chess-three-renderer-v<version>`) | [`publish-chess-three-renderer.yml`](.github/workflows/publish-chess-three-renderer.yml) |

@@ -1,6 +1,6 @@
 name: iOS TestFlight
 
-# Weekly iOS build of AI Chess Coach 3D, uploaded to TestFlight for the internal "Internal Testing"
+# iOS build of AI Chess Coach 3D, uploaded to TestFlight for the internal "Internal Testing"
 # group and the external "Public" group (every external build goes to Beta App Review).
 #
 # A port of codemagic.yaml's ios-release to GitHub's free macOS runners: the same XcodeGen and
@@ -16,9 +16,25 @@ name: iOS TestFlight
 #     despite the name, also the key the iOS Apple Distribution certificate is issued for: created
 #     on the first run, found by this key after that
 on:
-  schedule:
-    # Mondays 06:23 UTC, off the hour for the reason in macos-testflight.yml.
-    - cron: '23 6 * * 1'
+  # app-release.yml calls this every Monday (and on demand) with the release's version name; the
+  # schedule lives there so the three store builds share one version and one release tag.
+  workflow_call:
+    inputs:
+      version_name:
+        description: Version name (MAJOR.MINOR.PATCH); empty = the newest v* release tag
+        type: string
+        default: ''
+      upload:
+        description: Upload to the store (off = build only)
+        type: boolean
+        default: true
+    outputs:
+      version_name:
+        description: The version name that was built
+        value: ${{ jobs.testflight.outputs.version_name }}
+      build_number:
+        description: The TestFlight build number that was built
+        value: ${{ jobs.testflight.outputs.build_number }}
   workflow_dispatch:
     inputs:
       upload:
@@ -45,6 +61,9 @@ jobs:
     # The same image and Xcode selection as android-tests.yml's Apple jobs. App Store Connect
     # refuses uploads built against an SDK older than its current minimum.
     runs-on: xcode-27
+    outputs:
+      version_name: ${{ steps.version.outputs.version_name }}
+      build_number: ${{ steps.build.outputs.build_number }}
     # codemagic.yaml allowed 120 minutes for the build; the upload then waits up to 60 for Apple's
     # processing before it can submit to Beta App Review.
     timeout-minutes: 180
@@ -70,6 +89,24 @@ jobs:
 
       - name: Check out the repository
         uses: actions/checkout@v7
+
+      - name: Pick the version name
+        id: version
+        # The release's version from app-release.yml, or, for a one-off run, the newest release tag
+        # (tools/release/app_version.py), so a standalone upload never goes backwards.
+        env:
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${INPUT_VERSION_NAME:-}" ]]; then
+            version="$INPUT_VERSION_NAME"
+          else
+            version=$(git ls-remote --tags --refs origin 'refs/tags/v*' | python3 tools/release/app_version.py current)
+          fi
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version name must be MAJOR.MINOR.PATCH, got '$version'"; exit 1; }
+          echo "VERSION_NAME=$version" >> "$GITHUB_ENV"
+          echo "version_name=$version" >> "$GITHUB_OUTPUT"
+          echo "Version name: $version"
 
       - name: Select the newest Xcode on the image
         # As in android-tests.yml: the image's default is not always its newest release install, and
@@ -128,6 +165,7 @@ jobs:
         run: xcode-project use-profiles --project iosApp/iosApp.xcodeproj
 
       - name: Pick the next TestFlight build number
+        id: build
         # codemagic.yaml's rule: the highest iOS build number across all versions, plus one.
         env:
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
@@ -140,6 +178,7 @@ jobs:
           latest=${latest:-0}
           [[ "$latest" =~ ^[0-9]+$ ]] || { echo "::error::expected an integer TestFlight build number, got '$latest'"; exit 1; }
           echo "IOS_BUILD_NUMBER=$((10#$latest + 1))" >> "$GITHUB_ENV"
+          echo "build_number=$((10#$latest + 1))" >> "$GITHUB_OUTPUT"
           echo "Building iOS build $((10#$latest + 1)) (latest on App Store Connect: $latest)"
 
       - name: Archive and export the .ipa
@@ -150,7 +189,7 @@ jobs:
             --config Release \
             --archive-directory build/ios \
             --ipa-directory build/ios/ipa \
-            --archive-xcargs "CURRENT_PROJECT_VERSION=$IOS_BUILD_NUMBER COMPILER_INDEX_STORE_ENABLE=NO"
+            --archive-xcargs "MARKETING_VERSION=$VERSION_NAME CURRENT_PROJECT_VERSION=$IOS_BUILD_NUMBER COMPILER_INDEX_STORE_ENABLE=NO"
 
       - name: Upload to TestFlight
         if: github.event_name == 'schedule' || inputs.upload
