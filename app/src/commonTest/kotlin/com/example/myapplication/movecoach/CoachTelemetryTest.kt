@@ -258,6 +258,7 @@ class CoachTelemetryTest {
             "move-class word contradicts the assessment: 'mistake' for blunder" to "move-class-word",
             "echoed the prompt instead of answering it" to "echoed-prompt",
             "forbidden phrase: as an ai" to "forbidden-phrase",
+            "says the engine ranked the move first, when it preferred another move" to "engine-top-choice",
             "a rule added next month" to "unrecognised",
         ).forEach { (reason, slug) -> assertEquals(slug, validationRuleSlug(reason), reason) }
     }
