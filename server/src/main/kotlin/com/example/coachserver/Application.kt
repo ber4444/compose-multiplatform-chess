@@ -3,12 +3,14 @@ package com.example.coachserver
 import com.example.coachapi.ApiError
 import com.example.coachapi.ChatStreamEvent
 import com.example.coachapi.CorpusDiagnostics
+import com.example.coachapi.MoveCoachTelemetryReport
 import com.example.coachapi.OpeningExplainRequest
 import com.example.coachapi.PositionChatRequest
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.call
 import io.ktor.server.application.install
 import io.ktor.server.engine.connector
@@ -91,6 +93,10 @@ fun Application.openingCoachModule(
     trustFlyClientIp: Boolean = false,
     releaseVersion: String = dependencies.releaseVersion,
     corpusStatusReader: CorpusStatusReader = dependencies.corpusStatusReader,
+    telemetryStore: MoveCoachTelemetryStore = MoveCoachTelemetryStore(),
+    // Its own limiter, so a phone's reports can never use up the per-IP allowance its chat needs.
+    telemetryRateLimiter: RequestRateLimiter = FixedWindowRateLimiter(maxRequests = 60),
+    telemetryLog: (String) -> Unit = ::println,
 ) {
     val logger = environment.log
     install(ContentNegotiation) {
@@ -126,14 +132,7 @@ fun Application.openingCoachModule(
                 call.respond(HttpStatusCode.PayloadTooLarge, ApiError("request_too_large", "request body is too large"))
                 return@post
             }
-            val clientKey = if (trustFlyClientIp) {
-                call.request.headers[FLY_CLIENT_IP_HEADER]
-                    ?.takeIf { it.length <= 45 && it.all { char -> char.isDigit() || char in ".:abcdefABCDEF" } }
-                    ?: call.request.origin.remoteHost
-            } else {
-                call.request.origin.remoteHost
-            }
-            if (!rateLimiter.tryAcquire(clientKey)) {
+            if (!rateLimiter.tryAcquire(call.rateLimitKey(trustFlyClientIp))) {
                 call.respond(HttpStatusCode.TooManyRequests, ApiError("rate_limited", "too many requests"))
                 return@post
             }
@@ -143,6 +142,38 @@ fun Application.openingCoachModule(
                 return@post
             }
             call.respond(service.explain(REQUEST_JSON.decodeFromString<OpeningExplainRequest>(bytes.decodeToString())))
+        }
+        // Anonymous performance reports from builds that run an on-device model behind the Move
+        // Coach (iOS TestFlight today). No identifier, no position, no text: see
+        // MoveCoachTelemetryReport for the fields and MoveCoachTelemetryRules for what is refused.
+        // Each accepted report is logged as one `move-coach-telemetry {json}` line and counted in
+        // the summary served by the GET below. The client's IP is used for rate limiting only and
+        // is never logged or stored with a report.
+        post("/v1/telemetry/move-coach") {
+            if ((call.request.contentLength() ?: 0L) > MAX_TELEMETRY_BYTES) {
+                call.respond(HttpStatusCode.PayloadTooLarge, ApiError("request_too_large", "request body is too large"))
+                return@post
+            }
+            if (!telemetryRateLimiter.tryAcquire(call.rateLimitKey(trustFlyClientIp))) {
+                call.respond(HttpStatusCode.TooManyRequests, ApiError("rate_limited", "too many requests"))
+                return@post
+            }
+            val bytes = call.receiveChannel().readRemaining(MAX_TELEMETRY_BYTES + 1).readByteArray()
+            if (bytes.size > MAX_TELEMETRY_BYTES) {
+                call.respond(HttpStatusCode.PayloadTooLarge, ApiError("request_too_large", "request body is too large"))
+                return@post
+            }
+            val report = TELEMETRY_JSON.decodeFromString<MoveCoachTelemetryReport>(bytes.decodeToString())
+            MoveCoachTelemetryRules.violation(report)?.let { field ->
+                call.respond(HttpStatusCode.BadRequest, ApiError("invalid_request", "invalid $field"))
+                return@post
+            }
+            telemetryStore.record(report)
+            telemetryLog("move-coach-telemetry ${TELEMETRY_JSON.encodeToString(report)}")
+            call.respond(HttpStatusCode.NoContent)
+        }
+        get("/v1/telemetry/move-coach") {
+            call.respond(telemetryStore.summary())
         }
         // Interactive, multi-turn, token-streaming chat about a single position. Uses genuine SSE
         // wire format (`data: <json>\n\n`) over a chunked `respondBytesWriter` response rather than
@@ -162,14 +193,7 @@ fun Application.openingCoachModule(
                     call.respond(HttpStatusCode.PayloadTooLarge, ApiError("request_too_large", "request body is too large"))
                     return@post
                 }
-                val clientKey = if (trustFlyClientIp) {
-                    call.request.headers[FLY_CLIENT_IP_HEADER]
-                        ?.takeIf { it.length <= 45 && it.all { char -> char.isDigit() || char in ".:abcdefABCDEF" } }
-                        ?: call.request.origin.remoteHost
-                } else {
-                    call.request.origin.remoteHost
-                }
-                if (!rateLimiter.tryAcquire(clientKey)) {
+                if (!rateLimiter.tryAcquire(call.rateLimitKey(trustFlyClientIp))) {
                     call.respond(HttpStatusCode.TooManyRequests, ApiError("rate_limited", "too many requests"))
                     return@post
                 }
@@ -401,6 +425,20 @@ fun selectComposer(
 private fun requireEnvironment(environment: Map<String, String>, name: String): String =
     requireNotNull(environment[name]?.takeIf(String::isNotBlank)) { "$name must be set" }
 
+/**
+ * The per-caller key every rate limiter uses. On Fly the socket peer is Fly's edge proxy, so the
+ * proxy's `Fly-Client-IP` header is trusted there (and shape-checked); anywhere else it could be
+ * forged, so the socket address is used.
+ */
+private fun ApplicationCall.rateLimitKey(trustFlyClientIp: Boolean): String =
+    if (trustFlyClientIp) {
+        request.headers[FLY_CLIENT_IP_HEADER]
+            ?.takeIf { it.length <= 45 && it.all { char -> char.isDigit() || char in ".:abcdefABCDEF" } }
+            ?: request.origin.remoteHost
+    } else {
+        request.origin.remoteHost
+    }
+
 fun interface RequestRateLimiter {
     fun tryAcquire(key: String): Boolean
 }
@@ -446,6 +484,8 @@ class FixedWindowRateLimiter(
 }
 
 private const val MAX_REQUEST_BYTES = 16 * 1024L
+/** A report is ~400 bytes; 2 KiB leaves room for a newer app's extra fields and nothing else. */
+private const val MAX_TELEMETRY_BYTES = 2 * 1024L
 
 // The one-shot explainer's provider ceiling. 5 s was too tight to be measuring the model: a 70B
 // class model on a commodity inference host answers in roughly 2-6 s, so a meaningful share of
@@ -480,3 +520,6 @@ private const val DEFAULT_LLM_MAX_USD_CENTS = 1.5
 private const val FLY_CLIENT_IP_HEADER = "Fly-Client-IP"
 private const val CLEANUP_INTERVAL = 256
 private val REQUEST_JSON = Json { ignoreUnknownKeys = false }
+// Lenient where REQUEST_JSON is strict: a newer app adding a report field must still be counted by
+// an older server, and the unknown field is dropped rather than logged.
+private val TELEMETRY_JSON = Json { ignoreUnknownKeys = true }

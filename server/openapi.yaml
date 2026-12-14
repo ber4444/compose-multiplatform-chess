@@ -97,6 +97,52 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /v1/telemetry/move-coach:
+    post:
+      operationId: reportMoveCoachTelemetry
+      description: >-
+        One anonymous performance report from a build that runs an on-device model behind the
+        Move Coach. It carries no identifier, position or text. The server logs it as one line and
+        counts it in the summary below; the caller's IP is used for rate limiting only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MoveCoachTelemetryReport'
+      responses:
+        '204':
+          description: Recorded.
+        '400':
+          description: A field is missing, too long, or outside its allowed values.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '413':
+          description: Request body exceeds the service limit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          description: Caller exceeded the in-process request limit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    get:
+      operationId: moveCoachTelemetrySummary
+      description: >-
+        Totals and latency percentiles over the reports this process has received since `since`.
+        In memory only: a deploy or machine stop starts the count again.
+      responses:
+        '200':
+          description: The current summary.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MoveCoachTelemetrySummary'
 components:
   schemas:
     OpeningExplainRequest:
@@ -276,6 +322,159 @@ components:
         latencyMs: { type: integer, format: int64 }
         completionTokens: { type: integer, nullable: true }
         rawProviderOutput: { type: string, nullable: true }
+    MoveCoachTelemetryReport:
+      type: object
+      required: [event, platform, appVersion, osVersion, deviceModel, distribution, route, outcome]
+      properties:
+        event:
+          type: string
+          enum: [launch, move]
+        platform:
+          type: string
+          pattern: '^[a-z0-9-]{1,40}$'
+        appVersion:
+          type: string
+          pattern: '^[A-Za-z0-9 .()_-]{1,32}$'
+        osVersion:
+          type: string
+          pattern: '^[0-9.]{1,16}$'
+        deviceModel:
+          type: string
+          pattern: '^[A-Za-z0-9,:._-]{1,48}$'
+        distribution:
+          type: string
+          enum: [testflight, debug, app-store]
+        route:
+          type: string
+          pattern: '^[a-z0-9-]{1,40}$'
+        outcome:
+          type: string
+          description: >-
+            `model-available` or `model-unavailable` for a launch; `shown`, `fallback`, `failed`
+            or `cancelled` for a move.
+          enum: [model-available, model-unavailable, shown, fallback, failed, cancelled]
+        fallbackReason:
+          type: string
+          nullable: true
+          pattern: '^[a-z0-9:-]{1,48}$'
+        waitMs:
+          type: integer
+          format: int64
+          nullable: true
+          minimum: 0
+          maximum: 600000
+        modelFirstTokenMs:
+          type: integer
+          format: int64
+          nullable: true
+          minimum: 0
+          maximum: 600000
+        modelCompleteMs:
+          type: integer
+          format: int64
+          nullable: true
+          minimum: 0
+          maximum: 600000
+        firstOfLaunch:
+          type: boolean
+        routeMs:
+          type: integer
+          format: int64
+          nullable: true
+          minimum: 0
+          maximum: 600000
+        tokenCount:
+          type: integer
+          nullable: true
+          minimum: 0
+          maximum: 100000
+        answerChars:
+          type: integer
+          nullable: true
+          minimum: 0
+          maximum: 100000
+        rejectedRule:
+          type: string
+          nullable: true
+          pattern: '^[a-z0-9-]{1,40}$'
+        steps:
+          type: array
+          maxItems: 12
+          items:
+            type: string
+            enum: [route-start, route-decided, generate-start, first-token, generate-complete, validation-rejected, fallback]
+    LatencyStats:
+      type: object
+      additionalProperties: false
+      required: [count, p50, p90, max]
+      properties:
+        count:
+          type: integer
+        p50:
+          type: integer
+          format: int64
+        p90:
+          type: integer
+          format: int64
+        max:
+          type: integer
+          format: int64
+    MoveCoachTelemetrySummary:
+      type: object
+      additionalProperties: false
+      required: [since, reports, launches, moveOutcomes, fallbackReasons, rejectedRules, flows, devices, osVersions, appVersions, distributions]
+      properties:
+        since:
+          type: string
+          format: date-time
+        lastReportAt:
+          type: string
+          format: date-time
+          nullable: true
+        reports:
+          type: integer
+          format: int64
+        launches:
+          $ref: '#/components/schemas/Counts'
+        moveOutcomes:
+          $ref: '#/components/schemas/Counts'
+        fallbackReasons:
+          $ref: '#/components/schemas/Counts'
+        rejectedRules:
+          $ref: '#/components/schemas/Counts'
+        flows:
+          $ref: '#/components/schemas/Counts'
+        shownWaitMs:
+          allOf: [{ $ref: '#/components/schemas/LatencyStats' }]
+          nullable: true
+        shownWaitMsFirstOfLaunch:
+          allOf: [{ $ref: '#/components/schemas/LatencyStats' }]
+          nullable: true
+        allMovesWaitMs:
+          allOf: [{ $ref: '#/components/schemas/LatencyStats' }]
+          nullable: true
+        modelFirstTokenMs:
+          allOf: [{ $ref: '#/components/schemas/LatencyStats' }]
+          nullable: true
+        routeMs:
+          allOf: [{ $ref: '#/components/schemas/LatencyStats' }]
+          nullable: true
+        answerChars:
+          allOf: [{ $ref: '#/components/schemas/LatencyStats' }]
+          nullable: true
+        devices:
+          $ref: '#/components/schemas/Counts'
+        osVersions:
+          $ref: '#/components/schemas/Counts'
+        appVersions:
+          $ref: '#/components/schemas/Counts'
+        distributions:
+          $ref: '#/components/schemas/Counts'
+    Counts:
+      type: object
+      additionalProperties:
+        type: integer
+        format: int64
     ApiError:
       type: object
       additionalProperties: false

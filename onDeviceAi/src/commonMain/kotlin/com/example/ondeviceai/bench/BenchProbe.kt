@@ -20,6 +20,11 @@ interface BenchProbe {
     fun onRouteStart() {}
     /** The route policy has decided (on-device, cloud or fallback). Default no-op. */
     fun onRouteDecided() {}
+    /** `MoveCoachResponseValidator` refused the model's answer; [reason] names the rule, just
+     *  before [onFallback] reports the product-level `Validation` reason. Default no-op. The
+     *  reason can quote a word of the answer (a piece name, a file), so a probe that sends it
+     *  anywhere must reduce it to a fixed rule name first. */
+    fun onValidationRejected(reason: String) {}
 }
 
 object NoOpBenchProbe : BenchProbe {

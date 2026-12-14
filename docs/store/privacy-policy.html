@@ -348,12 +348,13 @@
   <div class="summary">
     <h2>The short version</h2>
     <p class="lede">AI Chess Coach 3D is free. It has no purchases, no accounts, no sign-in, no advertising, and we have added no analytics or crash-reporting SDKs. Your games, settings, and history are stored on your device and are never uploaded.</p>
-    <p>Two things leave your device, and only in the situations described below:</p>
+    <p>Three things leave your device, and only in the situations described below:</p>
     <ol class="exceptions">
       <li><strong>The two cloud AI features</strong> — Opening Explainer and Position Chat. These send the chess position and, for chat, the question you type.</li>
       <li><strong>Google ML Kit diagnostics, on Android only.</strong> When you use Rules Q&amp;A on Android, Google's on-device AI library reports diagnostics about its own operation to Google. Your question and the answer are not part of it.</li>
+      <li><strong>Move coach performance reports, on iOS only.</strong> When the move coach uses Apple's on-device model, the app tells our service how long it took and whether the model's text was used. Nothing that identifies you, your game, or the coach's text is part of it.</li>
     </ol>
-    <p>Everything else — the chess engine, the Maia-3 opponent, the 3D board, the move coach, and the answering itself in rules Q&amp;A — runs on your device. The web version has neither of the two exceptions, but it loads its 3D renderer and the Maia-3 model from public file hosts; <a href="#web">section 05</a> lists them.</p>
+    <p>Everything else — the chess engine, the Maia-3 opponent, the 3D board, the move coach, and the answering itself in rules Q&amp;A — runs on your device. The web version has none of these exceptions, but it loads its 3D renderer and the Maia-3 model from public file hosts; <a href="#web">section 05</a> lists them.</p>
     <p><strong>You can turn the AI features off.</strong> Switch off <em>Use AI features</em> in Settings and the app removes the Opening Explainer, Position Chat and the move coach, and answers rules questions straight from its bundled rulebook. With it off the app sends nothing to our AI service, and Rules Q&amp;A no longer uses ML Kit. Playing, hints, your history and your opponent are not affected.</p>
     <p>The app is open source. If you would rather read the code than take our word for any of this, it is all <a href="https://github.com/ber4444/compose-multiplatform-chess">on GitHub</a>.</p>
   </div>
@@ -401,7 +402,7 @@
     <h2 class="head">On-device AI</h2>
     <div class="body">
       <p>The <strong>Move Coach</strong>, <strong>Rules Q&amp;A</strong>, and the <strong>Maia-3</strong> opponent run entirely on your device.</p>
-      <p>The <strong>Move Coach</strong> does not use an AI model on any platform: its text is computed deterministically from the chess engine's own analysis of your game. So are the habits on the History screen.</p>
+      <p>The <strong>Move Coach</strong>'s text is computed from the chess engine's own analysis of your game, and so are the habits on the History screen. On iOS, where Apple Intelligence is available, Apple's on-device model rewords the coach's explanation; elsewhere no model is used.</p>
       <p><strong>Maia-3</strong>, the default opponent, is a neural network trained to play like people at a given rating. It ships inside the Android, iOS and Mac apps and runs on your device, and the History screen uses the same model to show what players at your level play in a position. It sends nothing anywhere.</p>
       <ul>
         <li><strong>On Android</strong>, <strong>Rules Q&amp;A</strong> uses Google's <strong>ML Kit</strong> library to run Gemini Nano, Google's on-device model, through Android's AICore service on devices that support it. Your question and the answer are processed on the device and are not sent anywhere. Where the model is unavailable, Rules Q&amp;A answers directly from its bundled rulebook. Two things do involve Google:
@@ -410,7 +411,7 @@
             <li>On a supported device that does not have the model yet, a Rules Q&amp;A question can prompt Android's AICore service to <strong>download Gemini Nano</strong> from Google. That download is made by Android itself, under Google's terms.</li>
           </ul>
         </li>
-        <li><strong>On iOS</strong>, <strong>Rules Q&amp;A</strong> uses Apple's on-device foundation model, part of Apple Intelligence, where your iPhone supports it and Apple Intelligence is turned on (iOS 26 or later). The app uses only the model that runs on your device — not Apple's Private Cloud Compute — so these requests do not leave your iPhone. Where Apple Intelligence is unavailable, Rules Q&amp;A answers directly from its bundled rulebook.</li>
+        <li><strong>On iOS</strong>, <strong>Rules Q&amp;A</strong> and the <strong>Move Coach</strong> use Apple's on-device foundation model, part of Apple Intelligence, where your iPhone supports it and Apple Intelligence is turned on (iOS 26 or later). The app uses only the model that runs on your device — not Apple's Private Cloud Compute — so these requests do not leave your iPhone. Where Apple Intelligence is unavailable, Rules Q&amp;A answers directly from its bundled rulebook and the coach shows its computed text.</li>
         <li><strong>On a Mac</strong>, <strong>Rules Q&amp;A</strong> answers straight from its bundled rulebook and uses no model.</li>
       </ul>
       <p>With <strong>Use AI features</strong> switched off in Settings, Rules Q&amp;A answers from its bundled rulebook on every platform and uses no model: on Android it does not call ML Kit, so none of the diagnostics below are sent and no model download is prompted, and on iOS it does not call Apple's model. The move coach is switched off with it.</p>
@@ -423,7 +424,7 @@
         <li>Identifiers: per-installation identifiers that Google says are not meant to uniquely identify a user or device, and — as Google describes its GenAI features — user, device or other identifiers.</li>
       </ul>
       <p>This goes directly from the library to Google over HTTPS; <strong>we never receive it</strong>. Google states that it does not transfer this data to third parties. It is governed by <a href="https://policies.google.com/privacy">Google's privacy policy</a>. In this app, ML Kit runs only when you use Rules Q&amp;A on Android with AI features on, so not using Rules Q&amp;A, or switching AI features off, means none of this is sent. The iOS app and the web version do not include ML Kit.</p>
-      <p>The Android, iOS and Mac apps download no AI model of their own: Maia-3 ships inside the app. Apart from the ML Kit diagnostics above, none of these on-device features sends anything anywhere.</p>
+      <p>The Android, iOS and Mac apps download no AI model of their own: Maia-3 ships inside the app. Apart from the ML Kit diagnostics above and the iOS move coach's performance reports (section 04), none of these on-device features sends anything anywhere.</p>
       <p><strong>Nothing about your games is uploaded for these features</strong>, and they work with no network connection.</p>
     </div>
   </section>
@@ -444,6 +445,11 @@
               <td>Position and your typed message; IP address</td>
             </tr>
             <tr>
+              <td>Our AI service on Fly.io (iOS only)</td>
+              <td>After each move the coach explains with Apple's on-device model, and once per launch when the app checks for the model. Never with AI features off</td>
+              <td>A performance report: timings, which steps ran, how long the model's answer was and whether it was used, plus app version, iOS version and iPhone model. No identifier, game, move or text; IP address, used only for rate limiting and not stored with the report</td>
+            </tr>
+            <tr>
               <td>Google Gemini API, via our service</td>
               <td>The same request, to compose the answer</td>
               <td>Position and your typed message; not your IP</td>
@@ -461,7 +467,7 @@
           </tbody>
         </table>
       </div>
-      <p>The app never shows a permission prompt. On Android it declares only permissions that Android grants automatically at install: internet access, viewing network connections, vibration (declared by the 3D board library), and access to Android's own on-device AI service; on iOS it declares none. It does not ask for contacts, location, camera, microphone, photos, or storage access on either platform, and it has no access to them. Apart from the two Android-only rows, the connections above are the same on Android and iOS. The Mac app makes the same connections as the iOS app and asks for no permissions either; it runs in Apple's App Sandbox, which limits it to outgoing network connections and to a file you choose yourself in a Save dialog (Share PGN).</p>
+      <p>The app never shows a permission prompt. On Android it declares only permissions that Android grants automatically at install: internet access, viewing network connections, vibration (declared by the 3D board library), and access to Android's own on-device AI service; on iOS it declares none. It does not ask for contacts, location, camera, microphone, photos, or storage access on either platform, and it has no access to them. Apart from the two Android-only rows and the iOS-only row, the connections above are the same on Android and iOS. The Mac app makes the same connections as the iOS app, except the performance reports, and asks for no permissions either; it runs in Apple's App Sandbox, which limits it to outgoing network connections and to a file you choose yourself in a Save dialog (Share PGN).</p>
     </div>
   </section>
 
@@ -563,6 +569,7 @@
             <tr><td>ML Kit diagnostics (Android)</td><td>Held by Google under its own policies; never received by us</td></tr>
             <tr><td>TestFlight feedback, crash reports and usage data</td><td>Held by Apple in App Store Connect under Apple's own retention rules</td></tr>
             <tr><td>Cloud AI requests</td><td>Not stored. Processed in memory to produce the answer, then discarded</td></tr>
+            <tr><td>Move coach performance reports (iOS)</td><td>In our service's logs for 7 days, and as running totals in memory until the service restarts</td></tr>
             <tr><td>Abuse-detection logs at Google</td><td>A limited period set by Google, for enforcing its usage policy and legal disclosure only — see section 02</td></tr>
             <tr><td>Rate-limiting IP counters</td><td>Counted over a 60-second window, in memory only; gone when the server restarts</td></tr>
             <tr><td>Server error logs</td><td>A short operational period, then rotated out. A line about a rejected answer includes up to 400 characters of it — see section 02</td></tr>
