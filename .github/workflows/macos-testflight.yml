@@ -4,7 +4,7 @@ name: macOS TestFlight
 # "AI Chess Coach 3D" App Store Connect record (universal purchase, so it shares the iOS bundle ID).
 #
 # Free on GitHub's macOS runners for this public repository. It uses the same open-source tooling as
-# codemagic.yaml's ios-release (codemagic-cli-tools: certificates, profiles, keychain, upload), so it
+# the retired codemagic.yaml's ios-release (codemagic-cli-tools: certificates, profiles, keychain, upload), so it
 # needs no Codemagic account. `kotlin publish testflight` (Kotlin Toolchain 0.14) was considered and
 # cannot do this: it publishes only the iOS module of a Kotlin Toolchain (Amper) project.
 #

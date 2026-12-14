@@ -3,7 +3,7 @@ name: iOS TestFlight
 # iOS build of AI Chess Coach 3D, uploaded to TestFlight for the internal "Internal Testing"
 # group and the external "Public" group (every external build goes to Beta App Review).
 #
-# A port of codemagic.yaml's ios-release to GitHub's free macOS runners: the same XcodeGen and
+# A port of the retired codemagic.yaml's ios-release to GitHub's free macOS runners: the same XcodeGen and
 # Filament steps, the same build number rule and the same beta groups, run through the same
 # open-source codemagic-cli-tools that Codemagic uses, so it needs no Codemagic account. Signing
 # follows macos-testflight.yml.

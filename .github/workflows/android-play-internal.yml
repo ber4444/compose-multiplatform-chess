@@ -1,7 +1,7 @@
 name: Android Play internal testing
 
 # Android App Bundle, uploaded to Google Play's Internal testing track as a completed
-# release. A port of codemagic.yaml's android-release: the same Gradle task, the same version code
+# release. A port of the retired codemagic.yaml's android-release: the same Gradle task, the same version code
 # rule (Play's highest + 1) and the same track, published with the open-source codemagic-cli-tools
 # that Codemagic's own publishing uses, so it needs no Codemagic account.
 #

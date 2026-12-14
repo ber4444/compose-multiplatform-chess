@@ -92,8 +92,7 @@ below are [GitHub Packages](https://github.com/ber4444?tab=packages&repo_name=co
 | `io.github.ber4444:onDeviceAi` and `coachApi` (tag `on-device-ai-v<version>`) | [`publish-on-device-ai.yml`](.github/workflows/publish-on-device-ai.yml) |
 | `@ber4444/chess-three-renderer` (tag `chess-three-renderer-v<version>`) | [`publish-chess-three-renderer.yml`](.github/workflows/publish-chess-three-renderer.yml) |
 
-[Weekly releases](docs/mobile-releases.md) covers signing, secrets, schedules, and the Codemagic
-workflows being retired.
+[Weekly releases](docs/mobile-releases.md) covers signing, secrets and schedules.
 
 ## Licence
 
