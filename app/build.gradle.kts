@@ -632,7 +632,8 @@ compose.desktop {
             // The App Store build's bundle (and so its Finder/menu-bar name) is the store name.
             // Compose builds CFBundleName from this, not from macOS.packageName.
             packageName = if (macAppStore) "AI Chess Coach 3D" else "game"
-            packageVersion = "1.0.0"
+            // gradle.properties holds the local default; app-release.yml passes the release tag's version.
+            packageVersion = providers.gradleProperty("appVersionName").get()
             appResourcesRootDir.set(desktopFilamentPackageResources)
             targetFormats(TargetFormat.Deb, TargetFormat.Dmg)
 
@@ -643,7 +644,7 @@ compose.desktop {
                     // Universal purchase: the macOS platform of the iOS app's App Store Connect
                     // record, which Apple requires to share the iOS bundle ID.
                     bundleID = "io.github.ber4444.chess.ios"
-                    packageVersion = "1.0"
+                    packageVersion = providers.gradleProperty("appVersionName").get()
                     packageBuildVersion = requiredMacProperty("buildNumber")
                     minimumSystemVersion = "12.0" // TestFlight for Mac needs macOS 12
                     appStore = true

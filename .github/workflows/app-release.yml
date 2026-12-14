@@ -1,0 +1,193 @@
+name: App release
+
+# The weekly store release of AI Chess Coach 3D: one version name, three store builds, one tag and
+# one GitHub release.
+#
+#   1. version  — the next version name: the newest vMAJOR.MINOR.PATCH tag with its minor part
+#                 bumped (tools/release/app_version.py; 1.0.0 before the first tag, so the first
+#                 release is 1.1.0). A scheduled run with no commit since that tag ships nothing.
+#   2. android, ios, macos — the store workflows, called with that version name. Each keeps its own
+#                 build number rule (the store's highest + 1); only the version name is shared.
+#   3. release  — once at least one store accepted the upload, tags the commit v<version> and
+#                 publishes a GitHub release listing what each store got, with generated notes
+#                 since the previous release. A build-only run (upload off) tags nothing.
+#
+# The store workflows keep workflow_dispatch for one-off runs. Those reuse the newest release tag's
+# version name and make no tag or release, so ship through this workflow to bump the version.
+# Library packages are versioned separately by their own tags (chess-core-v*, on-device-ai-v*,
+# chess-three-renderer-v*); this workflow ignores them.
+on:
+  schedule:
+    # Mondays 06:23 UTC. Off the hour on purpose: GitHub delays scheduled runs under load and drops
+    # some, and the top of the hour is its busiest time. The first Monday at 06:00 never ran, and
+    # this repository's 07:00 nightly starts 8-12 hours late.
+    - cron: '23 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Which part of the version name to bump
+        type: choice
+        options: [minor, patch, major]
+        default: minor
+      upload:
+        description: Upload to the stores, then tag and publish the release (off = build only)
+        type: boolean
+        default: true
+  # A change to this file or the version script plans a release on its pull request (the version job
+  # only): the store builds and the release need main, and the store workflows already get their
+  # own build-only pull request runs.
+  pull_request:
+    paths:
+      - '.github/workflows/app-release.yml'
+      - 'tools/release/**'
+
+concurrency:
+  group: app-release-${{ github.event_name == 'pull_request' && github.head_ref || 'release' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: Pick the version name
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.pick.outputs.version }}
+      previous: ${{ steps.pick.outputs.previous }}
+      ship: ${{ steps.pick.outputs.ship }}
+      upload: ${{ steps.pick.outputs.upload }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools/release
+
+      - name: Test the version script
+        run: python3 -m unittest discover -s tools/release
+
+      - name: Pick the version name
+        id: pick
+        env:
+          BUMP: ${{ inputs.bump || 'minor' }}
+          UPLOAD: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.upload) }}
+        run: |
+          set -euo pipefail
+          tags=$(git ls-remote --tags --refs origin 'refs/tags/v*')
+          next=$(python3 tools/release/app_version.py next --bump "$BUMP" <<<"$tags")
+          previous=$(python3 tools/release/app_version.py previous <<<"$tags")
+          ship=true
+          if [[ "$GITHUB_EVENT_NAME" == schedule && -n "$previous" ]]; then
+            # The commit the newest release tag points at (peeled, in case it is an annotated tag).
+            tagged=$(git ls-remote --tags origin | awk -v t="refs/tags/v$previous" '$2 == t "^{}" { peeled = $1 } $2 == t { plain = $1 } END { print (peeled ? peeled : plain) }')
+            if [[ "$tagged" == "$GITHUB_SHA" ]]; then
+              ship=false
+            fi
+          fi
+          [[ "$GITHUB_EVENT_NAME" == pull_request ]] && ship=false
+          {
+            echo "version=$next"
+            echo "previous=$previous"
+            echo "ship=$ship"
+            echo "upload=$UPLOAD"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### App release ${next}"
+            echo "- Previous release: ${previous:-none (first tagged release)}"
+            echo "- Bump: ${BUMP}"
+            if [[ "$ship" != true && "$GITHUB_EVENT_NAME" == schedule ]]; then
+              echo "- **Nothing to ship:** main has no commit since v${previous}."
+            elif [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+              echo "- Pull request: planned only, nothing built"
+            elif [[ "$UPLOAD" == true ]]; then
+              echo "- Uploads to Google Play, TestFlight (iOS) and TestFlight (macOS), then tags v${next}"
+            else
+              echo "- Build only: nothing uploaded, no tag"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  android:
+    needs: version
+    if: needs.version.outputs.ship == 'true'
+    uses: ./.github/workflows/android-play-internal.yml
+    with:
+      version_name: ${{ needs.version.outputs.version }}
+      upload: ${{ needs.version.outputs.upload == 'true' }}
+    secrets: inherit
+
+  ios:
+    needs: version
+    if: needs.version.outputs.ship == 'true'
+    uses: ./.github/workflows/ios-testflight.yml
+    with:
+      version_name: ${{ needs.version.outputs.version }}
+      upload: ${{ needs.version.outputs.upload == 'true' }}
+    secrets: inherit
+
+  macos:
+    needs: version
+    if: needs.version.outputs.ship == 'true'
+    uses: ./.github/workflows/macos-testflight.yml
+    with:
+      version_name: ${{ needs.version.outputs.version }}
+      upload: ${{ needs.version.outputs.upload == 'true' }}
+    secrets: inherit
+
+  release:
+    name: Tag and publish the GitHub release
+    needs: [version, android, ios, macos]
+    # A version that reached any store is released, so the tag always matches what testers can
+    # install; the notes say which store failed. All three failing leaves no tag, and the next run
+    # retries the same version name.
+    if: >-
+      always() &&
+      needs.version.outputs.ship == 'true' &&
+      needs.version.outputs.upload == 'true' &&
+      (needs.android.result == 'success' || needs.ios.result == 'success' || needs.macos.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Create the tag and the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+          PREVIOUS: ${{ needs.version.outputs.previous }}
+          ANDROID_RESULT: ${{ needs.android.result }}
+          ANDROID_BUILD: ${{ needs.android.outputs.build_number }}
+          IOS_RESULT: ${{ needs.ios.result }}
+          IOS_BUILD: ${{ needs.ios.outputs.build_number }}
+          MACOS_RESULT: ${{ needs.macos.result }}
+          MACOS_BUILD: ${{ needs.macos.outputs.build_number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          row() { # store, track, build label, build number, result
+            local outcome
+            case "$5" in
+              success) outcome="Uploaded" ;;
+              skipped) outcome="Skipped" ;;
+              *) outcome="Failed ([run]($RUN_URL))" ;;
+            esac
+            echo "| $1 | $2 | ${4:+$3 $4} | $outcome |"
+          }
+          {
+            echo "Store builds of version **${VERSION}**, built from ${GITHUB_SHA::8}."
+            echo
+            echo "| Store | Track | Build | Result |"
+            echo "|---|---|---|---|"
+            row "Google Play" "Internal testing" "version code" "$ANDROID_BUILD" "$ANDROID_RESULT"
+            row "App Store (iOS)" "TestFlight: Internal Testing, Public" "build" "$IOS_BUILD" "$IOS_RESULT"
+            row "App Store (macOS)" "TestFlight: Internal Testing" "build" "$MACOS_BUILD" "$MACOS_RESULT"
+          } > "$RUNNER_TEMP/notes.md"
+          args=(--repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "AI Chess Coach 3D ${VERSION}" --notes-file "$RUNNER_TEMP/notes.md" --latest)
+          if [[ -n "$PREVIOUS" ]]; then
+            # Generated notes list the pull requests merged since the previous release.
+            args+=(--generate-notes --notes-start-tag "v${PREVIOUS}")
+          fi
+          gh release create "v${VERSION}" "${args[@]}"
+          url=$(gh release view "v${VERSION}" --repo "$GITHUB_REPOSITORY" --json url --jq .url)
+          echo "### Released [v${VERSION}](${url})" >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/notes.md" >> "$GITHUB_STEP_SUMMARY"

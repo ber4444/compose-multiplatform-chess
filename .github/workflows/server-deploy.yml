@@ -1,0 +1,89 @@
+name: Deploy the coach server
+
+# Deploys the :server cloud-AI service to the Fly.io app compose-chess-opening-coach, the same
+# `fly deploy . --config server/fly.toml` that server/README.md describes, and records it as a
+# deployment to the `server` environment (the repository's Deployments list and its home page).
+#
+# Run it from Actions → Deploy the coach server → Run workflow. It is manual on purpose, like the
+# deploy it replaces: a server change merges after ai-coach-evals.yml, and shipping it stays a choice.
+#
+# One-time setup: a repository secret FLY_SERVER_API_TOKEN holding a deploy token scoped to the
+# server app, so it cannot touch the web app (whose token is FLY_API_TOKEN, see web-release.yml):
+#   gh secret set FLY_SERVER_API_TOKEN --body "$(fly tokens create deploy --app compose-chess-opening-coach --name github-actions-server-deploy)"
+on:
+  workflow_dispatch:
+    inputs:
+      verify_openings:
+        description: Run tools/verify_opening_retrieval.sh against the deployed server (8 requests)
+        type: boolean
+        default: true
+
+concurrency:
+  group: server-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy compose-chess-opening-coach to Fly.io
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: server
+      url: https://compose-chess-opening-coach.fly.dev/health
+    env:
+      BASE_URL: https://compose-chess-opening-coach.fly.dev
+    steps:
+      - name: Check the deploy token is set
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_SERVER_API_TOKEN }}
+        run: |
+          if [ -z "$FLY_API_TOKEN" ]; then
+            echo "::error::FLY_SERVER_API_TOKEN is not set. Add a compose-chess-opening-coach deploy token as a repository secret (see this workflow's header)."
+            exit 1
+          fi
+
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Set up flyctl
+        uses: superfly/flyctl-actions/setup-flyctl@v1
+
+      - name: Deploy
+        # Fly's remote builder runs server/Dockerfile from the repository root, so the build finds
+        # gradlew. RELEASE_VERSION is what GET /health reports, which lets the next step confirm the
+        # new machine, not the old one, is answering.
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_SERVER_API_TOKEN }}
+        run: flyctl deploy . --config server/fly.toml --remote-only --env "RELEASE_VERSION=${GITHUB_SHA::12}"
+
+      - name: Check the live server runs this build
+        # The machine is suspended when idle; the first request wakes it.
+        run: |
+          for attempt in $(seq 1 12); do
+            if curl -fsS --max-time 30 "$BASE_URL/health" -o /tmp/health.json \
+              && jq -e --arg v "${GITHUB_SHA::12}" '.releaseVersion == $v and .corpus.ready == true' /tmp/health.json >/dev/null; then
+              {
+                echo "### Coach server live at $BASE_URL"
+                echo '```json'
+                jq . /tmp/health.json
+                echo '```'
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::$BASE_URL/health does not report release ${GITHUB_SHA::12} with a ready corpus."
+          cat /tmp/health.json 2>/dev/null || true
+          exit 1
+
+      - name: Check opening retrieval on the live server
+        if: inputs.verify_openings
+        # The post-deploy check from server/README.md: eight real openings, each must retrieve the
+        # expected ECO. The script reports the count but does not fail on it, so this step does.
+        run: |
+          set -o pipefail
+          tools/verify_opening_retrieval.sh | tee /tmp/verify.txt
+          grep -Eq 'wrong ECO retrieved: +0/' /tmp/verify.txt || { echo "::error::the live server retrieved the wrong opening for at least one case"; exit 1; }

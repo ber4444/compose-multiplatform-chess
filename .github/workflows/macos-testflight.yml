@@ -1,10 +1,10 @@
 name: macOS TestFlight
 
-# Weekly Mac App Store build of the desktop app, uploaded to TestFlight as the macOS platform of the
+# Mac App Store build of the desktop app, uploaded to TestFlight as the macOS platform of the
 # "AI Chess Coach 3D" App Store Connect record (universal purchase, so it shares the iOS bundle ID).
 #
 # Free on GitHub's macOS runners for this public repository. It uses the same open-source tooling as
-# codemagic.yaml's ios-release (codemagic-cli-tools: certificates, profiles, keychain, upload), so it
+# the retired codemagic.yaml's ios-release (codemagic-cli-tools: certificates, profiles, keychain, upload), so it
 # needs no Codemagic account. `kotlin publish testflight` (Kotlin Toolchain 0.14) was considered and
 # cannot do this: it publishes only the iOS module of a Kotlin Toolchain (Amper) project.
 #
@@ -14,12 +14,25 @@ name: macOS TestFlight
 #   MAC_CERTIFICATE_PRIVATE_KEY
 #     an RSA private key; the Mac certificates are created for it on the first run and reused after
 on:
-  schedule:
-    # Mondays 06:23 UTC, just after the Codemagic mobile releases. Off the hour on purpose: GitHub
-    # delays scheduled runs under load and drops some, and the top of the hour is its busiest
-    # time. The first Monday at 06:00 never ran, and this repository's 07:00 nightly starts
-    # 8-12 hours late.
-    - cron: '23 6 * * 1'
+  # app-release.yml calls this every Monday (and on demand) with the release's version name; the
+  # schedule lives there so the three store builds share one version and one release tag.
+  workflow_call:
+    inputs:
+      version_name:
+        description: Version name (MAJOR.MINOR.PATCH); empty = the newest v* release tag
+        type: string
+        default: ''
+      upload:
+        description: Upload to the store (off = build only)
+        type: boolean
+        default: true
+    outputs:
+      version_name:
+        description: The version name that was built
+        value: ${{ jobs.testflight.outputs.version_name }}
+      build_number:
+        description: The macOS TestFlight build number that was built
+        value: ${{ jobs.testflight.outputs.build_number }}
   workflow_dispatch:
     inputs:
       upload:
@@ -42,6 +55,9 @@ jobs:
     # Filament bridge is compiled with whatever macOS SDK the selected Xcode provides.
     runs-on: xcode-27
     timeout-minutes: 90
+    outputs:
+      version_name: ${{ steps.version.outputs.version_name }}
+      build_number: ${{ steps.build.outputs.build_number }}
     env:
       BUNDLE_ID: io.github.ber4444.chess.ios
       # jpackage gives the bundled JVM runtime this bundle ID, and TestFlight wants a profile for it.
@@ -68,6 +84,24 @@ jobs:
 
       - name: Check out the repository
         uses: actions/checkout@v7
+
+      - name: Pick the version name
+        id: version
+        # The release's version from app-release.yml, or, for a one-off run, the newest release tag
+        # (tools/release/app_version.py), so a standalone upload never goes backwards.
+        env:
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${INPUT_VERSION_NAME:-}" ]]; then
+            version="$INPUT_VERSION_NAME"
+          else
+            version=$(git ls-remote --tags --refs origin 'refs/tags/v*' | python3 tools/release/app_version.py current)
+          fi
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version name must be MAJOR.MINOR.PATCH, got '$version'"; exit 1; }
+          echo "VERSION_NAME=$version" >> "$GITHUB_ENV"
+          echo "version_name=$version" >> "$GITHUB_OUTPUT"
+          echo "Version name: $version"
 
       - name: Select the newest Xcode on the image
         # As in android-tests.yml: the image's default is not always its newest release install.
@@ -165,18 +199,21 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Pick the next macOS build number
+        id: build
         run: |
           set -euo pipefail
           latest="$(app-store-connect get-latest-build-number "$APP_STORE_APP_ID" --platform MAC_OS --all-versions || true)"
           latest="${latest:-0}"
           [[ "$latest" =~ ^[0-9]+$ ]] || { echo "::error::expected an integer build number, got '$latest'"; exit 1; }
           echo "MAC_BUILD_NUMBER=$((10#$latest + 1))" >> "$GITHUB_ENV"
+          echo "build_number=$((10#$latest + 1))" >> "$GITHUB_OUTPUT"
 
       - name: Build and sign the app
         run: |
           ./gradlew --no-daemon :app:createDistributable \
             -Pmac.appStore=true \
             -Pmac.buildNumber="$MAC_BUILD_NUMBER" \
+            -PappVersionName="$VERSION_NAME" \
             -Pmac.signingIdentity="$MAC_SIGNING_IDENTITY" \
             -Pmac.keychain="$MAC_KEYCHAIN" \
             -Pmac.provisioningProfile="$MAC_APP_PROFILE" \
