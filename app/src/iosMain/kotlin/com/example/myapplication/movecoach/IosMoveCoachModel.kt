@@ -49,7 +49,7 @@ internal enum class MoveCoachModelRollout {
     EVERYONE,
 }
 
-/** The one switch. Mirrors Android's `ATTACH_MOVE_COACH`, which is still `false`. */
+/** The one switch. Android's counterpart is `ANDROID_MOVE_COACH_ROLLOUT`, also `EVERYONE`. */
 internal val MOVE_COACH_MODEL_ROLLOUT: MoveCoachModelRollout = MoveCoachModelRollout.EVERYONE
 
 /** How this binary reached the phone. */
