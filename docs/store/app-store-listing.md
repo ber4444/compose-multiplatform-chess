@@ -9,7 +9,8 @@ only uploads a build, so a change here has to be pasted into the console by hand
 Checked again 2026-12-13 against `63435b84`: nothing on this page needed new wording. The work
 since 29 November (the Three.js web renderer, the removed Cactus route, the chat stream docs, the
 move coach validators) changes nothing the iOS or Mac app sends or stores. The App Store page
-itself is not live yet; the app is in TestFlight only.
+was not live then; it is now, at <https://apps.apple.com/us/app/ai-chess-coach-3d/id6834273668>
+(checked 2026-12-14).
 
 Reviewed again 2026-11-29 against `30ed4521` plus the Settings → *Use AI features* switch. Re-paste
 the promotional text, description, keywords, review notes and TestFlight description. What changed
@@ -234,11 +235,11 @@ Since #204, `macos-testflight.yml` uploads a Mac build every Monday as the macOS
 record, to the `Internal Testing` group only. It is the desktop app, packaged for the App Sandbox
 ([`docs/mobile-releases.md`](../mobile-releases.md#macos-testflight-github-actions)).
 
-The README, the web page and the app's own link now say the public TestFlight link offers the Mac
-app too (#216, #218). That holds only while Mac builds are also in the `Public` group: the workflow
-does not add them there, so either add each Mac build to `Public` in App Store Connect or set
-`BETA_GROUP` in `macos-testflight.yml` to include it (each external build goes through Beta App
-Review).
+The README and the web page used to send people to the public TestFlight link and say it offered
+the Mac app too (#216, #218). Since 2026-12-14 they link the App Store instead, which has only the
+iOS app, so the Mac app has no public link. To give it one, add Mac builds to the `Public` group:
+by hand in App Store Connect, or by setting `BETA_GROUP` in `macos-testflight.yml` (each external
+build goes through Beta App Review).
 
 - **Shared with iOS, nothing to add:** App Information (name, subtitle, categories, content
   rights), age rating, pricing, the privacy policy URL, and **App Privacy**. Its answers do not
@@ -252,14 +253,15 @@ Review).
   privacy bullet "Maia-3 and rules Q&A run on your Mac, with no AI model download".
 - **How the Mac app differs**, for review notes: Stockfish ships inside the bundle (the sandbox
   only runs binaries there), the app opens in full screen, Share PGN is a Save dialog, and the
-  move coach is rule-based, as on the phones.
+  move coach is rule-based, where the phones reword it with their on-device model when they have one.
 
 ## When the app goes to the App Store
 
-Two places still say TestFlight: the privacy policy's platform lines ("iOS, via TestFlight beta",
-and "macOS, via TestFlight beta" for the Mac) and its §06 beta section. Update [`privacy-policy.html`](privacy-policy.html) the same day the version is released,
-and submit the App Store version by hand rather than from `ios-testflight.yml` — a weekly build
-should keep landing in TestFlight, not in review.
+Done for iOS on 2026-12-14: [`privacy-policy.html`](privacy-policy.html) says "iOS, via the App
+Store", and its §06 beta section now covers the Mac beta and iOS test builds. When a Mac version is
+released, change "macOS, via TestFlight beta" the same day. Keep submitting App Store versions by
+hand rather than from `ios-testflight.yml`: a weekly build should keep landing in TestFlight, not in
+review.
 
 The description and review notes mention Settings → *Use AI features*. Paste them once a build
 that has it has been uploaded, since review reads the notes against the build it is given.
