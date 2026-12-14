@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlin.concurrent.Volatile
+import kotlin.time.TimeSource
 
 /**
  * Manages the AI Move Coach state and orchestration, decoupled from the pure chess logic
@@ -36,6 +37,10 @@ class MoveCoachManager(
 
     private var coachJob: Job? = null
     private var orchestrator: AiCoachOrchestrator? = null
+    /** Told how each orchestrator-backed request ended. Null on every build that measures nothing. */
+    private var runReporter: CoachRunReporter? = null
+    /** Orchestrator-backed requests started so far, so the first one can be flagged as the cold one. */
+    private var orchestratedRuns = 0
     /** The last request [launchCoach] actually ran, replayed by [retry]. Never set by
      *  [explainSquare], which computes its answer outright and has nothing to re-run. */
     private var lastRequest: com.example.ondeviceai.MoveCoachRequest? = null
@@ -72,9 +77,15 @@ class MoveCoachManager(
         }
     }
 
-    fun attachCoachOrchestrator(orchestrator: AiCoachOrchestrator?) {
+    /**
+     * [runReporter], when given, receives one [CoachRun] per request this orchestrator handles:
+     * timings and the outcome, never text. The iOS pre-release builds use it to report how the
+     * on-device model performs on real phones (see `IosMoveCoachModel.kt`).
+     */
+    fun attachCoachOrchestrator(orchestrator: AiCoachOrchestrator?, runReporter: CoachRunReporter? = null) {
         coachJob?.cancel()
         this.orchestrator = orchestrator
+        this.runReporter = runReporter.takeIf { orchestrator != null }
         // Attaching is the "coach settled" signal: the entry point calls this only after warmup /
         // availability resolves (Android: model downloaded + loaded; iOS: Foundation Models checked).
         // Clear the transient LoadingModel placeholder ("Downloading…" / "Starting Gemma engine…") so a
@@ -220,6 +231,7 @@ class MoveCoachManager(
             MoveCoachUiState.Loading(
                 request.deterministicHeadline, request.deterministicExplanation, tone, squares,
             )
+        val run = RunTimer(runReporter, firstOfLaunch = orchestratedRuns++ == 0)
         coachJob = scope.launch {
             try {
                 orchestrator.explainMoveStreaming(request).collect { event ->
@@ -245,6 +257,7 @@ class MoveCoachManager(
                                     squares = squares,
                                 )
                                 rememberOpeningFrame(shown)
+                                run.end(CoachRunOutcome.SHOWN, metrics = result.explanation.metrics)
                             }
                             is MoveCoachResult.FellBack -> {
                                 logger.d { "coach fell back: ${result.reason}" }
@@ -263,20 +276,53 @@ class MoveCoachManager(
                                         .takeIf { sanitized.startsWith(it) }
                                         .orEmpty(),
                                 )
+                                run.end(CoachRunOutcome.FALLBACK, fallbackReason = fallbackSlug(result.reason))
                             }
                             is MoveCoachResult.Failed -> {
                                 logger.d { "coach failed: ${result.message}" }
                                 _coachUiState.value = MoveCoachUiState.Error(result.message)
+                                run.end(CoachRunOutcome.FAILED)
                             }
                         }
                     }
                 }
             } catch (ce: kotlinx.coroutines.CancellationException) {
+                run.end(CoachRunOutcome.CANCELLED)
                 throw ce
             } catch (t: Throwable) {
                 logger.w(t) { "Coach orchestrator failed" }
                 _coachUiState.value = MoveCoachUiState.Error(t.message ?: "coach failed")
+                run.end(CoachRunOutcome.FAILED)
             }
+        }
+    }
+
+    /**
+     * Times one orchestrator-backed request and reports it once, however it ends. The first
+     * [end] wins, so a cancellation arriving after the answer was shown does not report twice.
+     */
+    private inner class RunTimer(private val reporter: CoachRunReporter?, private val firstOfLaunch: Boolean) {
+        private val started = TimeSource.Monotonic.markNow()
+        private var ended = false
+
+        fun end(
+            outcome: CoachRunOutcome,
+            fallbackReason: String? = null,
+            metrics: com.example.ondeviceai.AiInferenceMetrics? = null,
+        ) {
+            if (ended) return
+            ended = true
+            val reporter = reporter ?: return
+            val run = CoachRun(
+                outcome = outcome,
+                fallbackReason = fallbackReason,
+                waitMs = started.elapsedNow().inWholeMilliseconds,
+                modelFirstTokenMs = metrics?.firstTokenMs,
+                modelCompleteMs = metrics?.completeMs,
+                firstOfLaunch = firstOfLaunch,
+            )
+            // A reporter must never be able to break the coach it is measuring.
+            runCatching { reporter.report(run) }.onFailure { logger.w(it) { "Coach run reporter failed" } }
         }
     }
 

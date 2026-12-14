@@ -216,6 +216,35 @@ class DefaultAiCoachOrchestratorTest {
         assertIs<MoveCoachResult.Success>(orchestrator.explainMove(request))
         assertEquals(listOf("routeStart", "routeDecided", "generateStart"), events.take(3))
     }
+
+    @Test
+    fun `a validator veto names its rule to the probe before the fallback`() = runTest {
+        // The iOS telemetry reduces this reason to a fixed rule name; without the hook, a phone's
+        // report could say only "validation", which is every rule at once.
+        val events = mutableListOf<String>()
+        val probe = object : BenchProbe {
+            override fun onInitStart() = Unit
+            override fun onInitEnd() = Unit
+            override fun onGenerateStart() = Unit
+            override fun onFirstToken() = Unit
+            override fun onGenerateComplete(tokenCount: Int) = Unit
+            override fun onFallback(reason: AiRoutePolicyDecider.FallbackReason) { events += "fallback:$reason" }
+            override fun onValidationRejected(reason: String) { events += "rejected:$reason" }
+        }
+        val orchestrator = DefaultAiCoachOrchestrator(
+            executor = FakeVendorRouteExecutor(FakeTextGenerator(response = "")),
+            contextProvider = {
+                AiContextSnapshot(
+                    availableLocalVendors = listOf(VendorRoute.LiteRtLm()),
+                    isAppForegrounded = true,
+                    userSetting = AiUserSetting.OFFLINE_ONLY,
+                )
+            },
+            benchProbe = probe,
+        )
+        assertIs<MoveCoachResult.FellBack>(orchestrator.explainMove(request))
+        assertEquals(listOf("rejected:empty response", "fallback:${AiRoutePolicyDecider.FallbackReason.Validation}"), events)
+    }
 }
 
 private suspend fun <T> Flow<T>.toListActual(): List<T> {
