@@ -11,8 +11,9 @@ import kotlinx.serialization.Serializable
  * fields, so adding one means changing the policy in the same commit. The server keeps no IP with a
  * report.
  *
- * Sent by every iOS build that runs the model except plain debug builds (see the iOS
- * `shouldSendCoachTelemetry`), and never with *Use AI features* off.
+ * Sent by the iOS App Store and TestFlight builds and the Android Play Store install, when they run
+ * the model; debug builds only on request, and never with *Use AI features* off (see
+ * `shouldSendCoachTelemetry` on iOS and `shouldSendAndroidCoachTelemetry` on Android).
  *
  * The *shape* of each request is reported, never its content: step names from a fixed vocabulary,
  * durations, counts and the name of the validator rule that refused an answer.

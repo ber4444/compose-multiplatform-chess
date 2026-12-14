@@ -1,7 +1,8 @@
 # Compose Multiplatform chess app with a 3D view mode and AI coaching
 
-Live on [Google Play](https://play.google.com/store/apps/details?id=io.github.ber4444.chess)
-and [Apple TestFlight](https://testflight.apple.com/join/sXp1vXd5), or play in a desktop browser at
+Live on the [App Store](https://apps.apple.com/us/app/ai-chess-coach-3d/id6834273668)
+and [Google Play](https://play.google.com/store/apps/details?id=io.github.ber4444.chess&hl=en_US),
+or play in a desktop browser at
 [compose-chess-web.fly.dev](https://compose-chess-web.fly.dev). The web build leaves out the two
 cloud features, the Opening Explainer and Position Chat; on a phone or tablet the page shows only the
 store links.

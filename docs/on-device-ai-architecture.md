@@ -52,7 +52,7 @@ When the model is unavailable (slow device, Apple Intelligence off, validation f
 - "Qh5 delivers checkmate."
 - "O-O castles kingside, tucking the king to safety."
 
-This fallback ensures the panel always shows something useful when no local model is available — on JS (the React Native compile target, which has no WebGPU/workers), on Android, iOS and desktop (none of which attaches a Move Coach model: each one measured lost to the deterministic line on the golden set, see `docs/benchmarks/on-device-ai/android-model-latency-2026-08.md` and `desktop-qwen3-coach-2026-11.md`), on the web unless `?coach=1` is set, when a model download fails, or when validation rejects the model's output. Only the web build still carries an on-device Move Coach runtime (LiteRT-LM for Web), and it is opt-in.
+This fallback ensures the panel always shows something useful when no local model is available — on JS (the React Native compile target, which has no WebGPU/workers), on desktop (its Qwen3 coach lost to the deterministic line on the golden set and was removed, see `docs/benchmarks/on-device-ai/desktop-qwen3-coach-2026-11.md`), on the web unless `?coach=1` is set, on an iPhone without Apple Intelligence or an Android phone where AICore cannot provide Gemini Nano's FULL model, when a model download fails, or when validation rejects the model's output. Since 2026-12-13, iOS attaches Foundation Models and Android attaches Gemini Nano in every build, after each passed its blind audit (`foundation-models-coach-prompt-2026-12.md`, `gemini-nano-coach-audit-2026-12.md`); see [ai-features.md](ai-features.md#on-device-runtimes).
 
 ## Routing Policy
 
