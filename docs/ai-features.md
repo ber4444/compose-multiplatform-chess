@@ -42,7 +42,7 @@ seam.
 
 | Target | Runtime | Notes |
 |---|---|---|
-| Android | ML Kit/AICore, for Rules Q&A | The availability probe checks FAST and FULL. The Move Coach uses `DeterministicCoach`: `ATTACH_MOVE_COACH` in `MainActivity` is off until the validator covers motif attribution and file and diagonal claims. See [android-model-latency-2026-08.md](benchmarks/on-device-ai/android-model-latency-2026-08.md) |
+| Android | ML Kit/AICore (Gemini Nano), for Rules Q&A and the Move Coach | Rules Q&A's probe checks FAST and FULL. The Move Coach checks FULL only, the model its blind audit passed on, and downloads it through AICore where the device supports it; `ANDROID_MOVE_COACH_ROLLOUT` in `AndroidMoveCoachPolicy.kt` is the switch. See [gemini-nano-coach-audit-2026-12.md](benchmarks/on-device-ai/gemini-nano-coach-audit-2026-12.md) |
 | iOS | Foundation Models, through `FoundationMoveCoachBridge` registered into `FoundationModelsBridgeRegistry` from `iOSApp.swift` | The system model. Every Foundation Models call is gated by `@available(iOS 26.0, *)`; the app itself deploys to iOS 16.0, the floor ChessKitEngine sets |
 | Desktop | None | Qwen3-0.6B through LiteRT-LM shipped behind `CHESS_ENABLE_COACH=1` until 2026-11, and was removed after losing to the deterministic coach on the golden set. See [desktop-qwen3-coach-2026-11.md](benchmarks/on-device-ai/desktop-qwen3-coach-2026-11.md) |
 | Web (Wasm) | `@litert-lm/core` from the jsDelivr CDN, in a module Web Worker so inference stays off the main thread | `gemma-4-E2B-it-web.litertlm`, about 2 GB, only with `?coach=1`. Without WebGPU the generator reports itself unavailable and the coach falls back to `MoveCoachFallback`. See [desktop-wasm-litert-lm.md](benchmarks/on-device-ai/desktop-wasm-litert-lm.md) |

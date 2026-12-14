@@ -188,6 +188,68 @@ class MoveCoachTelemetryTest {
     }
 
     @Test
+    fun `an Android report from the Play Store build is accepted`() {
+        // The values AndroidMoveCoachPolicy builds for a Pixel 10 Pro XL running the Play release.
+        val android = move().copy(
+            platform = "android",
+            appVersion = "1.4 (58)",
+            osVersion = "17",
+            deviceModel = "Google:Pixel_10_Pro_XL",
+            distribution = "google-play",
+            route = "mlkit-aicore-full",
+        )
+        assertNull(MoveCoachTelemetryRules.violation(android))
+        // The app never reports a release that the Play Store did not install.
+        assertEquals("distribution", MoveCoachTelemetryRules.violation(android.copy(distribution = "android-other")))
+        // Build.MODEL as Android reports it has spaces; the app has to replace them.
+        assertEquals("deviceModel", MoveCoachTelemetryRules.violation(android.copy(deviceModel = "Pixel 10 Pro XL")))
+        // Each platform gets a summary of its own, so the set of platforms stays closed.
+        assertEquals("platform", MoveCoachTelemetryRules.violation(android.copy(platform = "windows")))
+    }
+
+    @Test
+    fun `each platform's reports can be read on their own, and every summary satisfies openapi`() = testApplication {
+        application { openingCoachModule(dependencies) }
+        val validator = OpenApiInteractionValidator.createForSpecificationUrl(specUri).build()
+        val android = move(waitMs = 650, deviceModel = "Google:Pixel_10_Pro_XL").copy(
+            platform = "android",
+            osVersion = "17",
+            distribution = "google-play",
+            route = "mlkit-aicore-full",
+        )
+        for (report in listOf(move(waitMs = 1_800), android)) {
+            val posted = client.post("/v1/telemetry/move-coach") {
+                contentType(ContentType.Application.Json)
+                setBody(Json.encodeToString(report))
+            }
+            assertEquals(HttpStatusCode.NoContent, posted.status)
+        }
+
+        suspend fun summary(query: String): MoveCoachTelemetrySummary {
+            val text = client.get("/v1/telemetry/move-coach$query").bodyAsText()
+            val request = SimpleRequest.Builder.get("/v1/telemetry/move-coach")
+            if (query.isNotEmpty()) request.withQueryParam("platform", query.substringAfter("="))
+            val check = validator.validate(
+                request.build(),
+                SimpleResponse.Builder.ok().withContentType("application/json").withBody(text).build(),
+            )
+            assertFalse(check.hasErrors(), check.messages.toString())
+            return Json.decodeFromString(text)
+        }
+
+        val all = summary("")
+        assertEquals(2, all.reports)
+        assertEquals(mapOf("ios" to 1L, "android" to 1L), all.platforms)
+        val androidOnly = summary("?platform=android")
+        assertEquals(1, androidOnly.reports)
+        assertEquals(650, androidOnly.shownWaitMs?.p50)
+        assertEquals(mapOf("Google:Pixel_10_Pro_XL" to 1L), androidOnly.devices)
+        assertEquals(1_800, summary("?platform=ios").shownWaitMs?.p50)
+
+        assertEquals(HttpStatusCode.BadRequest, client.get("/v1/telemetry/move-coach?platform=windows").status)
+    }
+
+    @Test
     fun `steps outside the app's vocabulary are refused`() {
         assertEquals("steps", MoveCoachTelemetryRules.violation(move().copy(steps = listOf("route-start", "said: hello"))))
         assertEquals("rejectedRule", MoveCoachTelemetryRules.violation(move().copy(rejectedRule = "Named a piece: bishop")))

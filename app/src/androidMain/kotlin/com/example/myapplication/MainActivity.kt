@@ -1,5 +1,6 @@
 package com.example.myapplication
 
+import android.content.Context
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -22,15 +23,32 @@ import com.example.myapplication.persistence.asSnapshotSink
 import com.example.myapplication.persistence.createSettings
 import com.example.myapplication.share.androidPgnSharer
 import android.content.pm.ApplicationInfo
+import com.example.myapplication.movecoach.ANDROID_MOVE_COACH_ROLLOUT
 import com.example.myapplication.movecoach.MoveCoachManager
+import com.example.myapplication.movecoach.MoveCoachTelemetry
+import com.example.myapplication.movecoach.androidDistribution
+import com.example.myapplication.movecoach.androidTelemetryBuild
+import com.example.myapplication.movecoach.androidThermalState
+import com.example.myapplication.movecoach.attachGeminiNanoCoach
+import com.example.myapplication.movecoach.installerPackageName
+import com.example.myapplication.movecoach.shouldAttachAndroidMoveCoachModel
+import com.example.myapplication.movecoach.shouldSendAndroidCoachTelemetry
+import com.example.myapplication.opening.OPENING_EXPLAINER_BASE_URL
+import com.example.myapplication.opening.openingExplainerHttpClientEngine
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
 import com.example.myapplication.bench.runAndroidBench
 import com.example.myapplication.bench.runAndroidRulesQaBench
 import com.example.myapplication.performance.chessStartupTrace
-import kotlinx.coroutines.CoroutineScope
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -105,14 +123,18 @@ class MainActivity : ComponentActivity() {
         // engine identical to the one it replaced.
         val app = applicationContext
         holder.startEngine { createStockfishEngine(app) }
-        // Skip the attach + warmup only when the retained holder already carries an orchestrator,
-        // i.e. a configuration change. Keying this off `savedInstanceState == null` instead looks
-        // equivalent but is not: process death also restores a bundle, and there the holder is a
-        // brand-new ViewModel with no orchestrator, so the coach would stay dead for the whole
-        // session.
-        chessStartupTrace("Chess.attachOnDeviceAi") { attachOnDeviceAi() }
+        // Once per holder, like the engine: a configuration change keeps the attached model, and
+        // process death (which also restores a bundle, so `savedInstanceState` can't tell) gets a
+        // new holder that attaches again.
+        holder.attachMoveCoachModel(
+            app = app,
+            isDebug = isDebug,
+            telemetryOptIn = isDebug && intent.getBooleanExtra(EXTRA_COACH_TELEMETRY, false),
+        )
 
-        val appSettings = chessStartupTrace("Chess.settings") { AppSettings(createSettings("chess")) }
+        // The holder's instance, not a new one: the model attach waits on its switches, and a
+        // second AppSettings over the same store would never see Settings change them.
+        val appSettings = holder.appSettings
         // PgnSharer needs the host Activity (for ACTION_SEND), so it's built here, not in the holder.
         val pgnSharer = androidPgnSharer(this)
 
@@ -129,59 +151,6 @@ class MainActivity : ComponentActivity() {
                 isDebug = isDebug,
             )
             }
-        }
-    }
-
-    /**
-     * Wires ML Kit / AICore into the Move Coach when enabled.
-     *
-     * **This is the integration the Android seam was missing.** `probeAvailableLocalVendors()` had
-     * no caller outside `bench/`, so the app's AICore path could only be exercised by running the
-     * benchmark — an integration nothing in the product ever executed is one that quietly rots. It
-     * now lives on the launch path, one constant from live, and the constant is the record of a
-     * decision rather than of an omission.
-     *
-     * Three details are load-bearing and none of them are obvious:
-     *
-     *  - **The probe can download.** On a device reporting `DOWNLOADABLE`/`DOWNLOADING`,
-     *    `probeAvailableLocalVendors()` calls `warmup()`, which awaits an AICore feature fetch. So
-     *    it is called *inside* the flag, not before it: "inactive" has to mean no network and no
-     *    provisioning, not merely no visible model.
-     *  - **`isAppForegrounded` is read per request, not captured.** AICore refuses to generate in the
-     *    background — `[ErrorCode 30] Background usage is blocked` — so a backgrounded request must
-     *    reach `AiRoutePolicyDecider` as *not foregrounded* and fall back cleanly, rather than
-     *    reaching the model and returning an error the orchestrator can only report as a generation
-     *    failure. `holder.isForeground` is maintained by `onStart`/`onStop`.
-     *  - **The vendor list is probed once and reused.** Re-probing per request costs an AICore
-     *    `checkStatus()` round trip on every coached move; thermal and quota conditions, which do
-     *    change per request, are the decider's own inputs and are unaffected.
-     *
-     * The flag is off today. See the rationale on ATTACH_MOVE_COACH below.
-     */
-    private fun attachOnDeviceAi() {
-        if (!ATTACH_MOVE_COACH) return
-
-        CoroutineScope(Dispatchers.IO).launch {
-            val vendors = com.example.ondeviceai.probeAvailableLocalVendors()
-            Logger.i("MainActivity") { "on-device vendors: $vendors" }
-            // Without AICore, the Move Coach uses DeterministicCoach.
-            if (vendors.isEmpty()) return@launch
-
-            val executor = com.example.ondeviceai.VendorRouteExecutor()
-            val contextProvider: suspend () -> com.example.ondeviceai.AiContextSnapshot = {
-                com.example.ondeviceai.AiContextSnapshot(
-                    availableLocalVendors = vendors,
-                    isAppForegrounded = holder.isForeground,
-                    userSetting = com.example.ondeviceai.AiUserSetting.OFFLINE_ONLY,
-                )
-            }
-
-            holder.moveCoachManager.attachCoachOrchestrator(
-                com.example.ondeviceai.DefaultAiCoachOrchestrator(
-                    executor = executor,
-                    contextProvider = contextProvider,
-                ),
-            )
         }
     }
 
@@ -245,20 +214,10 @@ class MainActivity : ComponentActivity() {
         private const val SYSTEM_BAR_SCRIM = 0x66000000
 
         /**
-         * Whether ML Kit / AICore writes the Move Coach panel. **Off, and decided.**
-         *
-         * `nano-v3` passes `MoveCoachResponseValidator` on 95/100 golden positions against ~89 for
-         * `DeterministicCoach`, but a hand read finds invention the validator cannot catch — a motif
-         * belonging to the played move reattached to the engine's preferred move, an invented
-         * "opens up the h-file" — and it takes ~4.4 s to say what the deterministic line says
-         * instantly. The panel is latency-bound and the deterministic text is already true, so
-         * faster-and-more-fluent is not a reason to attach it.
-         *
-         * Reopening this means covering motif attribution and file/diagonal claims in the validator
-         * first; that rule is the gate. See
-         * `docs/benchmarks/on-device-ai/android-model-latency-2026-08.md`.
+         * Debug builds only: `--ez coach_telemetry true` on `am start` makes this run send Move
+         * Coach reports, as `CHESS_COACH_TELEMETRY=1` does on iOS. See `shouldSendAndroidCoachTelemetry`.
          */
-        private const val ATTACH_MOVE_COACH = false
+        private const val EXTRA_COACH_TELEMETRY = "coach_telemetry"
     }
 }
 
@@ -275,8 +234,9 @@ class AndroidGameViewModel : ViewModel() {
         CurrentGameStoreSupport.loadInitialState(currentGameStore)
     }
     // Seed the VM's runtime show3D + engine difficulty from the persisted settings (first install:
-    // 3D on, MEDIUM difficulty).
-    private val appSettings = AppSettings(settings)
+    // 3D on, MEDIUM difficulty). The Activity hands this same instance to AppRoot, so a switch
+    // flipped in Settings is seen here too (attachMoveCoachModel waits on two of them).
+    val appSettings = chessStartupTrace("Chess.settings") { AppSettings(settings) }
     val gameViewModel = chessStartupTrace("Chess.createGameViewModel") {
         GameViewModel(
             restoredState.state,
@@ -325,6 +285,71 @@ class AndroidGameViewModel : ViewModel() {
         }
     }
 
+    private var moveCoachModelRequested = false
+
+    /**
+     * Puts Gemini Nano behind the Move Coach, per [ANDROID_MOVE_COACH_ROLLOUT]
+     * (`AndroidMoveCoachPolicy.kt`), once per holder. The panel keeps showing the deterministic line
+     * until a model is attached, and on any device where none is.
+     *
+     * **Nothing touches ML Kit until the coach is switched on.** With *Use AI features* or the coach
+     * off, the app must not call ML Kit (which reports diagnostics to Google), prompt a model
+     * download, or send a report. So the attach waits for both switches. If either goes off before
+     * the model is ready, the attempt is cancelled, along with any download it is waiting on, and
+     * switching back on tries again. Once attached, switching off stops every request at the VM
+     * gate (`gameViewModel.aiCoachEnabled`), and reports check the switches again when they send.
+     */
+    fun attachMoveCoachModel(app: Context, isDebug: Boolean, telemetryOptIn: Boolean) {
+        if (moveCoachModelRequested) return
+        moveCoachModelRequested = true
+        val coachSwitchedOn = combine(appSettings.aiFeaturesEnabled, appSettings.aiCoachEnabled) { features, coach ->
+            features && coach
+        }.distinctUntilChanged()
+
+        viewModelScope.launch {
+            // PackageManager calls, so off the main thread: this is called from onCreate, and the
+            // attach used to cost cold start nothing.
+            val (distribution, build) = withContext(Dispatchers.IO) {
+                val distribution = androidDistribution(isDebug, installerPackageName(app))
+                distribution to androidTelemetryBuild(app, distribution)
+            }
+            if (!shouldAttachAndroidMoveCoachModel(ANDROID_MOVE_COACH_ROLLOUT, distribution)) return@launch
+            val reportsWanted = shouldSendAndroidCoachTelemetry(distribution, telemetryOptIn) &&
+                OPENING_EXPLAINER_BASE_URL.isNotBlank()
+            var telemetryClient: HttpClient? = null
+            try {
+                var attached = false
+                coachSwitchedOn.collectLatest { on ->
+                    if (!on || attached) return@collectLatest
+                    if (reportsWanted && telemetryClient == null) {
+                        telemetryClient = HttpClient(openingExplainerHttpClientEngine()) {
+                            install(ContentNegotiation) { json() }
+                            install(HttpTimeout) { requestTimeoutMillis = TELEMETRY_TIMEOUT_MS }
+                        }
+                    }
+                    attached = attachGeminiNanoCoach(
+                        manager = moveCoachManager,
+                        telemetry = telemetryClient?.let { client ->
+                            MoveCoachTelemetry(
+                                httpClient = client,
+                                baseUrl = OPENING_EXPLAINER_BASE_URL,
+                                build = build,
+                                // The holder's scope, so a report outlives a switch toggle.
+                                scope = viewModelScope,
+                                isAllowed = { appSettings.moveCoachActive },
+                            )
+                        },
+                        isForegrounded = { isForeground },
+                        thermalState = { androidThermalState(app) },
+                    )
+                    Logger.i("MainActivity") { "Gemini Nano move coach attached: $attached" }
+                }
+            } finally {
+                telemetryClient?.close()
+            }
+        }
+    }
+
     private fun attachEngine(engine: ChessEngine?) {
         gameViewModel.attachEngine(engine)
         backfiller?.stop()
@@ -342,3 +367,5 @@ class AndroidGameViewModel : ViewModel() {
         backfiller?.stop()
     }
 }
+
+private const val TELEMETRY_TIMEOUT_MS = 10_000L

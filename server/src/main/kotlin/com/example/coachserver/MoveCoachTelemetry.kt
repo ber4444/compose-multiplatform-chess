@@ -16,7 +16,11 @@ object MoveCoachTelemetryRules {
     private val EVENTS = setOf(MoveCoachTelemetryReport.EVENT_LAUNCH, MoveCoachTelemetryReport.EVENT_MOVE)
     private val LAUNCH_OUTCOMES = setOf("model-available", "model-unavailable")
     private val MOVE_OUTCOMES = setOf("shown", "fallback", "failed", "cancelled")
-    private val DISTRIBUTIONS = setOf("testflight", "debug", "app-store")
+    /** `google-play` is the Android release installed by the Play Store; the others are iOS, and `debug` both. */
+    private val DISTRIBUTIONS = setOf("testflight", "debug", "app-store", "google-play")
+
+    /** The apps that report. Each gets its own summary (`GET …?platform=`), so the set stays closed. */
+    val PLATFORMS: Set<String> = setOf("ios", "android")
     private val SLUG = Regex("[a-z0-9-]{1,40}")
     private val FALLBACK_REASON = Regex("[a-z0-9:-]{1,48}")
     private val APP_VERSION = Regex("[A-Za-z0-9 .()_-]{1,32}")
@@ -36,7 +40,7 @@ object MoveCoachTelemetryRules {
     /** Null when [report] is acceptable, otherwise the first rule it breaks. */
     fun violation(report: MoveCoachTelemetryReport): String? = when {
         report.event !in EVENTS -> "event"
-        !SLUG.matches(report.platform) -> "platform"
+        report.platform !in PLATFORMS -> "platform"
         !APP_VERSION.matches(report.appVersion) -> "appVersion"
         !OS_VERSION.matches(report.osVersion) -> "osVersion"
         !DEVICE_MODEL.matches(report.deviceModel) -> "deviceModel"
@@ -80,6 +84,7 @@ class MoveCoachTelemetryStore(
     private val osVersions = Tally()
     private val appVersions = Tally()
     private val distributions = Tally()
+    private val platforms = Tally()
     private val shownWaitMs = Samples()
     private val shownWaitMsCold = Samples()
     private val allWaitMs = Samples()
@@ -95,6 +100,7 @@ class MoveCoachTelemetryStore(
         osVersions.add(report.osVersion)
         appVersions.add(report.appVersion)
         distributions.add(report.distribution)
+        platforms.add(report.platform)
         if (report.event == MoveCoachTelemetryReport.EVENT_LAUNCH) {
             launches.add(report.outcome)
             return
@@ -134,6 +140,7 @@ class MoveCoachTelemetryStore(
         osVersions = osVersions.snapshot(),
         appVersions = appVersions.snapshot(),
         distributions = distributions.snapshot(),
+        platforms = platforms.snapshot(),
     )
 
     /** Counts per key, with keys past [maxKeysPerTally] folded into [OVERFLOW_KEY]. */
@@ -180,6 +187,29 @@ class MoveCoachTelemetryStore(
     }
 }
 
+/**
+ * The summary over every report, plus one per platform.
+ *
+ * iOS and Android run different models on different hardware: Gemini Nano answers in about
+ * 670 ms on a Pixel 10 Pro XL, while Foundation Models measured 0.9-1.8 s, and 5.7 s cold, on the
+ * simulator. Pooled into one percentile, neither number would be readable, so
+ * `GET /v1/telemetry/move-coach?platform=android` reads one platform's. Platforms are a closed set
+ * ([MoveCoachTelemetryRules.PLATFORMS]), so this map cannot grow from forged reports.
+ */
+class MoveCoachTelemetryStores(newStore: () -> MoveCoachTelemetryStore = { MoveCoachTelemetryStore() }) {
+    private val all = newStore()
+    private val byPlatform = MoveCoachTelemetryRules.PLATFORMS.associateWith { newStore() }
+
+    fun record(report: MoveCoachTelemetryReport) {
+        all.record(report)
+        byPlatform[report.platform]?.record(report)
+    }
+
+    /** Every platform's reports when [platform] is null; null for a platform that never reports. */
+    fun summary(platform: String? = null): MoveCoachTelemetrySummary? =
+        if (platform == null) all.summary() else byPlatform[platform]?.summary()
+}
+
 @Serializable
 data class LatencyStats(val count: Int, val p50: Long, val p90: Long, val max: Long)
 
@@ -212,4 +242,6 @@ data class MoveCoachTelemetrySummary(
     val osVersions: Map<String, Long>,
     val appVersions: Map<String, Long>,
     val distributions: Map<String, Long>,
+    /** `ios` / `android`: how many reports came from each app. */
+    val platforms: Map<String, Long>,
 )
