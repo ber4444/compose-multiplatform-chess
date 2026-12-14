@@ -299,6 +299,10 @@ searches per case, so budget a few minutes of setup before generation starts.
 
 ## The golden-set run — 2026-08-15, Pixel 10 Pro XL / Android 16
 
+> **Superseded for the Move Coach** by [`gemini-nano-coach-audit-2026-12.md`](gemini-nano-coach-audit-2026-12.md)
+> (2026-12-13): AICore now serves `nano-v4-full`, and that run used the 2026-12 facts, prompt and
+> validator. The numbers below are for `nano-v3` on a facts file that graded every Black move BEST.
+
 100 cases, one pass, `mlkit-aicore-full`, every row `factsPopulated:true`. Reproduce with:
 
 ```bash

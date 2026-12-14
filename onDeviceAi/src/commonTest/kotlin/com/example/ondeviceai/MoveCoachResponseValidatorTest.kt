@@ -1240,4 +1240,76 @@ class MoveCoachResponseValidatorTest {
             ),
         )
     }
+
+    // The 2026-12-13 Gemini Nano audit: the one claim its two blind raters disagreed on.
+    private val rankedFirst = "says the engine ranked the move first, when it preferred another move"
+    private val nanoG3 = golden("g2g3", "g3", "BEST", listOf("pawn-push"), better = "Ra2", winPercentLost = -0.99)
+    private val nanoGxh5 = golden(
+        "g4h5", "gxh5", "BEST", listOf("capture"), better = "g5", winPercentLost = 0.63,
+        explanation = "It takes the pawn on h5.",
+    )
+    private val nanoG5 = golden("g4g5", "g5", "BEST", listOf("pawn-push"), better = "h3", winPercentLost = 0.36)
+    private val nanoH5 = golden("h7h5", "h5", "BEST", listOf("pawn-push"), better = "Nc6", winPercentLost = 0.52)
+
+    @Test
+    fun `rejects saying the engine ranked the move first when the facts name its alternative`() {
+        val cases = listOf(
+            // Gemini Nano, the four flagged rows (opening-033) and the other shown shapes
+            "Playing g5 is a pawn push that gains space and opens lines. This move is considered the best by the engine." to nanoG5,
+            "That move is good because it captures the pawn on h5. It is the best move according to the engine assessment." to nanoGxh5,
+            "That move captures a pawn on h5. It is considered the best move by the engine." to nanoGxh5,
+            "That move is a pawn push that gains space and opens lines. This is why the engine considers it the best move." to nanoH5,
+            // Foundation Models, the 2026-12-12 run that passed its audit
+            "g3 is a pawn push that gains space and opens lines. That is why it was considered the best move." to nanoG3,
+            "gxh5 takes the pawn on h5. That capture was the best move according to the engine." to nanoGxh5,
+            "gxh5 takes the pawn on h5. That makes it a capture, and the assessment says it is the best move." to nanoGxh5,
+            "h5 is a pawn push that gains space and opens lines. Since the engine calls it best, it shows strong potential." to nanoH5,
+            "h5 is a pawn push that gains space and opens lines. Since it was assessed as best, it shows strong potential." to nanoH5,
+        )
+        for ((text, request) in cases) {
+            assertEquals(rankedFirst, reasonOf(text, request), text)
+        }
+    }
+
+    @Test
+    fun `a top choice is the same claim as best`() {
+        assertEquals(
+            rankedFirst,
+            MoveCoachResponseValidator.validateEngineTopChoiceClaim(
+                "g5 gains space. It was the top choice according to the assessment.",
+                nanoG5,
+            ),
+        )
+    }
+
+    // opening-051, Gemini Nano: no alternative in the facts, so nothing contradicts the claim.
+    @Test
+    fun `the claim stays valid when the facts name no alternative`() {
+        assertIs<MoveCoachResponseValidator.Result.Valid>(
+            MoveCoachResponseValidator.validate(
+                "Nh4 is a solid, positional move. It is considered the best move by the engine.",
+                golden(
+                    "f3h4", "Nh4", "BEST", emptyList(), better = null, winPercentLost = 0.74,
+                    explanation = "It is a solid, positional move.",
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `restating the grade or naming the alternative or a denial or second place is not the claim`() {
+        val notTheClaim = listOf(
+            // The grade itself; the panel's headline already says "Best move".
+            "g5 gains space and opens lines. It is the best move.",
+            // The fact, stated: the engine's first choice was the alternative.
+            "g5 gains space. The engine's best move was h3.",
+            "g5 gains space. It is not the best move according to the engine.",
+            "g5 gains space. The engine didn't rate it the best.",
+            "g5 gains space. It was one of the best moves according to the engine.",
+            "g5 gains space. The engine rated it second-best.",
+        )
+        for (text in notTheClaim) {
+            assertEquals(null, MoveCoachResponseValidator.validateEngineTopChoiceClaim(text, nanoG5), text)
+        }
+    }
 }

@@ -128,6 +128,7 @@ internal fun validationRuleSlug(reason: String): String {
         r.startsWith("claims a tactic") -> "tactic-claim"
         r.startsWith("attributes your own hanging piece") -> "weakness-owner"
         r.startsWith("move-class word contradicts") -> "move-class-word"
+        r.startsWith("says the engine ranked the move first") -> "engine-top-choice"
         else -> "unrecognised"
     }
 }
