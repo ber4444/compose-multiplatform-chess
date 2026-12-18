@@ -13,8 +13,8 @@ General Public License for more details. The full licence text is in [LICENSE](L
 
 ## Corresponding source
 
-Every build of the app — including the ones distributed through Google Play, the App Store and
-TestFlight — is built from this repository:
+Every build of the app — including the ones distributed through Google Play and the App Store, for
+iOS and macOS — is built from this repository:
 
 <https://github.com/ber4444/compose-multiplatform-chess>
 

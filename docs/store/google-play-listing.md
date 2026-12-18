@@ -188,14 +188,16 @@ types on their own.
 
 ## Submitting
 
-Edit the default store listing and the Data safety form, then publish them from
-**Publishing overview** (managed publishing holds changes there). A description change alone does
-not need a new release; the Data safety change takes effect on the listing when approved.
+Edit the default store listing and the Data safety form. Managed publishing is off (checked
+2026-12-18), so a change goes to review when saved and is published when approved; keep it off, or
+the weekly production release would wait in **Publishing overview** too. A description change alone
+does not need a new release; the Data safety change takes effect on the listing when approved.
 
-The description mentions Settings → *Use AI features* (#203, 29 November). The weekly workflow
-(`.github/workflows/android-play-internal.yml`, Mondays 06:23 UTC) uploads to the **Internal
-testing** track only, so the switch reaches the public listing when a build that has it is
-promoted to production. Publish the description after that, not before.
+The description mentions Settings → *Use AI features* (#203, 29 November), which is in every
+production build since. Since 2026-12-18 the weekly workflow
+(`.github/workflows/android-play-internal.yml`, called by `app-release.yml` on Mondays at 06:23
+UTC) releases straight to **Production**, so a description that names a new feature can be
+published as soon as that week's release is live.
 
 ## Permissions and foreground service
 

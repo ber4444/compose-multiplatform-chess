@@ -19,8 +19,8 @@ import androidx.compose.ui.unit.dp
 
 /**
  * The store pages the README also links, copied into the web page's phone-and-tablet landing in
- * `wasmJsMain/resources/index.html` (kept in step by `WebMobileLandingTest`). The iOS app is on
- * the App Store; the Mac app is still a TestFlight beta with no public link, so it has none here.
+ * `wasmJsMain/resources/index.html` (kept in step by `WebMobileLandingTest`). The iOS and Mac apps
+ * share one App Store page, so [APP_STORE_URL] serves both.
  */
 internal const val GOOGLE_PLAY_URL = "https://play.google.com/store/apps/details?id=io.github.ber4444.chess"
 internal const val APP_STORE_URL = "https://apps.apple.com/us/app/ai-chess-coach-3d/id6834273668"

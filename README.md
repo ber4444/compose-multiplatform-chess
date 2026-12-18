@@ -1,6 +1,7 @@
 # Compose Multiplatform chess app with a 3D view mode and AI coaching
 
-Live on the [App Store](https://apps.apple.com/us/app/ai-chess-coach-3d/id6834273668)
+Live on the [App Store](https://apps.apple.com/us/app/ai-chess-coach-3d/id6834273668) for iPhone
+and iPad, the [Mac App Store](https://apps.apple.com/us/app/ai-chess-coach-3d/id6834273668?platform=mac)
 and [Google Play](https://play.google.com/store/apps/details?id=io.github.ber4444.chess&hl=en_US),
 or play in a desktop browser at
 [compose-chess-web.fly.dev](https://compose-chess-web.fly.dev). The web build leaves out the two
@@ -84,9 +85,9 @@ below are [GitHub Packages](https://github.com/ber4444?tab=packages&repo_name=co
 | What | Workflow |
 |---|---|
 | Weekly store release: version name, tag `v<version>`, GitHub release | [`app-release.yml`](.github/workflows/app-release.yml) |
-| iOS TestFlight | [`ios-testflight.yml`](.github/workflows/ios-testflight.yml) |
-| Google Play internal testing | [`android-play-internal.yml`](.github/workflows/android-play-internal.yml) |
-| macOS TestFlight | [`macos-testflight.yml`](.github/workflows/macos-testflight.yml) |
+| iOS App Store release | [`ios-testflight.yml`](.github/workflows/ios-testflight.yml) |
+| Google Play release | [`android-play-internal.yml`](.github/workflows/android-play-internal.yml) |
+| macOS App Store release | [`macos-testflight.yml`](.github/workflows/macos-testflight.yml) |
 | Web build and privacy policy | [`web-release.yml`](.github/workflows/web-release.yml) |
 | Coach server (Fly.io) | [`server-deploy.yml`](.github/workflows/server-deploy.yml) |
 | `io.github.ber4444:chess-core` (tag `chess-core-v<version>`) | [`publish-chess-core.yml`](.github/workflows/publish-chess-core.yml) |
