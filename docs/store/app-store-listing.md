@@ -6,6 +6,12 @@ Submission* with every field below empty; those fields were filled in by hand th
 release workflow (`.github/workflows/ios-testflight.yml` since #210, `codemagic.yaml` before it)
 only uploads a build, so a change here has to be pasted into the console by hand.
 
+**Released.** Version 1.0 of both the iOS and the macOS app is *Ready for Distribution* (checked in
+App Store Connect on 2026-12-18). One public page serves both, since the Mac app is the macOS
+platform of the same record: <https://apps.apple.com/us/app/ai-chess-coach-3d/id6834273668>, and
+`?platform=mac` opens it on the Mac tab. The README and the privacy policy link it; TestFlight is no
+longer a way to get the app.
+
 Checked again 2026-12-13 against `63435b84`: nothing on this page needed new wording. The work
 since 29 November (the Three.js web renderer, the removed Cactus route, the chat stream docs, the
 move coach validators) changes nothing the iOS or Mac app sends or stores. The App Store page
@@ -13,15 +19,15 @@ was not live then; it is now, at <https://apps.apple.com/us/app/ai-chess-coach-3
 (checked 2026-12-14).
 
 Reviewed again 2026-11-29 against `30ed4521` plus the Settings → *Use AI features* switch. Re-paste
-the promotional text, description, keywords, review notes and TestFlight description. What changed
+the promotional text, description, keywords and review notes. What changed
 since the 13 November text, and why:
 
-- **Game Summary is gone** — from the description, the App Review notes and the TestFlight text.
+- **Game Summary is gone** — from the description and the App Review notes.
   Its button was removed from the game-over dialog on 2026-11-06 (#168), before the first draft, so
   review was being told to look for a button that does not exist.
 - **Maia-3 is named, as the default opponent** (#181), with the History screen's habits (#136) and
   "what players at this level play" (#181). Content rights now list Maia-3, which is AGPL-3.0.
-- **The AI features switch** is in the description, the review notes and the TestFlight text.
+- **The AI features switch** is in the description and the review notes.
 - **The opening explainer says when it runs** — on its own when a game ends.
 - **`puzzle` left the keywords.** The app has no puzzles (habits list practice positions as text, with
   no board to solve them on), and guideline 2.3.7 asks keywords to describe the app. `maia` took its
@@ -30,9 +36,8 @@ since the 13 November text, and why:
 
 Reviewed again 2026-12-13, when the iOS move coach started using Apple's on-device model in App
 Store builds and reporting how it performs. The description, keywords and review notes stay as they
-are: every claim in them is still true. Two things change: **App Privacy** gains Diagnostics →
-Performance Data (tick it in the console; no new build needed), and the TestFlight description
-mentions the reports. The privacy policy says the same.
+are: every claim in them is still true. One thing changes: **App Privacy** gains Diagnostics →
+Performance Data (tick it in the console; no new build needed). The privacy policy says the same.
 
 Differences from the [Play listing](google-play-listing.md), all because the iOS build is a
 different app: there is no ML Kit, Rules Q&A uses Apple's on-device model where Apple Intelligence
@@ -129,7 +134,7 @@ stockfish,maia,board,trainer,openings,rules,engine,learn,analysis,blunder,tactic
 | Copyright | `2026 Gabor Berenyi` |
 | Version | `1.0` (must equal `MARKETING_VERSION` in `iosApp/project.yml`) |
 | Game Center | off |
-| App Store Version Release | Manually release this version |
+| App Store Version Release | Automatically release this version (the weekly release sets it: `--release-type AFTER_APPROVAL`) |
 
 **App Review Information**
 
@@ -153,7 +158,7 @@ Source code: https://github.com/ber4444/compose-multiplatform-chess (GPL-3.0).
 
 **Export compliance.** The app uses only HTTPS through the system's TLS, which is exempt.
 `ITSAppUsesNonExemptEncryption: false` is in the `info.properties` block of `iosApp/project.yml`
-and in the generated `Info.plist`, so neither App Review nor the weekly TestFlight upload asks.
+and in the generated `Info.plist`, so neither App Review nor the weekly upload asks.
 
 ## App Privacy
 
@@ -189,7 +194,7 @@ with no identifier attached:
 | Performance Data (coach timings, steps, answer length, app/iOS version, iPhone model) | No | No | Analytics |
 
 Resulting label: **Data Not Linked to You — User Content, Diagnostics**. Do not declare Crash Data
-or Other Diagnostic Data (no crash SDK; TestFlight's crash reports are Apple's), Identifiers (none
+or Other Diagnostic Data (no crash SDK; the crash reports Apple passes on are Apple's), Identifiers (none
 sent), or Location (IP is used for a 60-second in-memory rate limit, which Apple does not require
 declaring). The AI features switch changes no answer here. The Mac app sends no performance
 reports, but shares this label with the iPhone app.
@@ -202,52 +207,20 @@ listing both name Gemini, and the AI features switch is the off control. If revi
 the fix is in the Chat screen: name Gemini in its intro line, and ask once before the first message
 is sent. A Settings default does not count as asking.
 
-## TestFlight → Test Information
-
-| Field | Value |
-| --- | --- |
-| Beta App Description | see below |
-| Feedback Email | your email |
-| Marketing URL | `https://github.com/ber4444/compose-multiplatform-chess` |
-| Privacy Policy URL | `https://ber4444.github.io/compose-multiplatform-chess/` |
-| Beta App Review contact | your name, phone, email |
-| Sign-in required | No |
-| Review Notes | same text as the App Review notes above |
-
-```
-Weekly test build of AI Chess Coach 3D, built automatically from the main branch every Monday.
-
-Please try: a full game against the default Maia-3 opponent and one against Stockfish (Settings > Opponent), on the 3D board (orbit, zoom, tap or click to move); the coach panel after your own moves; Hint; the game-over dialog (Save game, Share PGN, the Opening Explainer); History, with its habits and "what players at this level play"; the Chat and Rules screens; and in Settings, the 2D board and Use AI features switched off.
-
-What to report: wrong or missing pieces on the 3D board, a tap that moves the wrong piece, a coach line that contradicts the board, an AI feature still showing with AI features off, any crash, and anything that hangs with no message. Use TestFlight's Send Feedback with a screenshot where you can.
-
-Only the board position and your typed question ever leave the device, for the Opening Explainer when a game ends and on the Chat screen, plus an anonymous performance report when the coach uses Apple's on-device model (no identifier, game or text). Settings > Use AI features turns all of them off. Privacy policy: https://ber4444.github.io/compose-multiplatform-chess/
-```
-
-The TestFlight group `Internal Testing` exists and the workflow targets it by name; add testers
-there. Internal groups need no Beta App Review, so the first weekly build is visible to them as
-soon as it finishes processing. The external group `Public` (`BETA_GROUPS` in
-`ios-testflight.yml`) goes through Beta App Review.
-
 ## macOS (same record, universal purchase)
 
 Since #204, `macos-testflight.yml` uploads a Mac build every Monday as the macOS platform of this
-record, to the `Internal Testing` group only. It is the desktop app, packaged for the App Sandbox
-([`docs/mobile-releases.md`](../mobile-releases.md#macos-testflight-github-actions)).
-
-The README and the web page used to send people to the public TestFlight link and say it offered
-the Mac app too (#216, #218). Since 2026-12-14 they link the App Store instead, which has only the
-iOS app, so the Mac app has no public link. To give it one, add Mac builds to the `Public` group:
-by hand in App Store Connect, or by setting `BETA_GROUP` in `macos-testflight.yml` (each external
-build goes through Beta App Review).
+record. It is the desktop app, packaged for the App Sandbox
+([`docs/mobile-releases.md`](../mobile-releases.md#macos-testflight-github-actions)). Version 1.0
+was released alongside iOS; the App Store page above lists it ("Requires macOS 12.0 or later and a
+Mac with Apple M1 chip or later").
 
 - **Shared with iOS, nothing to add:** App Information (name, subtitle, categories, content
   rights), age rating, pricing, the privacy policy URL, and **App Privacy**. Its answers do not
   change: the Mac app sends the same two cloud requests as the iPhone, has no ML Kit, and collects
   nothing else. The privacy policy lists macOS and its sandbox container.
-- **TestFlight test information is shared too**, which is why the text above says "tap or click".
-- **The macOS version page has its own** promotional text, description, keywords and screenshots,
-  needed only when a Mac version is submitted for review. Use the iOS text with two changes, both
+- **The macOS version page has its own** promotional text, description, keywords and screenshots.
+  Use the iOS text with two changes, both
   because the Mac app has no on-device model: in the Rules Q&A bullet, replace the Apple
   Intelligence sentence with "The app answers straight from its bundled rulebook", and make the
   privacy bullet "Maia-3 and rules Q&A run on your Mac, with no AI model download".
@@ -255,13 +228,24 @@ build goes through Beta App Review).
   only runs binaries there), the app opens in full screen, Share PGN is a Save dialog, and the
   move coach is rule-based, where the phones reword it with their on-device model when they have one.
 
-## When the app goes to the App Store
+## Releasing a version
 
-Done for iOS on 2026-12-14: [`privacy-policy.html`](privacy-policy.html) says "iOS, via the App
-Store", and its §06 beta section now covers the Mac beta and iOS test builds. When a Mac version is
-released, change "macOS, via TestFlight beta" the same day. Keep submitting App Store versions by
-hand rather than from `ios-testflight.yml`: a weekly build should keep landing in TestFlight, not in
-review.
+Done for both platforms: [`privacy-policy.html`](privacy-policy.html) lists iOS and macOS as App
+Store apps, with links, and no longer describes a beta.
+
+Since 2026-12-18 releasing is automatic: each Monday's `app-release.yml` run submits the new iOS
+and macOS version for review and releases it as soon as Apple approves it
+([`docs/mobile-releases.md`](../mobile-releases.md)). New versions copy the text and screenshots on
+this page from the previous version, so a change here still has to be pasted into the console by
+hand, into the version that is waiting for review. A rejection stops only that week's version;
+answer it in App Store Connect, or let next Monday's build replace it.
+
+Every weekly build is still uploaded through TestFlight, which is how a build reaches App Store
+Connect, to the `Internal Testing` group only. The external `Public` group was closed on
+2026-12-18, when it had one tester: `ios-testflight.yml` stopped adding builds to it and its public
+link was turned off. Apple keeps that tester in the group with the builds they already have, until
+those expire; nobody new can join. Keep it closed, or reopen it together with a TestFlight section in the privacy
+policy, which no longer describes one.
 
 The description and review notes mention Settings → *Use AI features*. Paste them once a build
 that has it has been uploaded, since review reads the notes against the build it is given.

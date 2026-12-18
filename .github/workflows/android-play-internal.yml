@@ -1,9 +1,11 @@
-name: Android Play internal testing
+name: Android Play release
 
-# Android App Bundle, uploaded to Google Play's Internal testing track as a completed
-# release. A port of the retired codemagic.yaml's android-release: the same Gradle task, the same version code
-# rule (Play's highest + 1) and the same track, published with the open-source codemagic-cli-tools
-# that Codemagic's own publishing uses, so it needs no Codemagic account.
+# Android App Bundle, uploaded to Google Play as a completed release: to Production when
+# app-release.yml calls it (production), where it goes live once Google's review passes (managed
+# publishing is off), and to Internal testing for a one-off Run workflow. A port of the retired
+# codemagic.yaml's android-release: the same Gradle task and the same version code rule (Play's
+# highest + 1), published with the open-source codemagic-cli-tools that Codemagic's own publishing
+# uses, so it needs no Codemagic account. The file keeps its old name so its run history stays.
 #
 # One-time setup: "iOS and Android on GitHub Actions" in docs/mobile-releases.md. Five secrets:
 #   ANDROID_UPLOAD_KEYSTORE_BASE64, ANDROID_UPLOAD_KEYSTORE_PASSWORD,
@@ -11,7 +13,8 @@ name: Android Play internal testing
 #     the Play upload key (Codemagic's `ics` keystore), handed to androidApp/build.gradle.kts through
 #     the CM_KEYSTORE_* variables it already reads
 #   GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS
-#     the JSON key of a service account that can release to Internal testing for this app
+#     the JSON key of a service account that can release to production for this app (Play Console
+#     permission "Release to production, exclude devices, and use Play App Signing")
 #
 # A build-only run (upload off, or a pull request) works without them: it builds the release bundle
 # with the debug key and version code 1, and says so in the run summary. An upload needs all five.
@@ -28,6 +31,10 @@ on:
         description: Upload to the store (off = build only)
         type: boolean
         default: true
+      production:
+        description: Release to Production instead of Internal testing
+        type: boolean
+        default: false
     outputs:
       version_name:
         description: The version name that was built
@@ -60,7 +67,7 @@ env:
 
 jobs:
   play:
-    name: Android App Bundle → Play Internal testing
+    name: Android App Bundle → Google Play
     runs-on: ubuntu-latest
     timeout-minutes: 60
     outputs:
@@ -69,6 +76,9 @@ jobs:
     env:
       PACKAGE_NAME: io.github.ber4444.chess
       UPLOAD: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.upload) }}
+      # Production only for app-release.yml's new version; a one-off Run workflow is a check, so it
+      # stays on Internal testing.
+      TRACK: ${{ inputs.production && 'production' || 'internal' }}
     # The secrets are set on the steps that use them, not on the job, so third-party actions and
     # most of the build never see them.
 
@@ -185,12 +195,20 @@ jobs:
           # Show which certificate signed it: Play rejects anything but the registered upload key.
           keytool -printcert -jarfile "${bundle[0]}" | grep -E 'Owner:|SHA256:' || true
 
-      - name: Upload to Play Internal testing
+      - name: Upload to Google Play
         if: env.UPLOAD == 'true'
-        # A completed release, as codemagic.yaml's submit_as_draft: false.
+        # A completed release to every user on the track, as codemagic.yaml's submit_as_draft: false.
+        # The release notes link the version's GitHub release, which app-release.yml creates once a
+        # store accepts its upload, well before Google's review finishes.
         env:
           GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS }}
-        run: google-play bundles publish --bundle "$AAB" --track internal
+        run: |
+          set -euo pipefail
+          notes="Fixes and improvements. Every change in this version: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/v$VERSION_NAME"
+          google-play bundles publish \
+            --bundle "$AAB" \
+            --track "$TRACK" \
+            --release-notes "$(jq -cn --arg text "$notes" '[{language: "en-US", text: $text}]')"
 
       - name: Upload the R8 mapping file
         # Lets Play Console deobfuscate this version's crash reports. The release is already out by
@@ -222,5 +240,5 @@ jobs:
             echo "### Android release bundle"
             echo "- Version: ${VERSION_NAME:-not picked} (version code ${VERSION_CODE:-not picked})"
             if [[ "${HAVE_KEYSTORE:-false}" == true ]]; then echo "- Signed with the upload key"; else echo "- **Signed with the debug key** (no ANDROID_UPLOAD_* secrets): Play would reject this bundle"; fi
-            if [[ "$UPLOAD" == true ]]; then echo "- Upload to Internal testing: requested"; else echo "- Build only: nothing uploaded"; fi
+            if [[ "$UPLOAD" == true ]]; then echo "- Upload to the \`$TRACK\` track: requested"; else echo "- Build only: nothing uploaded"; fi
           } >> "$GITHUB_STEP_SUMMARY"

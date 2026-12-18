@@ -1,10 +1,13 @@
 name: iOS TestFlight
 
-# iOS build of AI Chess Coach 3D, uploaded to TestFlight for the internal "Internal Testing"
-# group and the external "Public" group (every external build goes to Beta App Review).
+# iOS build of AI Chess Coach 3D, uploaded to TestFlight for the internal "Internal Testing" group,
+# which is how a build reaches App Store Connect. When app-release.yml calls it (app_store_review),
+# the build is also submitted for App Store review and released as soon as Apple approves it.
+# There is no external group any more: the app is on the App Store, so the "Public" beta group was
+# closed on 2026-12-18 (docs/store/app-store-listing.md).
 #
 # A port of the retired codemagic.yaml's ios-release to GitHub's free macOS runners: the same XcodeGen and
-# Filament steps, the same build number rule and the same beta groups, run through the same
+# Filament steps and the same build number rule, run through the same
 # open-source codemagic-cli-tools that Codemagic uses, so it needs no Codemagic account. Signing
 # follows macos-testflight.yml.
 #
@@ -28,6 +31,10 @@ on:
         description: Upload to the store (off = build only)
         type: boolean
         default: true
+      app_store_review:
+        description: Also submit the build for App Store review, released as soon as Apple approves it
+        type: boolean
+        default: false
     outputs:
       version_name:
         description: The version name that was built
@@ -69,7 +76,9 @@ jobs:
     timeout-minutes: 180
     env:
       BUNDLE_ID: io.github.ber4444.chess.ios
-      BETA_GROUPS: Internal Testing,Public
+      # Comma-separated. Internal only, as in macos-testflight.yml: an external group would put a
+      # public beta back that the privacy policy no longer describes.
+      BETA_GROUPS: Internal Testing
     # The App Store Connect secrets are set on the steps that call Apple, not on the job, so the
     # Gradle build inside the archive step never sees them.
 
@@ -191,22 +200,46 @@ jobs:
             --ipa-directory build/ios/ipa \
             --archive-xcargs "MARKETING_VERSION=$VERSION_NAME CURRENT_PROJECT_VERSION=$IOS_BUILD_NUMBER COMPILER_INDEX_STORE_ENABLE=NO"
 
-      - name: Upload to TestFlight
+      - name: Upload to TestFlight and submit for App Store review
         if: github.event_name == 'schedule' || inputs.upload
-        # --testflight submits the build to Beta App Review, which the external Public group needs;
-        # codemagic.yaml's submit_to_testflight: true did the same.
+        # --testflight also submits the build to Beta App Review (codemagic.yaml's
+        # submit_to_testflight: true did the same). Internal Testing does not need it, but
+        # macos-testflight.yml uploads to that group alone with the same flags every week, so they
+        # are kept as they are known to work.
+        #
+        # App Store review only for app-release.yml's new version: a one-off Run workflow reuses the
+        # newest tag's version name, which is usually already on the App Store and cannot be
+        # submitted again. --cancel-previous-submissions withdraws last week's version if it is still
+        # waiting, and the tool then reuses that version with this build. Metadata and screenshots
+        # carry over from the previous version; only the release notes are set here.
         env:
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
           APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          APP_STORE_REVIEW: ${{ inputs.app_store_review }}
         run: |
           set -euo pipefail
           IFS=, read -ra groups <<<"$BETA_GROUPS"
-          app-store-connect publish \
-            --path "build/ios/ipa/*.ipa" \
-            --testflight \
-            --beta-group "${groups[@]}" \
+          args=(
+            --path "build/ios/ipa/*.ipa"
+            --testflight
+            --beta-group "${groups[@]}"
             --max-build-processing-wait 60
+          )
+          if [[ "${APP_STORE_REVIEW:-}" == true ]]; then
+            # The tag exists by the time anyone reads this: app-release.yml creates it once a store
+            # accepts the upload, and review takes longer than that.
+            whats_new="Fixes and improvements. Every change in this version: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/v$VERSION_NAME"
+            args+=(
+              --app-store
+              --platform IOS
+              --version-string "$VERSION_NAME"
+              --release-type AFTER_APPROVAL
+              --cancel-previous-submissions
+              --whats-new "$whats_new"
+            )
+          fi
+          app-store-connect publish "${args[@]}"
 
       - name: Keep the .ipa and dSYMs (build-only runs)
         if: github.event_name != 'schedule' && !inputs.upload

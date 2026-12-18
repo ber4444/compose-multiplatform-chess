@@ -114,6 +114,8 @@ jobs:
     with:
       version_name: ${{ needs.version.outputs.version }}
       upload: ${{ needs.version.outputs.upload == 'true' }}
+      # Live on Google Play once Google's review passes.
+      production: true
     secrets: inherit
 
   ios:
@@ -123,6 +125,8 @@ jobs:
     with:
       version_name: ${{ needs.version.outputs.version }}
       upload: ${{ needs.version.outputs.upload == 'true' }}
+      # Released on the App Store as soon as Apple approves it.
+      app_store_review: true
     secrets: inherit
 
   macos:
@@ -132,6 +136,7 @@ jobs:
     with:
       version_name: ${{ needs.version.outputs.version }}
       upload: ${{ needs.version.outputs.upload == 'true' }}
+      app_store_review: true
     secrets: inherit
 
   release:
@@ -178,9 +183,9 @@ jobs:
             echo
             echo "| Store | Track | Build | Result |"
             echo "|---|---|---|---|"
-            row "Google Play" "Internal testing" "version code" "$ANDROID_BUILD" "$ANDROID_RESULT"
-            row "App Store (iOS)" "TestFlight: Internal Testing, Public" "build" "$IOS_BUILD" "$IOS_RESULT"
-            row "App Store (macOS)" "TestFlight: Internal Testing" "build" "$MACOS_BUILD" "$MACOS_RESULT"
+            row "Google Play" "Production, live after review" "version code" "$ANDROID_BUILD" "$ANDROID_RESULT"
+            row "App Store (iOS)" "App Store review, released on approval" "build" "$IOS_BUILD" "$IOS_RESULT"
+            row "App Store (macOS)" "App Store review, released on approval" "build" "$MACOS_BUILD" "$MACOS_RESULT"
           } > "$RUNNER_TEMP/notes.md"
           args=(--repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "AI Chess Coach 3D ${VERSION}" --notes-file "$RUNNER_TEMP/notes.md" --latest)
           if [[ -n "$PREVIOUS" ]]; then

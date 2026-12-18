@@ -324,7 +324,7 @@
       </div>
       <div>
         <dt>Platform</dt>
-        <dd>Android, via Google Play<br>iOS, via the App Store<br>macOS, via TestFlight beta<br>Web, in a desktop browser</dd>
+        <dd>Android, via <a href="https://play.google.com/store/apps/details?id=io.github.ber4444.chess">Google Play</a><br>iOS, via the <a href="https://apps.apple.com/us/app/ai-chess-coach-3d/id6834273668">App Store</a><br>macOS, via the <a href="https://apps.apple.com/us/app/ai-chess-coach-3d/id6834273668?platform=mac">Mac&nbsp;App&nbsp;Store</a><br>Web, in a <a href="https://compose-chess-web.fly.dev">desktop browser</a></dd>
       </div>
       <div>
         <dt>Developer</dt>
@@ -340,7 +340,7 @@
       </div>
       <div>
         <dt>Effective &middot; last updated</dt>
-        <dd>14 December 2026</dd>
+        <dd>18 December 2026</dd>
       </div>
     </dl>
   </header>
@@ -517,16 +517,14 @@
 
   <section>
     <p class="num">06</p>
-    <h2 class="head">Beta testing on iOS and macOS (TestFlight)</h2>
+    <h2 class="head">What the app stores tell us</h2>
     <div class="body">
-      <p>The Mac app is currently distributed as a beta through Apple's <a href="https://testflight.apple.com/">TestFlight</a>, and so are test builds of the iOS app ahead of their App Store release. Apple runs TestFlight under its own terms and <a href="https://www.apple.com/legal/privacy/">privacy policy</a>, and may make some information about your use of the beta available to us in App Store Connect:</p>
+      <p>Apple runs the App Store and Google runs Google Play under their own terms and privacy policies (<a href="https://www.apple.com/legal/privacy/">Apple</a>, <a href="https://policies.google.com/privacy">Google</a>). If you have agreed on your device to share analytics or diagnostics with app developers, they may make some information available to us in App Store Connect and the Play Console:</p>
       <ul>
-        <li><strong>Feedback and screenshots</strong> you choose to send from TestFlight, with any comments you add.</li>
-        <li><strong>Crash reports</strong>, if your device allows sharing crash data with app developers.</li>
-        <li>Basic usage information such as installs, sessions and the build and device model in use.</li>
-        <li>If we invited you <strong>by email</strong>, that email address and the name you were invited under. If you joined through a <strong>public link</strong>, Apple does not give us your name or email.</li>
+        <li><strong>Crash reports</strong> from the app.</li>
+        <li>Aggregate statistics such as installs, sessions, and the app version and device model in use.</li>
       </ul>
-      <p>We use this only to find and fix problems in the beta. It is not combined with anything else, and the app itself sends nothing beyond what this policy describes. To stop, remove the beta in the TestFlight app; data Apple holds is governed by Apple's policy.</p>
+      <p>None of it tells us who you are. We use it only to find and fix problems, it is not combined with anything else, and the app itself sends nothing beyond what this policy describes. To stop, turn off sharing with app developers in your device's privacy settings.</p>
     </div>
   </section>
 
@@ -546,7 +544,7 @@
       <ul>
         <li><strong>To delete everything the app stores about you</strong>, delete the app, on Android clear its data, on a Mac also delete its container (see section 01), or on the web clear the site's data in your browser. This removes your games, history, and settings permanently — we hold no copy.</li>
         <li><strong>To stop sending anything to our AI service or to ML Kit</strong>, switch off <em>Use AI features</em> in Settings.</li>
-        <li><strong>For TestFlight feedback and crash data</strong>, contact Apple, or ask us to delete what reached App Store Connect.</li>
+        <li><strong>For crash reports and statistics from the app stores</strong> (section 06), contact Apple or Google, which hold them.</li>
         <li><strong>For ML Kit diagnostics</strong> (Android), contact Google, which holds them; we never receive them.</li>
         <li><strong>For anything else</strong>, <a href="https://github.com/ber4444/compose-multiplatform-chess/issues">open an issue</a> and we will respond within the period your local law requires. The issue tracker is <strong>public</strong> — please do not post personal details in it.</li>
       </ul>
@@ -567,7 +565,7 @@
           <tbody>
             <tr><td>Games, history, settings</td><td>Until you delete them or uninstall the app — stored only on your device, or on the web only in your browser</td></tr>
             <tr><td>ML Kit diagnostics (Android)</td><td>Held by Google under its own policies; never received by us</td></tr>
-            <tr><td>TestFlight feedback, crash reports and usage data</td><td>Held by Apple in App Store Connect under Apple's own retention rules</td></tr>
+            <tr><td>Crash reports and statistics from the app stores</td><td>Held by Apple in App Store Connect and by Google in the Play Console, under their own retention rules</td></tr>
             <tr><td>Cloud AI requests</td><td>Not stored. Processed in memory to produce the answer, then discarded</td></tr>
             <tr><td>Move coach performance reports (iOS and Android)</td><td>In our service's logs for 7 days, and as running totals in memory until the service restarts</td></tr>
             <tr><td>Abuse-detection logs at Google</td><td>A limited period set by Google, for enforcing its usage policy and legal disclosure only — see section 02</td></tr>

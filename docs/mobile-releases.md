@@ -14,9 +14,9 @@ and the Mac App Store build from [`macos-testflight.yml`](../.github/workflows/m
 | Workflow | Destination | Branch and schedule |
 | --- | --- | --- |
 | `app-release` (GitHub Actions) | Runs the three store workflows below with one version name, then tags `v<version>` and publishes a [GitHub release](https://github.com/ber4444/compose-multiplatform-chess/releases) | `main`, Monday at 06:23 UTC, or **Run workflow** |
-| `ios-testflight` (GitHub Actions) | TestFlight **Internal Testing** + external **Public** (Beta App Review) | called by `app-release`, or **Run workflow** for a one-off build |
-| `android-play-internal` (GitHub Actions) | Google Play **Internal testing** | called by `app-release`, or **Run workflow** for a one-off build |
-| `macos-testflight` (GitHub Actions) | TestFlight **Internal Testing**, macOS | called by `app-release`, or **Run workflow** for a one-off build |
+| `ios-testflight` (GitHub Actions) | TestFlight **Internal Testing**, then App Store review, released on approval (from `app-release` only) | called by `app-release`, or **Run workflow** for a one-off build |
+| `android-play-internal` (GitHub Actions) | Google Play **Production**, live after Google's review (from `app-release`; a one-off run goes to **Internal testing**) | called by `app-release`, or **Run workflow** for a one-off build |
+| `macos-testflight` (GitHub Actions) | TestFlight **Internal Testing**, then Mac App Store review, released on approval (from `app-release` only) | called by `app-release`, or **Run workflow** for a one-off build |
 | `web` job (GitHub Actions) | Fly.io app `compose-chess-web` → [compose-chess-web.fly.dev](https://compose-chess-web.fly.dev), recorded as a deployment to `web` | `main`, Monday at 06:23 UTC, or **Run workflow** |
 | `privacy-policy` job (GitHub Actions) | `gh-pages` branch → [ber4444.github.io/compose-multiplatform-chess](https://ber4444.github.io/compose-multiplatform-chess/) | `main`, Monday at 06:23 UTC, and on every merge that changes the policy |
 | `server-deploy` (GitHub Actions) | Fly.io app `compose-chess-opening-coach`, recorded as a deployment to `server` | **Run workflow** only |
@@ -24,10 +24,26 @@ and the Mac App Store build from [`macos-testflight.yml`](../.github/workflows/m
 Android uses `io.github.ber4444.chess`; iOS uses `io.github.ber4444.chess.ios`. Store listing text and the
 Data safety / App Privacy answers are kept in [`docs/store/`](store/) — update those files when the
 consoles change. `ITSAppUsesNonExemptEncryption=false` is set in `iosApp/project.yml` so TestFlight
-uploads need no export-compliance answer. `ios-testflight.yml` adds every weekly build to the external
-`Public` group as well as `Internal Testing` (`BETA_GROUPS`), which submits it to Beta App Review; the group must exist in App Store
-Connect under that exact name. External testers join through the public link configured for
-the group in App Store Connect.
+uploads need no export-compliance answer. Both Apple workflows add each weekly build to the internal
+`Internal Testing` group only, which must exist in App Store Connect under that exact name. There is
+no public beta: the iOS and Mac apps are on the App Store, and the external `Public` group was
+closed on 2026-12-18.
+
+**Publishing is automatic.** When `app-release.yml` calls them (`app_store_review: true`), both
+Apple workflows also submit the new version for App Store review with `--release-type
+AFTER_APPROVAL`, so it goes live as soon as Apple approves it. If last week's version is still
+waiting, `--cancel-previous-submissions` withdraws it and this week's build takes its place. A new
+version copies the previous one's description, keywords and screenshots; the workflows set only
+the release notes, which link the version's GitHub release. A store workflow's own **Run workflow**
+only uploads: it reuses the newest tag's version name, which is usually already live.
+
+Google Play works the same way: from `app-release` (`production: true`) the bundle is a completed
+release on **Production**, and with managed publishing off it goes live once Google's review
+passes. A one-off **Run workflow** of `android-play-internal` uploads to **Internal testing**
+instead. Production needs the service account behind `GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS` to
+hold the Play Console permission *Release to production, exclude devices, and use Play App
+Signing* for this app; *Release apps to testing tracks* alone is not enough. It was granted to
+`codemagic-play-publisher@apollo-videos-release` (the account the secret came from) on 2026-12-18.
 
 The workflows take
 the highest build number reported by the store and add one. The version name comes from the
@@ -67,7 +83,7 @@ need no Codemagic account. `ios-testflight` regenerates the Xcode project with X
 Filament with `tools/fetch_filament_ios.sh` (TensorFlowLiteC comes from `:app:fetchLiteRtIos`
 inside the Kotlin framework build phase), signs, and archives with `xcode-project build-ipa`.
 `android-play-internal` runs `./gradlew :androidApp:bundleRelease` and publishes a completed release
-to the internal track. What differs from Codemagic:
+to the production track (internal for a one-off run). What differs from Codemagic:
 
 - **The iOS distribution certificate is a new one.** Codemagic's Apple Distribution certificate
   belongs to a private key only Codemagic holds. The first run of `ios-testflight` creates an Apple
@@ -104,8 +120,8 @@ issued for. Replacing that secret makes the next run create new certificates for
 - The **Play service account JSON** is the one Codemagic stores as
   `GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS`. Codemagic does not show secure variables again; if
   you have no copy, add a new JSON key to the same service account in Google Cloud Console
-  (**IAM & Admin → Service accounts → Keys → Add key**). It already has the Play Console
-  permission to release to testing tracks.
+  (**IAM & Admin → Service accounts → Keys → Add key**). For production releases it needs the
+  Play Console permission *Release to production, exclude devices, and use Play App Signing*.
 
 Run these from a terminal in this repository. Without `--body`, `gh secret set` prompts for the
 value, which keeps passwords out of the shell history.
@@ -151,8 +167,9 @@ gh workflow run ios-testflight.yml
 gh workflow run android-play-internal.yml
 ```
 
-Confirm that TestFlight shows the processed iOS build in **Internal Testing** and submitted for
-review for **Public**, and that Play shows the new version code on **Internal testing**.
+Confirm that TestFlight shows the processed iOS build in **Internal Testing**, that App Store
+Connect shows the new version *Waiting for Review* for iOS and macOS, and that Play shows the new
+version code on **Production** (in review, then available).
 
 ## Web and privacy policy
 
@@ -195,8 +212,7 @@ Coach 3D** (universal purchase, so it shares `io.github.ber4444.chess.ios`). It 
 free macOS runners and uses the same open-source
 [`codemagic-cli-tools`](https://github.com/codemagic-ci-cd/cli-tools) as `ios-testflight` for
 certificates, profiles and the upload, so it needs no Codemagic account. Builds go to the internal
-`Internal Testing` group; add `Public` to `BETA_GROUP` once a Mac build has been tried, because
-every external build goes to Beta App Review.
+`Internal Testing` group only; the Mac app is on the App Store, with no public beta.
 
 `kotlin publish testflight` (Kotlin Toolchain 0.14) cannot replace either workflow: it publishes
 only an `ios/app` module of a Kotlin Toolchain (Amper) project, with automatic signing, and has no

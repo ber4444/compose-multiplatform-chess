@@ -26,6 +26,10 @@ on:
         description: Upload to the store (off = build only)
         type: boolean
         default: true
+      app_store_review:
+        description: Also submit the build for App Store review, released as soon as Apple approves it
+        type: boolean
+        default: false
     outputs:
       version_name:
         description: The version name that was built
@@ -63,8 +67,8 @@ jobs:
       # jpackage gives the bundled JVM runtime this bundle ID, and TestFlight wants a profile for it.
       RUNTIME_BUNDLE_ID: com.oracle.java.io.github.ber4444.chess.ios
       APP_STORE_APP_ID: '6834273668'
-      # Internal first. Add "Public" (the external group ios-release uses) once a Mac build has been
-      # tried, since every external build goes to Beta App Review.
+      # Internal only. The Mac app is on the App Store, and there is no public beta for it or for
+      # iOS (ios-testflight.yml closed its external group).
       BETA_GROUP: Internal Testing
       STOCKFISH_URL: https://github.com/official-stockfish/Stockfish/releases/download/sf_18/stockfish-macos-m1-apple-silicon.tar
       STOCKFISH_SHA256: 4d77c4aa3ad9bd1ea8111f2ac5a4620fe7ebf998d6893bf828d49ccd579c8cb0
@@ -226,14 +230,34 @@ jobs:
         timeout-minutes: 15
         run: tools/macos/package_app_store.sh "build/macos/AI-Chess-Coach-3D-$MAC_BUILD_NUMBER.pkg"
 
-      - name: Upload to TestFlight
+      - name: Upload to TestFlight and submit for App Store review
         if: github.event_name == 'schedule' || inputs.upload
+        # App Store review only for app-release.yml's new version, as in ios-testflight.yml (which
+        # explains why).
+        env:
+          APP_STORE_REVIEW: ${{ inputs.app_store_review }}
         run: |
-          app-store-connect publish \
-            --path "build/macos/*.pkg" \
-            --testflight \
-            --beta-group "$BETA_GROUP" \
+          set -euo pipefail
+          args=(
+            --path "build/macos/*.pkg"
+            --testflight
+            --beta-group "$BETA_GROUP"
             --max-build-processing-wait 60
+          )
+          if [[ "${APP_STORE_REVIEW:-}" == true ]]; then
+            # The tag exists by the time anyone reads this: app-release.yml creates it once a store
+            # accepts the upload, and review takes longer than that.
+            whats_new="Fixes and improvements. Every change in this version: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/v$VERSION_NAME"
+            args+=(
+              --app-store
+              --platform MAC_OS
+              --version-string "$VERSION_NAME"
+              --release-type AFTER_APPROVAL
+              --cancel-previous-submissions
+              --whats-new "$whats_new"
+            )
+          fi
+          app-store-connect publish "${args[@]}"
 
       - name: Keep the package (build-only runs)
         if: github.event_name == 'workflow_dispatch' && !inputs.upload
