@@ -68,26 +68,24 @@
             line-height: 1.45;
             color: #4b4739;
         }
-        #MobileStoreLinks a.store {
-            display: block;
-            box-sizing: border-box;
-            width: 100%;
-            max-width: 320px;
-            margin-bottom: 12px;
-            padding: 14px 20px;
-            border-radius: 24px;
-            background-color: #1e6b5e;
-            color: #faf6ee;
-            font-size: 17px;
-            font-weight: 600;
-            text-decoration: none;
+        /* The stores' official badges, unmodified (badges/). Both are the same height, at least
+           Apple's 40 px minimum (Google Play's may not be smaller than other stores' badges), with
+           the quarter-height clear space both brands require. App Store first, as Apple asks. */
+        #MobileStoreLinks .badges {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
         }
-        #MobileStoreLinks a.store small {
+        #MobileStoreLinks .badges a {
             display: block;
-            margin-top: 2px;
-            font-size: 13px;
-            font-weight: 400;
-            opacity: 0.85;
+            margin: 12px;
+            line-height: 0;
+        }
+        #MobileStoreLinks .badges img {
+            display: block;
+            height: 48px;
+            width: auto;
         }
         #MobileStoreLinks .policy {
             margin: 16px 0 0;
@@ -106,10 +104,6 @@
             #MobileStoreLinks p {
                 color: #cdc6b4;
             }
-            #MobileStoreLinks a.store {
-                background-color: #7fd6c4;
-                color: #003730;
-            }
             #MobileStoreLinks .policy a {
                 color: #7fd6c4;
             }
@@ -125,12 +119,14 @@
         <div class="glyph" aria-hidden="true">&#9822;</div>
         <h1>Chess</h1>
         <p>On a phone or tablet you need the app to play. The web version is for desktop browsers.</p>
-        <a class="store" href="https://play.google.com/store/apps/details?id=io.github.ber4444.chess">
-            Get it on Google Play<small>Android</small>
-        </a>
-        <a class="store" href="https://apps.apple.com/us/app/ai-chess-coach-3d/id6834273668">
-            Download on the App Store<small>iPhone and iPad</small>
-        </a>
+        <div class="badges">
+            <a href="https://apps.apple.com/us/app/ai-chess-coach-3d/id6834273668">
+                <img src="badges/app-store-badge.svg" alt="Download on the App Store" width="144" height="48">
+            </a>
+            <a href="https://play.google.com/store/apps/details?id=io.github.ber4444.chess">
+                <img src="badges/google-play-badge.png" alt="Get it on Google Play" width="162" height="48">
+            </a>
+        </div>
         <p class="policy"><a href="https://ber4444.github.io/compose-multiplatform-chess/">Privacy policy</a></p>
     </main>
 

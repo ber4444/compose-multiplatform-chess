@@ -59,6 +59,11 @@ internal val thirdPartyNotices = listOf(
         "CC0 1.0", "https://github.com/lichess-org/chess-openings",
     ),
     ThirdPartyNotice(
+        "App Store and Google Play badges", "the web version's links to the mobile apps",
+        "Trademarks of Apple Inc. and Google LLC, used unmodified under their badge guidelines",
+        "$SOURCE_CODE_URL/blob/main/THIRD_PARTY_NOTICES.md#app-store-and-google-play-badges",
+    ),
+    ThirdPartyNotice(
         "Wikibooks: Chess/Rules", "the rules corpus behind Rules Q&A, condensed and adapted",
         "CC BY-SA 4.0", "https://en.wikibooks.org/wiki/Chess/Rules",
     ),

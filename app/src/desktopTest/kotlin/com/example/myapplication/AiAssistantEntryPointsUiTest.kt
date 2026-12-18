@@ -1,20 +1,29 @@
 package com.example.myapplication
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.text.LinkAnnotation
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * The web build hides the paid assistant, Chat (`AppRoot(aiAssistantsEnabled = false)` → a null
  * callback), keeps the free Rules Q&A (wasm answers from the bundled rulebook, so `AppRoot` still
  * passes its callback), and shows the mobile-app links under the board. Pins that configuration,
  * plus the default every other platform relies on: the buttons are there when the callbacks are.
- * The links line also carries the privacy policy, which covers the web version too.
+ * The links line (the official App Store and Google Play badges) also carries the privacy
+ * policy, which covers the web version too.
  */
 @OptIn(ExperimentalTestApi::class)
 class AiAssistantEntryPointsUiTest {
@@ -80,21 +89,38 @@ class AiAssistantEntryPointsUiTest {
     }
 
     @Test
-    fun theStoreLinksLineAlsoLinksToThePrivacyPolicy() = runComposeUiTest {
-        setContent { MobileAppLinks() }
+    fun theStoreBadgesOpenTheirStoresAndTheLineAlsoLinksToThePrivacyPolicy() = runComposeUiTest {
+        val opened = mutableListOf<String>()
+        val uriHandler = object : UriHandler {
+            override fun openUri(uri: String) {
+                opened += uri
+            }
+        }
+        setContent {
+            CompositionLocalProvider(LocalUriHandler provides uriHandler) { MobileAppLinks() }
+        }
 
-        val text = onNodeWithTag("mobile_app_links").fetchSemanticsNode()
+        // The badges are the stores' artwork, named by their own wording, Apple's first.
+        onNodeWithTag("app_store_badge").assertContentDescriptionEquals("Download on the App Store").performClick()
+        onNodeWithTag("google_play_badge").assertContentDescriptionEquals("Get it on Google Play").performClick()
+        assertEquals(listOf(APP_STORE_URL, GOOGLE_PLAY_URL), opened)
+        assertTrue(
+            onNodeWithTag("app_store_badge").getUnclippedBoundsInRoot().left <
+                onNodeWithTag("google_play_badge").getUnclippedBoundsInRoot().left,
+            "Apple asks for the App Store badge to lead the lineup",
+        )
+
+        // Both badges at the same height, which is Apple's 40 px minimum (Google Play's may not be
+        // smaller than the other stores' badges).
+        listOf("app_store_badge", "google_play_badge").forEach { tag ->
+            onNodeWithTag(tag).assertHeightIsEqualTo(StoreBadgeHeight)
+        }
+
+        val text = onNodeWithTag("privacy_policy_link", useUnmergedTree = true).fetchSemanticsNode()
             .config[SemanticsProperties.Text].single()
         val links = text.getLinkAnnotations(0, text.length)
-            // Labels use no-break spaces so the line never wraps inside a link.
+            // The label uses a no-break space so the line never wraps inside the link.
             .map { text.substring(it.start, it.end).replace('\u00A0', ' ') to (it.item as LinkAnnotation.Url).url }
-        assertEquals(
-            listOf(
-                "Google Play" to GOOGLE_PLAY_URL,
-                "App Store" to APP_STORE_URL,
-                "Privacy policy" to PRIVACY_POLICY_URL,
-            ),
-            links,
-        )
+        assertEquals(listOf("Privacy policy" to PRIVACY_POLICY_URL), links)
     }
 }
