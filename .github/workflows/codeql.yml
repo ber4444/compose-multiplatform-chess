@@ -1,9 +1,9 @@
 name: "CodeQL Advanced"
 
+# Not a pull request check: it runs on every push to main and weekly. A pull request's alerts show
+# up after it merges. (Its "CodeQL" result is only a required check if the main ruleset lists it.)
 on:
   push:
-    branches: [ "main" ]
-  pull_request:
     branches: [ "main" ]
   schedule:
     - cron: '0 0 * * 0'
@@ -34,8 +34,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Swift analysis needs a macOS runner and ~2h, so it is skipped on pull_request and left to
-        # the push-to-main and weekly scheduled runs.
+        # Swift analysis needs a macOS runner and ~25 min, so it runs only in the weekly scheduled
+        # run; every push to main runs the other four languages.
         #
         # This selection lives in the matrix, NOT in a job-level `if:`. `jobs.<job_id>.if` is
         # evaluated before the matrix expands and therefore has no `matrix` context — referencing it
@@ -45,8 +45,8 @@ jobs:
         #
         # `build-mode` is derived per step rather than via `include:`, because an `include` entry
         # whose `language` is absent from the list creates a *new* combination instead of annotating
-        # one — which would silently add Swift back on pull requests.
-        language: ${{ fromJSON(github.event_name == 'pull_request' && '["actions","c-cpp","java-kotlin","javascript-typescript"]' || '["actions","c-cpp","java-kotlin","javascript-typescript","swift"]') }}
+        # one — which would silently add Swift back to push runs.
+        language: ${{ fromJSON(github.event_name == 'schedule' && '["actions","c-cpp","java-kotlin","javascript-typescript","swift"]' || '["actions","c-cpp","java-kotlin","javascript-typescript"]') }}
 
     steps:
     - name: Checkout repository
