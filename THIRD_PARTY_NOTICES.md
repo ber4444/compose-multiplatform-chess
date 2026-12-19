@@ -145,3 +145,21 @@ License; the adapted corpus is distributed under CC BY-SA 4.0.
 - https://en.wikibooks.org/wiki/Chess/Rules
 - https://en.wikibooks.org/wiki/Wikibooks:Copyrights
 - https://creativecommons.org/licenses/by-sa/4.0/
+
+## App Store and Google Play badges
+
+The web version links to the mobile apps with the stores' official badges, unmodified:
+Apple's **Download on the App Store** badge (`app/src/wasmJsMain/resources/badges/app-store-badge.svg`,
+and `app/src/commonMain/composeResources/drawable/app_store_badge.xml`, the same SVG converted path
+for path) and Google's **Get it on Google Play** badge (`google-play-badge.png` and
+`google_play_badge.png`, Google's PNG with only its transparent margin trimmed). They are trademark
+artwork, not covered by the project's licence, and may be used only as their owners' guidelines
+allow: no recolouring, cropping or redrawing, at least 40 px (Apple) and 28 px (Google) high, with a
+quarter of the badge's height kept clear around it, and the App Store badge leading the lineup.
+
+Apple and the Apple logo are trademarks of Apple Inc., registered in the U.S. and other countries
+and regions. App Store is a service mark of Apple Inc. Google Play and the Google Play logo are
+trademarks of Google LLC.
+
+- https://developer.apple.com/app-store/marketing/guidelines/
+- https://partnermarketinghub.withgoogle.com/brands/google-play/google-play/lockups-icons-badges/

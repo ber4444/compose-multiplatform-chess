@@ -2,6 +2,7 @@ package com.example.myapplication
 
 import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -22,6 +23,20 @@ class WebMobileLandingTest {
         assertTrue("href=\"$GOOGLE_PLAY_URL\"" in indexHtml, "index.html lost or changed the Google Play link")
         assertTrue("href=\"$APP_STORE_URL\"" in indexHtml, "index.html lost or changed the App Store link")
         assertTrue("href=\"$PRIVACY_POLICY_URL\"" in indexHtml, "index.html lost or changed the privacy policy link")
+    }
+
+    @Test
+    fun `the landing shows the stores' own badges, App Store first`() {
+        val badges = Regex("""<img src="(badges/[^"]+)" alt="([^"]+)"""").findAll(indexHtml)
+            .map { it.groupValues[1] to it.groupValues[2] }.toList()
+        assertEquals(
+            listOf("Download on the App Store", "Get it on Google Play"),
+            badges.map { it.second },
+            "Apple asks for its badge to lead a lineup of store badges",
+        )
+        badges.forEach { (src, _) ->
+            assertTrue(File("src/wasmJsMain/resources/$src").isFile, "index.html shows $src, which isn't bundled")
+        }
     }
 
     @Test
