@@ -56,8 +56,9 @@ class GameViewModel(
      * analysis makes `evaluatePositionCp` return a full-strength evaluation that is then compared
      * against a weak-engine move — producing the wrong quality bracket on the coached move.
      *
-     * The opponent's own search takes it too: a hint and the idle analysis both raise the engine,
-     * and a player who moves while one is running would otherwise get a full-strength reply.
+     * The opponent's own searches (its move and its draw decisions) take it too: a hint, the idle
+     * analysis and [tryBackgroundSearch] all raise the engine, and a player who moves while one is
+     * running would otherwise get a full-strength reply.
      */
     private val engineStrengthMutex = Mutex()
 
@@ -74,13 +75,49 @@ class GameViewModel(
         engine: ChessEngine,
         strength: EngineDifficulty,
         block: suspend () -> T,
-    ): T = engineStrengthMutex.withLock {
+    ): T = engineStrengthMutex.withLock { atStrengthLocked(engine, strength, block) }
+
+    /** [withEngineStrength] for a caller that already holds [engineStrengthMutex]. */
+    private suspend fun <T> atStrengthLocked(
+        engine: ChessEngine,
+        strength: EngineDifficulty,
+        block: suspend () -> T,
+    ): T = try {
+        engine.configure(strength)
+        block()
+    } finally {
+        withContext(NonCancellable) { engine.configure(engineDifficulty) }
+    }
+
+    /**
+     * Lends the attached engine to background work (grading saved games) for **one** search, at the
+     * strength and with the per-search budget the live analysis uses, then puts the opponent's
+     * setting back. Returns false without calling [search] when there is no engine or the game needs
+     * it: a search is running or waiting, the opponent is to move, or a move is still animating.
+     * Try again later.
+     *
+     * It never queues for the engine, and callers should run one search per call. The player can
+     * still move while that search runs, and the opponent then waits for it to finish. A single
+     * 500 ms search fits inside the move's own animation; two in a row would not.
+     */
+    suspend fun tryBackgroundSearch(
+        search: suspend (engine: ChessEngine, thinkTimeMs: Long) -> Unit,
+    ): Boolean {
+        if (!engineStrengthMutex.tryLock()) return false
         try {
-            engine.configure(strength)
-            block()
+            val engine = chessEngine ?: return false
+            if (gameNeedsEngine()) return false
+            atStrengthLocked(engine, EngineDifficulty.MAX) { search(engine, ANALYSIS_THINK_TIME_MS) }
+            return true
         } finally {
-            withContext(NonCancellable) { engine.configure(engineDifficulty) }
+            engineStrengthMutex.unlock()
         }
+    }
+
+    private fun gameNeedsEngine(): Boolean {
+        val state = _gameState.value
+        return state.winState == WinState.NONE &&
+            (state.turn != playerSide || _animState.value.pieceToAnimate != null)
     }
 
     /**
@@ -170,7 +207,7 @@ class GameViewModel(
         private val logger = Logger.withTag("GameViewModel")
 
         /**
-         * Budget for each of the idle analysis's two searches, whatever the opponent's difficulty.
+         * Budget for each analysis search, live or of a saved game, whatever the opponent's difficulty.
          * On a Pixel 7a that is about 230,000 nodes, single-threaded.
          */
         internal const val ANALYSIS_THINK_TIME_MS = 500L
@@ -418,7 +455,7 @@ class GameViewModel(
             lastDrawOfferFullmove = _gameState.value.fullmoveNumber
         )
         val offeredState = _gameState.value
-        val eval = evaluatePositionCp(chessEngine, offeredState)
+        val eval = engineStrengthMutex.withLock { evaluatePositionCp(chessEngine, offeredState) }
         // Flip the eval logic depending on the engine's side
         val shouldEngineAccept = if (engineSide == Set.BLACK) shouldBlackAcceptDraw(eval, offeredState) else shouldWhiteAcceptDraw(eval, offeredState)
         if (shouldEngineAccept) {
@@ -446,7 +483,7 @@ class GameViewModel(
         if (state.turn != engineSide) return false
         val preconditions = if (engineSide == Set.BLACK) blackDrawOfferPreconditions(state) else whiteDrawOfferPreconditions(state)
         if (!preconditions) return false
-        val eval = evaluatePositionCp(chessEngine, state)
+        val eval = engineStrengthMutex.withLock { evaluatePositionCp(chessEngine, state) }
         val shouldOffer = if (engineSide == Set.BLACK) shouldBlackOfferDraw(eval) else shouldWhiteOfferDraw(eval)
         if (shouldOffer) {
             _gameState.value = state.copy(

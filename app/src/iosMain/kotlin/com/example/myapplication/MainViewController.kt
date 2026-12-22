@@ -136,7 +136,7 @@ fun MainViewController(
         
         var backfiller: com.example.myapplication.persistence.GameHistoryBackfiller? = null
         if (engine != null) {
-            backfiller = com.example.myapplication.persistence.GameHistoryBackfiller(gameHistory, engine)
+            backfiller = com.example.myapplication.persistence.GameHistoryBackfiller(gameHistory, viewModel)
             backfiller.start()
         }
         
