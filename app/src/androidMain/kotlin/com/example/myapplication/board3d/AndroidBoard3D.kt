@@ -2,6 +2,7 @@ package com.example.myapplication.board3d
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +28,7 @@ import io.github.sceneview.rememberMainLightNode
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.node.CameraNode
+import io.github.sceneview.node.ModelNode as ModelNodeImpl
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 
 // Compose resources land at this prefix inside Android assets (set by compose.resources config
@@ -136,8 +138,9 @@ private fun applyCamera(cameraNode: CameraNode, cameraParams: CameraParams, fovY
  * Rendering: chess.glb (placed in Android assets by the ComposeResources → assets build hack in
  * app/build.gradle.kts) is read once into a byte buffer and instanced synchronously per node. One
  * board node shows the marble tiles + frame; a fixed pool of [MAX_PIECES] piece nodes — all created
- * in the first composition — each render boardScene.pieces[i], updated reactively (position,
- * rotation, visibility, and which mesh) without adding/removing nodes after init. Selection is shown
+ * in the first composition — each render the scene's pieces[i] without adding/removing nodes after
+ * init. Visibility and which mesh come from composition ([BoardLook]); position and rotation change on
+ * every animation frame, so [PieceTransforms] writes them to the nodes directly. Selection is shown
  * by bouncing the picked piece (its scene y oscillates), not a coloured disc. The shared Board3DHost
  * camera/gestures drive the camera via a transparent overlay (SceneView's SurfaceView consumes
  * touches otherwise).
@@ -202,7 +205,17 @@ fun AndroidBoard3DSurface(renderer: Chess3DBoardRenderer, modifier: Modifier) {
         { _: Long -> cameraApplier.apply(svRenderer.cameraParams) }
     }
 
-    val boardScene    = svRenderer.boardScene
+    val boardLook = svRenderer.boardLook
+    val pieceTransforms = remember {
+        PieceTransforms<ModelNodeImpl>(MAX_PIECES) { node, position, rotationYDegrees ->
+            node.position = Float3(position.x, position.y, position.z)
+            node.rotation = Float3(0f, rotationYDegrees, 0f)
+        }
+    }
+    DisposableEffect(svRenderer, pieceTransforms) {
+        svRenderer.sceneListener = pieceTransforms::onScene
+        onDispose { svRenderer.sceneListener = null }
+    }
 
     // SceneView's SurfaceView installs an OnTouchListener that consumes every touch (returns true,
     // see SceneRenderer.attachToSurfaceView), so the shared Board3DHost pointerInput on `modifier`
@@ -271,9 +284,9 @@ fun AndroidBoard3DSurface(renderer: Chess3DBoardRenderer, modifier: Modifier) {
 
             // Piece nodes: a fixed pool of MAX_PIECES nodes, all created once at first composition so
             // they enter the Filament scene in the initial batch. Instead of add/remove, each pool
-            // slot shows boardScene.pieces[i] and is updated reactively.
+            // slot shows boardLook.pieces[i]; PieceTransforms moves it.
             repeat(MAX_PIECES) { i ->
-                val piece = boardScene?.pieces?.getOrNull(i)
+                val piece = boardLook.pieces.getOrNull(i)
                 val instance = modelInstances.getOrNull(i + 1)
                 if (instance != null) {
                     val materialInstances = remember(instance) {
@@ -284,13 +297,14 @@ fun AndroidBoard3DSurface(renderer: Chess3DBoardRenderer, modifier: Modifier) {
                     }
                     ModelNode(
                         modelInstance = instance,
-                        // y comes from the scene so the move animation's arc hop (position.y > 0
-                        // mid-flight) lifts the piece off the board; resting pieces stay at y=0.
-                        position = Float3(piece?.position?.x ?: 0f, piece?.position?.y ?: 0f, piece?.position?.z ?: 0f),
-                        rotation = Float3(0f, piece?.rotationYDegrees ?: 0f, 0f),
+                        // No `position`/`rotation` here: PieceTransforms owns them. SceneView pushes the
+                        // declared defaults once, when the node is created, and leaves later writes alone.
                         scale = Float3(PIECE_SCALE, PIECE_SCALE, PIECE_SCALE),
                         isVisible = piece != null,
-                        apply = { nodeState.value = this }
+                        apply = {
+                            nodeState.value = this
+                            pieceTransforms.attach(i, this)
+                        }
                     ) {}
                     val meshName = piece?.let { ChessSetMeshNames.getMeshName(it.kind, it.color) }
                     val materialName = piece?.let { ChessSetMeshNames.getMaterialName(it.color) }
@@ -315,6 +329,10 @@ fun AndroidBoard3DSurface(renderer: Chess3DBoardRenderer, modifier: Modifier) {
                 }
             }
 
+            // After the nodes above, so a new position lands in the same frame as the meshes it moves.
+            // SideEffects also run after SceneView's DisposableEffects, which put a new node at 0,0,0.
+            SideEffect { pieceTransforms.onComposed(boardLook, svRenderer.boardScene) }
+
             // Highlight nodes: a fixed pool of translucent quads marking the squares the move coach
             // cites. Same reconcile-a-pool shape as the piece nodes above, and for the same reason.
             //
@@ -328,7 +346,7 @@ fun AndroidBoard3DSurface(renderer: Chess3DBoardRenderer, modifier: Modifier) {
             // both lights — are left holding stale transform instances. The visible symptom is not a
             // crash: the camera silently freezes, which also desyncs tap-picking from the drawn board.
             repeat(MAX_HIGHLIGHTS) { i ->
-                val highlight = boardScene?.highlightedSquares?.getOrNull(i)
+                val highlight = boardLook.highlightedSquares.getOrNull(i)
                 val instance = modelInstances.getOrNull(MAX_PIECES + 1 + i)
                 if (instance != null) {
                     val center = highlight?.let { BoardGeometry.squareCenter(it.square) }

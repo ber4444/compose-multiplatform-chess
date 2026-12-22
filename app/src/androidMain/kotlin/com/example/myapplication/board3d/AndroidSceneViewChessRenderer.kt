@@ -13,18 +13,27 @@ import kotlinx.coroutines.cancel
  * SceneView owns the Filament Engine / render lifecycle through its composable, so
  * [attach], [detach], and [dispose] are all no-ops here.  All mutable state is exposed as
  * [mutableStateOf] snapshot state so that [AndroidBoard3DSurface] recomposes automatically
- * whenever the position, camera, or selection changes.
+ * whenever the position or camera changes.
  *
  * Animation is delegated to the shared [Board3DAnimationDriver]: each frame it publishes the
- * interpolated [boardScene] (move arc hop + selection bounce) into snapshot state, recomposing the
- * reactive piece nodes. Selection is shown by bouncing the piece, not a coloured disc.
+ * interpolated scene (move arc hop + selection bounce). Only its [BoardLook] is snapshot state; the
+ * piece transforms go to [sceneListener], which writes them to the nodes without recomposing
+ * anything. Don't make [boardScene] snapshot state again: see [PieceTransforms]. Selection is shown
+ * by bouncing the piece, not a coloured disc.
  */
 class AndroidSceneViewChessRenderer(
     val glbBytes: ByteArray,
 ) : Chess3DBoardRenderer {
 
-    private var _boardScene by mutableStateOf<Board3DScene?>(null)
-    val boardScene: Board3DScene? get() = _boardScene
+    /** The last published scene, transforms included. Deliberately not observable. */
+    internal var boardScene: Board3DScene? = null
+        private set
+
+    internal var boardLook by mutableStateOf(BoardLook())
+        private set
+
+    /** Receives every published scene, on the main thread. */
+    internal var sceneListener: ((Board3DScene, BoardLook) -> Unit)? = null
 
     private var _cameraParams by mutableStateOf(OrbitCameraController.DEFAULT_WHITE_VIEW)
     val cameraParams: CameraParams get() = _cameraParams
@@ -35,7 +44,12 @@ class AndroidSceneViewChessRenderer(
     // node, async loads). The few Filament writes it cannot see are invalidated explicitly in
     // AndroidBoard3DSurface.
     private val animScope = CoroutineScope(Dispatchers.Main)
-    private val driver = Board3DAnimationDriver(animScope) { scene -> _boardScene = scene }
+    private val driver = Board3DAnimationDriver(animScope) { scene ->
+        val look = scene.look()
+        boardScene = scene
+        boardLook = look // structural equality: an animation frame leaves it unchanged
+        sceneListener?.invoke(scene, look)
+    }
 
     override fun attach(surface: Chess3DSurface) {}
     override fun detach() {}
