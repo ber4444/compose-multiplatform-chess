@@ -2,9 +2,11 @@ package com.example.myapplication
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -178,16 +180,93 @@ class OpponentMoveChooserTest {
     }
 
     @Test
-    fun aScoreHarvestedFromTheEnginesReplyIsNotEvaluatedAgain() = onRealTime {
-        // The Stockfish path must not pay for the fix: its reply search already scored the position.
+    fun aScoreHarvestedFromTheEnginesReplyIsNotWhatTheMoveIsGradedAgainst() = onRealTime {
+        // The reply search ran at the opponent's strength, so its score is only a fallback.
         val engine = EvaluatingEngine()
         viewModel.attachEngine(engine)
 
         val record = coachedFirstMove()
 
-        assertTrue(engine.evaluated.isEmpty(), "re-evaluated a position the reply search already scored")
-        assertEquals(20, record.cpAfter)
-        assertEquals(MoveClass.BEST, record.assessment?.moveClass)
+        assertEquals(listOf(record.fenAfter), engine.evaluated)
+        assertEquals(-150, record.cpAfter)
+        assertEquals(MoveClass.MISTAKE, record.assessment?.moveClass)
+    }
+
+    /** Records the strength and budget in force for every search; [analysisGate] holds the analysis open. */
+    private class StrengthEngine(private val analysisGate: CompletableDeferred<Unit>? = null) : ChessEngine {
+        data class Search(val kind: String, val strength: EngineDifficulty?, val thinkTimeMs: Long?)
+        val searches = mutableListOf<Search>()
+        val analysisStarted = CompletableDeferred<Unit>()
+        var strength: EngineDifficulty? = null
+
+        override suspend fun configure(difficulty: EngineDifficulty) {
+            yield() // suspends like the real engines, so a cancelled restore would be lost
+            strength = difficulty
+        }
+
+        override suspend fun getBestMove(fen: String, thinkTimeMs: Long?): BestMoveResult {
+            searches += Search(if (" b " in fen) "reply" else "best", strength, thinkTimeMs)
+            return if (" b " in fen) BestMoveResult("e7e5", 20) else BestMoveResult("g1f3", 30)
+        }
+
+        override suspend fun evaluate(fen: String, thinkTimeMs: Long?): Int {
+            searches += Search("played", strength, thinkTimeMs)
+            analysisStarted.complete(Unit)
+            // Like the JVM engine's blocking read, a search in flight does not stop on cancellation.
+            withContext(NonCancellable) { analysisGate?.await() }
+            return -150
+        }
+
+        override fun close() {}
+    }
+
+    @Test
+    fun theMoveIsAssessedAtFullStrengthWhateverTheOpponentPlaysAt() = onRealTime {
+        val engine = StrengthEngine()
+        viewModel.setEngineDifficulty(EngineDifficulty.EASY)
+        viewModel.attachEngine(engine)
+        withTimeout(TIMEOUT_MS) { while (engine.strength != EngineDifficulty.EASY) delay(10) }
+
+        coachedFirstMove()
+
+        val budget = GameViewModel.ANALYSIS_THINK_TIME_MS
+        assertEquals(EngineDifficulty.EASY, engine.searches.first { it.kind == "reply" }.strength)
+        assertEquals(
+            listOf(
+                StrengthEngine.Search("played", EngineDifficulty.MAX, budget),
+                StrengthEngine.Search("best", EngineDifficulty.MAX, budget),
+            ),
+            engine.searches.filter { it.kind != "reply" },
+        )
+        assertEquals(EngineDifficulty.EASY, engine.strength, "the opponent's strength is put back")
+    }
+
+    @Test
+    fun movingDuringTheAnalysisDoesNotGetAFullStrengthReply() = onRealTime {
+        val gate = CompletableDeferred<Unit>()
+        val engine = StrengthEngine(gate)
+        viewModel.setEngineDifficulty(EngineDifficulty.EASY)
+        viewModel.attachEngine(engine)
+        withTimeout(TIMEOUT_MS) { while (engine.strength != EngineDifficulty.EASY) delay(10) }
+
+        val e2 = viewModel.gameState.value.positionsWhite.indexOf(Pair(6, 4))
+        viewModel.playerMove(e2, Pair(4, 4))
+        viewModel.animationEnd()
+        withTimeout(TIMEOUT_MS) {
+            while (viewModel.gameState.value.moveHistory.size < 2 || viewModel.animState.value.pieceToAnimate == null) delay(10)
+        }
+        viewModel.animationEnd()
+        withTimeout(TIMEOUT_MS) { engine.analysisStarted.await() }
+
+        val d2 = viewModel.gameState.value.positionsWhite.indexOf(Pair(6, 3))
+        viewModel.playerMove(d2, Pair(4, 3))
+        viewModel.animationEnd()
+        delay(100)
+        assertEquals(1, engine.searches.count { it.kind == "reply" }, "the reply waits for the analysis to let go")
+
+        gate.complete(Unit)
+        withTimeout(TIMEOUT_MS) { while (engine.searches.count { it.kind == "reply" } < 2) delay(10) }
+        assertEquals(EngineDifficulty.EASY, engine.searches.last { it.kind == "reply" }.strength)
     }
 
     private companion object {
