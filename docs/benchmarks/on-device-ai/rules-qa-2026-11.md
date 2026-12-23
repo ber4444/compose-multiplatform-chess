@@ -1,5 +1,8 @@
 # Rules Q&A on device — November 2026
 
+**Newer run:** [2026-12-22](rules-qa-decisions-2026-12.md) repeats the shipped Android path on a newer
+Gemini Nano and compares it with three ways of choosing the passages, the ML Kit Decisions API included.
+
 The first model run of Rules Q&A, the one on-device surface that is live for users. 37 fixtures from
 `tools/rules_qa_fixtures.json`: 30 one-per-passage questions phrased as a player would ask, 4
 confusable paraphrases, and 3 out-of-corpus questions. Scored with

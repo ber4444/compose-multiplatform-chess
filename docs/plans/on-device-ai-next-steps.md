@@ -283,6 +283,11 @@ validator-approved answers were factually wrong in every pass because the model'
 never reached the prompt (`take(2)` over the question's own BM25 hits). After the fix, 1 wrong answer
 remains (the second-queen question, which contradicts its own cited passage).
 
+**Decisions API trial (December 22, 2026):** see
+[choosing the passage with the Decisions API](../benchmarks/on-device-ai/rules-qa-decisions-2026-12.md).
+Not shipped. Dropping the refinement turn was faster (842 ms against 1598 ms) and no less accurate, so
+that turn was removed the same day.
+
 ## Score Game Summary runs
 
 Both runners record the PGN, side, difficulty, and assessed move history. They also retain the raw

@@ -1,0 +1,316 @@
+diff --git a/app/src/androidMain/kotlin/com/example/myapplication/MainActivity.kt b/app/src/androidMain/kotlin/com/example/myapplication/MainActivity.kt
+index fee7957a..b12b956b 100644
+--- a/app/src/androidMain/kotlin/com/example/myapplication/MainActivity.kt
++++ b/app/src/androidMain/kotlin/com/example/myapplication/MainActivity.kt
+@@ -65,11 +65,13 @@ class MainActivity : ComponentActivity() {
+ 
+         if (isDebug && intent.hasExtra("bench_rules_qa_iterations")) {
+             val iterations = intent.getIntExtra("bench_rules_qa_iterations", 1)
++            // Comma-separated: REFINE (shipped), QUESTION_ONLY, RANK, PICK.
++            val arms = intent.getStringExtra("bench_rules_qa_arms")?.split(",") ?: listOf("REFINE")
+             val benchContext = applicationContext
+             keepBenchInForeground()
+             lifecycleScope.launch {
+                 withContext(Dispatchers.IO) {
+-                    runAndroidRulesQaBench(benchContext, iterations)
++                    runAndroidRulesQaBench(benchContext, iterations, arms)
+                 }
+                 finish()
+             }
+diff --git a/app/src/androidMain/kotlin/com/example/myapplication/bench/AndroidRulesQaBench.kt b/app/src/androidMain/kotlin/com/example/myapplication/bench/AndroidRulesQaBench.kt
+index bbd31a6c..96be4826 100644
+--- a/app/src/androidMain/kotlin/com/example/myapplication/bench/AndroidRulesQaBench.kt
++++ b/app/src/androidMain/kotlin/com/example/myapplication/bench/AndroidRulesQaBench.kt
+@@ -2,31 +2,51 @@ package com.example.myapplication.bench
+ 
+ import android.content.Context
+ import android.os.Build
+-import com.example.ondeviceai.OnDeviceRulesQaAnswerer
+ import com.example.ondeviceai.RulesQaAnswerer
+ import com.example.ondeviceai.VendorRouteExecutor
++import com.example.ondeviceai.benchRulesQaAnswerer
+ import com.example.ondeviceai.createBundledRuleLookupTool
++import com.example.ondeviceai.prepareDecisionModelForBench
+ import com.example.ondeviceai.probeAvailableLocalVendors
++import kotlinx.serialization.json.JsonPrimitive
+ import java.io.File
+ 
+-internal suspend fun runAndroidRulesQaBench(context: Context, iterations: Int) {
++internal suspend fun runAndroidRulesQaBench(context: Context, iterations: Int, armNames: List<String> = listOf("REFINE")) {
+     require(iterations > 0)
+     val override = File(context.filesDir, "golden/rules_qa_fixtures.json")
+     val input = if (override.exists()) override.readText()
+     else context.assets.open("golden/rules_qa_fixtures.json").bufferedReader().use { it.readText() }
+     val fixtures = RulesQaFixtures.load(input)
+-    val file = File(context.filesDir, "bench/rules_qa.jsonl")
+-    file.parentFile?.mkdirs()
+-    file.writeText("")
+-
+     val vendors = probeAvailableLocalVendors()
+-    val answerer = OnDeviceRulesQaAnswerer(VendorRouteExecutor(), createBundledRuleLookupTool())
+-    repeat(iterations) {
+-        for (fixture in fixtures) {
++    val rankings = File(context.filesDir, "bench/rules_qa_rankings.jsonl")
++    rankings.parentFile?.mkdirs()
++    rankings.writeText("")
++    if (armNames.any { it == "RANK" || it == "PICK" }) {
++        val ready = prepareDecisionModelForBench { android.util.Log.i("AndroidRulesQaBench", "decision model $it") }
++        // Without the model those arms silently repeat REFINE, and the file would look like a result.
++        check(ready) { "the Decisions API is not available on this phone" }
++    }
++    // Arms alternate per question, so a phone that warms up or slows down affects them equally.
++    val arms = armNames.map { arm ->
++        val file = File(context.filesDir, "bench/rules_qa_${arm.lowercase()}.jsonl").apply { writeText("") }
++        var question = ""
++        val answerer = benchRulesQaAnswerer(VendorRouteExecutor(), createBundledRuleLookupTool(), arm) { ids, p, ms ->
++            rankings.appendText(
++                """{"arm":"$arm","question":${JsonPrimitive(question)},"ids":${ids.map { "\"$it\"" }},"p":$p,"ms":$ms}""" + "\n",
++            )
++        }
++        val run: suspend (RulesQaFixture) -> Unit = { fixture ->
++            question = fixture.question
+             val row = RulesQaFixtures.measure(fixture, vendors, Build.MODEL, Build.VERSION.RELEASE) { record ->
+-                RulesQaAnswerer { question, route -> answerer.answer(question, route, record) }
++                RulesQaAnswerer { q, route -> answerer.answer(q, route, record) }
+             }
+             file.appendText(row + "\n")
+         }
++        run
++    }
++    repeat(iterations) { pass ->
++        fixtures.forEachIndexed { i, fixture ->
++            for (k in arms.indices) arms[(k + i + pass) % arms.size](fixture)
++        }
+     }
+ }
+diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
+index bf833044..c3bdadb9 100644
+--- a/gradle/libs.versions.toml
++++ b/gradle/libs.versions.toml
+@@ -55,6 +55,7 @@ ktor = "3.6.2"
+ # retrievalTools source set (MiniLM seeding). Not on the deployed server's runtime classpath since #191.
+ onnxRuntime = "1.32.0"
+ genaiPrompt = "1.0.0-beta5"
++genaiDecision = "1.0.0-alpha1"
+ mockk = "1.14.12"
+ leakcanary = "2.14"
+ profileinstaller = "1.4.1"
+@@ -97,6 +98,7 @@ ktor-client-js = { module = "io.ktor:ktor-client-js", version.ref = "ktor" }
+ ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
+ ktor-serialization-json = { module = "io.ktor:ktor-serialization-kotlinx-json", version.ref = "ktor" }
+ onnxruntime = { module = "com.microsoft.onnxruntime:onnxruntime", version.ref = "onnxRuntime" }
++genai-decision = { module = "com.google.mlkit:genai-decision", version.ref = "genaiDecision" }
+ genai-prompt = { module = "com.google.mlkit:genai-prompt", version.ref = "genaiPrompt" }
+ mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
+ leakcanary-android = { module = "com.squareup.leakcanary:leakcanary-android", version.ref = "leakcanary" }
+diff --git a/onDeviceAi/build.gradle.kts b/onDeviceAi/build.gradle.kts
+index 3049a005..aecbaa41 100644
+--- a/onDeviceAi/build.gradle.kts
++++ b/onDeviceAi/build.gradle.kts
+@@ -138,6 +138,8 @@ kotlin {
+         androidMain.dependencies {
+             // ML Kit GenAI Prompt API (AICore): the runtime behind VendorRoute.MlKitPrompt, the only Android route.
+             implementation(libs.genai.prompt)
++            // ML Kit GenAI Decisions API (alpha): ranks the retrieved rules in Rules Q&A. Gemini Nano 4 only.
++            implementation(libs.genai.decision)
+         }
+ 
+         val androidDeviceTest by getting {
+diff --git a/onDeviceAi/src/androidMain/kotlin/com/example/ondeviceai/OnDeviceRulesQaAnswerer.kt b/onDeviceAi/src/androidMain/kotlin/com/example/ondeviceai/OnDeviceRulesQaAnswerer.kt
+index 09ae43ca..24f2e701 100644
+--- a/onDeviceAi/src/androidMain/kotlin/com/example/ondeviceai/OnDeviceRulesQaAnswerer.kt
++++ b/onDeviceAi/src/androidMain/kotlin/com/example/ondeviceai/OnDeviceRulesQaAnswerer.kt
+@@ -22,11 +22,17 @@ import com.example.ondeviceai.AiRoutePolicies
+  * It first routes a lookup query to the offline lookup. The passages are then sent in a second
+  * turn. Keeping this distinction explicit keeps offline capabilities separate from model generation.
+  */
+-class OnDeviceRulesQaAnswerer(
++class OnDeviceRulesQaAnswerer internal constructor(
+     private val executor: AiRouteExecutor,
+     private val lookupTool: RuleLookupTool,
++    private val selection: RulesPassageSelection,
++    private val picker: RulePassagePicker?,
++    private val onRanking: ((PassageRanking?, Long) -> Unit)? = null,
+ ) : RulesQaAnswerer {
+ 
++    constructor(executor: AiRouteExecutor, lookupTool: RuleLookupTool) :
++        this(executor, lookupTool, RulesPassageSelection.REFINE, picker = null)
++
+     private val logger = Logger.withTag("RulesQa")
+ 
+     override suspend fun answer(question: String, route: VendorRoute): RulesQaModelOutput =
+@@ -63,7 +69,7 @@ class OnDeviceRulesQaAnswerer(
+             val supportsToolCalling = generator.supportsTools
+             val deadline = TimeSource.Monotonic.markNow() + AiRoutePolicies.rulesQaOffline.latencyBudget.completeMs.milliseconds
+ 
+-            val refined = withTimeoutOrNull(max(0, (deadline - TimeSource.Monotonic.markNow()).inWholeMilliseconds)) {
++            suspend fun refine(): List<RulePassage> = withTimeoutOrNull(max(0, (deadline - TimeSource.Monotonic.markNow()).inWholeMilliseconds)) {
+                 if (supportsToolCalling) {
+                     var toolQuery: String? = null
+                     generator.generate(
+@@ -110,10 +116,35 @@ class OnDeviceRulesQaAnswerer(
+                 }
+             }?.let { lookupTool.lookup(it) }.orEmpty()
+ 
++            // `null` means the picker did not decide (unsupported device, error, too few passages), and
++            // the caller falls back to the refinement turn.
++            suspend fun rank(): PassageRanking? {
++                val start = TimeSource.Monotonic.markNow()
++                val ranking = try {
++                    withTimeoutOrNull(max(0, (deadline - TimeSource.Monotonic.markNow()).inWholeMilliseconds)) {
++                        picker?.rank(question, fromQuestion)
++                    }
++                } catch (ce: CancellationException) {
++                    throw ce
++                } catch (failure: Exception) {
++                    logger.w { "passage ranking failed: ${failure.message}" }
++                    null
++                }
++                onRanking?.invoke(ranking, start.elapsedNow().inWholeMilliseconds)
++                return ranking
++            }
++
+             // Question and refined hits are interleaved so the refinement turn actually reaches the
+             // prompt. Before this, `(fromQuestion + refined).take(2)` kept the question's own top two
+             // every time -- lookup() returns up to four -- and the model's query was dead weight.
+-            val passages = selectAnswerPassages(fromQuestion, refined, ANSWER_PASSAGES)
++            val passages = when (selection) {
++                RulesPassageSelection.REFINE -> null
++                RulesPassageSelection.QUESTION_ONLY -> fromQuestion.take(ANSWER_PASSAGES)
++                RulesPassageSelection.RANK -> rank()?.passages
++                RulesPassageSelection.PICK -> rank()?.let { ranking ->
++                    if (ranking.probabilities.first() >= CONFIDENT_PICK) ranking.passages.take(1) else ranking.passages
++                }
++            } ?: selectAnswerPassages(fromQuestion, refine(), ANSWER_PASSAGES)
+             if (passages.isEmpty()) return fallback(passages, "no passage was retrieved")
+ 
+             val passageText = passages.joinToString("\n") { passage ->
+@@ -250,6 +281,9 @@ class OnDeviceRulesQaAnswerer(
+          */
+         const val ANSWER_PASSAGES = 4
+ 
++        /** Set before any run, not tuned on the fixtures. */
++        const val CONFIDENT_PICK = 0.8f
++
+         const val LOOKUP_SYSTEM_PROMPT = """
+             You route chess-rules questions to an offline lookup. This is structured-output
+             prompting, so output one lookup_rule JSON object and no prose.
+@@ -275,3 +309,18 @@ internal fun selectAnswerPassages(
+         refined.getOrNull(i)?.let(::add)
+     }
+ }.distinctBy { it.id }.take(limit)
++
++/** How the passages for the answer turn are chosen. */
++internal enum class RulesPassageSelection {
++    /** A generation turn writes a second lookup query, and its hits are interleaved with the question's. */
++    REFINE,
++
++    /** The question's own BM25 hits and no model step before the answer. */
++    QUESTION_ONLY,
++
++    /** The question's hits, reordered by [RulePassagePicker]. */
++    RANK,
++
++    /** As [RANK], but a confident first choice is the only passage the answer turn sees. */
++    PICK,
++}
+diff --git a/onDeviceAi/src/androidMain/kotlin/com/example/ondeviceai/RulePassagePicker.kt b/onDeviceAi/src/androidMain/kotlin/com/example/ondeviceai/RulePassagePicker.kt
+new file mode 100644
+index 00000000..d85ea05c
+--- /dev/null
++++ b/onDeviceAi/src/androidMain/kotlin/com/example/ondeviceai/RulePassagePicker.kt
+@@ -0,0 +1,94 @@
++package com.example.ondeviceai
++
++import com.google.mlkit.genai.common.DownloadStatus
++import com.google.mlkit.genai.common.FeatureStatus
++import com.google.mlkit.genai.decision.ChoiceQuestion
++import com.google.mlkit.genai.decision.DecisionMaker
++import com.google.mlkit.genai.decision.DecisionMaking
++
++/** The retrieved passages in the order a picker prefers them, with the probability of each. */
++internal data class PassageRanking(
++    val passages: List<RulePassage>,
++    val probabilities: List<Float>,
++)
++
++/** Chooses among passages retrieval already found. Never adds one: retrieval stays the authority. */
++internal fun interface RulePassagePicker {
++    /** `null` when this device cannot decide, which sends the caller back to the refinement turn. */
++    suspend fun rank(question: String, passages: List<RulePassage>): PassageRanking?
++}
++
++/**
++ * Ranks passages with the ML Kit GenAI Decisions API (alpha): one prefill pass on Gemini Nano, no
++ * text decoding, a calibrated probability per option.
++ */
++internal class MlKitRulePassagePicker(
++    private val client: () -> DecisionMaker = { DecisionMaking.getClient() },
++) : RulePassagePicker {
++    private val decisionMaker by lazy { client() }
++
++    override suspend fun rank(question: String, passages: List<RulePassage>): PassageRanking? {
++        if (passages.size !in 2..ChoiceQuestion.MAX_OPTIONS) return null
++        val status = decisionMaker.checkStatus()
++        if (status != FeatureStatus.AVAILABLE) {
++            // 0 unavailable, 1 downloadable, 2 downloading. Unlike the prompt route, nothing here starts a download.
++            android.util.Log.i("RulePassagePicker", "Decisions API status $status; using the refinement turn")
++            return null
++        }
++        val result = decisionMaker.decide(
++            question,
++            ChoiceQuestion(
++                "rule",
++                "Which chess rule answers the player's question?",
++                passages.map { ChoiceQuestion.Option(it.id, "${it.title}: ${it.text.firstSentence()}") },
++            ),
++        )
++        val ranked = passages.map { it to (result.probabilities[it.id] ?: 0f) }.sortedByDescending { it.second }
++        return PassageRanking(ranked.map { it.first }, ranked.map { it.second })
++    }
++
++    private fun String.firstSentence(): String = substringBefore(". ").trimEnd('.') + "."
++}
++
++/** Benchmark entry: the same answerer with a named selection, reporting each ranking as it is made. */
++fun benchRulesQaAnswerer(
++    executor: AiRouteExecutor,
++    lookupTool: RuleLookupTool,
++    selection: String,
++    onRanking: (ids: List<String>, probabilities: List<Float>, elapsedMs: Long) -> Unit,
++): OnDeviceRulesQaAnswerer = OnDeviceRulesQaAnswerer(
++    executor = executor,
++    lookupTool = lookupTool,
++    selection = RulesPassageSelection.valueOf(selection),
++    picker = MlKitRulePassagePicker(),
++    onRanking = { ranking, ms -> onRanking(ranking?.passages.orEmpty().map { it.id }, ranking?.probabilities.orEmpty(), ms) },
++)
++
++/**
++ * Benchmark only: asks AICore for the decision model if this phone lacks it, waits, and warms it up.
++ * The app never calls this, so answering a rules question cannot start a download.
++ */
++suspend fun prepareDecisionModelForBench(log: (String) -> Unit): Boolean {
++    val client = DecisionMaking.getClient()
++    try {
++        var status = client.checkStatus()
++        log("status before: $status")
++        if (status == FeatureStatus.DOWNLOADABLE || status == FeatureStatus.DOWNLOADING) {
++            client.download().collect { update ->
++                when (update) {
++                    is DownloadStatus.DownloadStarted -> log("download started: ${update.bytesToDownload} bytes")
++                    is DownloadStatus.DownloadProgress -> log("downloaded: ${update.totalBytesDownloaded} bytes")
++                    is DownloadStatus.DownloadFailed -> log("download failed: ${update.e.message}")
++                    else -> log("download: $update")
++                }
++            }
++            status = client.checkStatus()
++            log("status after: $status")
++        }
++        if (status != FeatureStatus.AVAILABLE) return false
++        client.warmup()
++        return true
++    } finally {
++        client.close()
++    }
++}
