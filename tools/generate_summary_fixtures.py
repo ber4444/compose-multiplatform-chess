@@ -18,13 +18,15 @@ This plays real games and assesses them with a real engine:
     `winPercentLost`, so the bench cannot drift from the app's own definition of a blunder.
 
 Usage:
-    python3 tools/generate_summary_fixtures.py [--games N] [--out path]
+    python3 tools/generate_summary_fixtures.py [--games N] [--jobs N] [--out path]
 """
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
+from concurrent.futures import ProcessPoolExecutor
 
 try:
     import chess
@@ -101,38 +103,51 @@ def to_pgn(board: chess.Board) -> str:
     return " ".join(out)
 
 
+def build_game(index: int, max_plies: int, think: float) -> dict:
+    """Play and assess one game on its own single-threaded engine, so games can run side by side."""
+    engine = chess.engine.SimpleEngine.popen_uci(STOCKFISH)
+    try:
+        # Vary the weak side's strength so the set has a spread of game quality rather than
+        # twelve games that all fall apart the same way.
+        weak = [0, 1, 2, 3][index % 4]
+        board = play_game(engine, weak_skill=weak, strong_skill=15, max_plies=max_plies)
+        # Play leaves Skill Level at whoever moved last. The assessment must run at full strength.
+        engine.configure({"Skill Level": 20})
+        plies = assess(engine, board, think)
+    finally:
+        engine.quit()
+    return {
+        "id": f"game-{index + 1:03d}",
+        "pgn": to_pgn(board),
+        "playerSide": "WHITE",
+        "result": board.result(claim_draw=True),
+        "plies": plies,
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--games", type=int, default=12)
     parser.add_argument("--max-plies", type=int, default=50)
     parser.add_argument("--think", type=float, default=0.1)
+    # Half the cores: the searches are time-limited, so a crowded machine makes them shallower.
+    parser.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2))
     parser.add_argument("--out", default="build/bench/summary-fixtures.json")
     args = parser.parse_args()
 
-    engine = chess.engine.SimpleEngine.popen_uci(STOCKFISH)
-    games = []
-    try:
-        for i in range(args.games):
-            # Vary the weak side's strength so the set has a spread of game quality rather than
-            # twelve games that all fall apart the same way.
-            weak = [0, 1, 2, 3][i % 4]
-            board = play_game(engine, weak_skill=weak, strong_skill=15, max_plies=args.max_plies)
-            plies = assess(engine, board, args.think)
-            blunders = sum(1 for p in plies if p.get("isPlayer") and p["cpBest"] - p["cpPlayed"] > 300)
-            games.append({
-                "id": f"game-{i + 1:03d}",
-                "pgn": to_pgn(board),
-                "playerSide": "WHITE",
-                "result": board.result(claim_draw=True),
-                "plies": plies,
-            })
-            print(f"  {games[-1]['id']}: {len(plies)} plies, result {games[-1]['result']}, "
+    with ProcessPoolExecutor(max_workers=args.jobs) as pool:
+        futures = [pool.submit(build_game, i, args.max_plies, args.think) for i in range(args.games)]
+        games = []
+        for future in futures:
+            game = future.result()
+            games.append(game)
+            blunders = sum(1 for p in game["plies"] if p.get("isPlayer") and p["cpBest"] - p["cpPlayed"] > 300)
+            print(f"  {game['id']}: {len(game['plies'])} plies, result {game['result']}, "
                   f"{blunders} player blunders (>300cp)")
-    finally:
-        engine.quit()
 
     with open(args.out, "w") as handle:
-        json.dump(games, handle, indent=1)
+        # One game per line: diffable, and about half the size of an indented file.
+        handle.write("[\n" + ",\n".join(json.dumps(g, separators=(",", ":")) for g in games) + "\n]\n")
     print(f"wrote {len(games)} games to {args.out}")
     return 0
 

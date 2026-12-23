@@ -1,5 +1,7 @@
 # Game Summary on device — 2026-08-15
 
+> Both runs were repeated with the validator in place: [2026-12-22](game-summary-2026-12.md).
+
 Measured because the Move Coach verdict does not transfer: a summary is a deliberate button press
 with a spinner at game end, not an automatic panel, so a wait that disqualifies the coach may be
 fine here. What does not change is the bar for truth — **this surface has no response validator at

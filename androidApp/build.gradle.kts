@@ -140,10 +140,14 @@ baselineProfile {
 // `AndroidBenchRunner` reads its golden set from `golden/candidates.json` in assets. Stage it from
 // the eval harness's copy rather than committing a second one: a drifting duplicate means the device
 // bench and CI's `:evals:run` score different sets while both call it "the golden set". Debug only —
-// it is a 36 KB test fixture, not app content.
+// these are test fixtures, not app content. The Rules Q&A questions and the finished games that
+// `AndroidSummaryBench` reads are staged the same way, so no run needs a `run-as` push.
 val stageGoldenBenchAssets by tasks.registering(Sync::class) {
     from(rootProject.layout.projectDirectory.file("evals/golden/candidates.json"))
     from(rootProject.layout.projectDirectory.file("tools/rules_qa_fixtures.json"))
+    from(rootProject.layout.projectDirectory.file("tools/summary_fixtures.json")) {
+        rename { "summary-fixtures.json" }
+    }
     into(layout.buildDirectory.dir("generated/benchAssets/golden"))
 }
 

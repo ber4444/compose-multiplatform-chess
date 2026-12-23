@@ -170,7 +170,7 @@ internal object GameSummaryPromptBuilder {
         val lost = assessment.winPercentLost(playerSide)
         return when {
             lost > 20.0 -> "This move gave up a large advantage."
-            lost > 10.0 -> "This move gave up a significant positional or material advantage."
+            lost > 10.0 -> "This move gave up a significant advantage."
             // The two numbers can disagree, because the class comes from `cpLoss` and this comes from
             // a win-percent delta: a large centipawn swing barely moves the win estimate in a
             // position that is already decided. Saying "slightly inaccurate" there contradicted the
