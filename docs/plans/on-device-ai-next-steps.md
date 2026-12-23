@@ -132,7 +132,11 @@ measures the rule against itself.
 
 ---
 
-## Task 2 — Measure Game Summary with the validator
+## Task 2 — Measure Game Summary with the validator — **Android done, iOS open**
+
+**Android, 2026-12-22:** all three gates below pass (0 invented tags, 48/50 accepted, p95 3.7 s), but 9 of
+the 48 accepted summaries contain a false claim the validator does not check. See
+[the results](../benchmarks/on-device-ai/game-summary-2026-12.md).
 
 **Gate: Task 1 has landed, and the 50-game run repeats with the validator in place.**
 
@@ -305,10 +309,10 @@ summaries and recorded zero completed model outputs.
   hundred-case run (`mlkit-aicore-full`, `foundation-models-ios`, `deterministic-coach`). The
   baseline column is new: the scorecard had never carried the thing the models are competing with,
   which made every on-device row unreadable on its own.
-- **Summary fixtures aren't staged into Android assets** the way the coach's golden set is, so a run
-  needs a manual `run-as` push. One Gradle copy task would remove a step from the repro.
-- **`mapToIntuition`'s 10–20% branch still says "positional or material"** — the same kind of hedge
-  that was removed from the >20% branch, kept because it is at least accurate.
+- ~~**Summary fixtures aren't staged into Android assets**~~ — **done**: `tools/summary_fixtures.json` is
+  staged with the other bench fixtures.
+- ~~**`mapToIntuition`'s 10–20% branch still says "positional or material"**~~ — **done**: it says "a
+  significant advantage".
 
 ## Fences — do not undo these
 
