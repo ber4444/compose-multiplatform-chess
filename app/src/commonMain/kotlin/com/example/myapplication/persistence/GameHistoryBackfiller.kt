@@ -1,9 +1,10 @@
 package com.example.myapplication.persistence
 
 import co.touchlab.kermit.Logger
-import com.example.myapplication.ChessEngine
+import com.example.myapplication.BestMoveResult
 import com.example.myapplication.FenConverter
 import com.example.myapplication.GameUiState
+import com.example.myapplication.GameViewModel
 import com.example.myapplication.MotifDetector
 import com.example.myapplication.MoveAssessor
 import com.example.myapplication.SanConverter
@@ -19,7 +20,8 @@ import com.example.myapplication.MoveRecord
 
 /**
  * Iterates over stored historical games in [GameHistoryRepository] and annotates the player's
- * unassessed moves in the background using the attached [ChessEngine].
+ * unassessed moves in the background, on the engine attached to [viewModel]. That engine also plays the
+ * live opponent, so every search goes through [GameViewModel.tryBackgroundSearch], never straight to it.
  *
  * Which plies are the player's follows [SavedGame.playerSide], the same rule
  * `GameViewModel.runIdleAnalysis` applies live: even-index plies are White's, and the player is
@@ -28,7 +30,7 @@ import com.example.myapplication.MoveRecord
  */
 class GameHistoryBackfiller(
     private val repository: GameHistoryRepository,
-    private val engine: ChessEngine
+    private val viewModel: GameViewModel,
 ) {
     private val logger = Logger.withTag("GameHistoryBackfiller")
     private val scope = CoroutineScope(Dispatchers.Default)
@@ -69,15 +71,19 @@ class GameHistoryBackfiller(
                 val record = game.moveRecords[unassessedIndex]
                 val moverIsWhite = unassessedIndex % 2 == 0
 
-                // If the engine didn't provide cpAfter during gameplay, evaluate fenAfter instead.
-                // engine.evaluate() already normalizes to White's perspective (UciEvaluation
-                // .toWhitePerspective, applied by every transport) — it does not need negating here.
-                // This used to negate unconditionally, which silently inverted every backfilled
-                // assessment that hit this fallback (any game played without a live-attached engine,
-                // e.g. the CPU fallback) into its opposite: a blunder recorded as excellent and vice
-                // versa.
-                val cpPlayed = record.cpAfter ?: engine.evaluate(record.fenAfter)
-                if (cpPlayed == null) return
+                // Graded like the live analysis: full strength, fixed budget. `cpAfter` may come from
+                // Stockfish's search for its reply, at the opponent's strength, so it is only the
+                // fallback. Each search borrows the engine separately, so the opponent never waits
+                // for more than one. A refusal means the game needs the engine: retry next poll.
+                //
+                // evaluate() already normalizes to White's perspective (UciEvaluation
+                // .toWhitePerspective, applied by every transport), so it must not be negated here.
+                var evaluatedCp: Int? = null
+                if (!viewModel.tryBackgroundSearch { engine, thinkTimeMs ->
+                        evaluatedCp = engine.evaluate(record.fenAfter, thinkTimeMs)
+                    }
+                ) return
+                val cpPlayed = evaluatedCp ?: record.cpAfter ?: return
 
                 val fenBefore = if (unassessedIndex == 0) {
                     FenConverter.gameStateToFen(GameUiState())
@@ -90,8 +96,18 @@ class GameHistoryBackfiller(
                 // first question and discards the second — so a backfilled game could never offer a
                 // "X was stronger" line, and the difference was invisible because the assessment
                 // otherwise looked complete.
-                val bestMoveResult = engine.getBestMove(fenBefore)
-                val cpBest = bestMoveResult?.evaluationCp ?: engine.evaluate(fenBefore) ?: return
+                var bestMoveResult: BestMoveResult? = null
+                if (!viewModel.tryBackgroundSearch { engine, thinkTimeMs ->
+                        bestMoveResult = engine.getBestMove(fenBefore, thinkTimeMs)
+                    }
+                ) return
+                var bestCp = bestMoveResult?.evaluationCp
+                if (bestCp == null && !viewModel.tryBackgroundSearch { engine, thinkTimeMs ->
+                        bestCp = engine.evaluate(fenBefore, thinkTimeMs)
+                    }
+                ) return
+                val cpBest = bestCp ?: return
+                val bestMoveUci = bestMoveResult?.uci
 
                 val moveAppFormat = UciMoveConverter.uciMoveToAppMove(record.uci, emptyList())
                 val detected = if (moveAppFormat != null) {
@@ -116,14 +132,14 @@ class GameHistoryBackfiller(
                     cpBest = cpBest,
                     motifs = detected.motifs,
                     motifDetails = detected.details,
-                    bestMoveUci = bestMoveResult?.uci,
-                    bestMoveSan = bestMoveResult?.uci
+                    bestMoveUci = bestMoveUci,
+                    bestMoveSan = bestMoveUci
                         ?.takeIf { it != record.uci }
                         ?.let { SanConverter.sanForUci(FenConverter.fenToGameState(fenBefore), it) },
                 )
 
                 val updatedRecords = game.moveRecords.toMutableList()
-                updatedRecords[unassessedIndex] = record.copy(assessment = assessment)
+                updatedRecords[unassessedIndex] = record.copy(cpAfter = cpPlayed, assessment = assessment)
                 
                 val updatedGame = game.copy(moveRecords = updatedRecords)
                 repository.update(updatedGame)

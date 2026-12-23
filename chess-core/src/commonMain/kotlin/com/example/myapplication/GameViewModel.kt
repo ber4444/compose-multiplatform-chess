@@ -55,8 +55,70 @@ class GameViewModel(
      * this, so without the lock a hint (which raises the engine to HARD) overlapping the idle
      * analysis makes `evaluatePositionCp` return a full-strength evaluation that is then compared
      * against a weak-engine move — producing the wrong quality bracket on the coached move.
+     *
+     * The opponent's own searches (its move and its draw decisions) take it too: a hint, the idle
+     * analysis and [tryBackgroundSearch] all raise the engine, and a player who moves while one is
+     * running would otherwise get a full-strength reply.
      */
     private val engineStrengthMutex = Mutex()
+
+    /**
+     * Runs [block] with the engine at [strength], then puts the opponent's setting back.
+     *
+     * NonCancellable is load-bearing. Hints and analyses are cancelled routinely (a second tap, the
+     * player's next move), and `ChessEngine.configure` is a *suspend* function: in a cancelled
+     * coroutine it throws CancellationException at its first suspension point, so the restore would
+     * never reach Stockfish. A player on Easy would then silently face that strength for the rest of
+     * the game, with no error and nothing in the UI to explain it.
+     */
+    private suspend fun <T> withEngineStrength(
+        engine: ChessEngine,
+        strength: EngineDifficulty,
+        block: suspend () -> T,
+    ): T = engineStrengthMutex.withLock { atStrengthLocked(engine, strength, block) }
+
+    /** [withEngineStrength] for a caller that already holds [engineStrengthMutex]. */
+    private suspend fun <T> atStrengthLocked(
+        engine: ChessEngine,
+        strength: EngineDifficulty,
+        block: suspend () -> T,
+    ): T = try {
+        engine.configure(strength)
+        block()
+    } finally {
+        withContext(NonCancellable) { engine.configure(engineDifficulty) }
+    }
+
+    /**
+     * Lends the attached engine to background work (grading saved games) for **one** search, at the
+     * strength and with the per-search budget the live analysis uses, then puts the opponent's
+     * setting back. Returns false without calling [search] when there is no engine or the game needs
+     * it: a search is running or waiting, the opponent is to move, or a move is still animating.
+     * Try again later.
+     *
+     * It never queues for the engine, and callers should run one search per call. The player can
+     * still move while that search runs, and the opponent then waits for it to finish. A single
+     * 500 ms search fits inside the move's own animation; two in a row would not.
+     */
+    suspend fun tryBackgroundSearch(
+        search: suspend (engine: ChessEngine, thinkTimeMs: Long) -> Unit,
+    ): Boolean {
+        if (!engineStrengthMutex.tryLock()) return false
+        try {
+            val engine = chessEngine ?: return false
+            if (gameNeedsEngine()) return false
+            atStrengthLocked(engine, EngineDifficulty.MAX) { search(engine, ANALYSIS_THINK_TIME_MS) }
+            return true
+        } finally {
+            engineStrengthMutex.unlock()
+        }
+    }
+
+    private fun gameNeedsEngine(): Boolean {
+        val state = _gameState.value
+        return state.winState == WinState.NONE &&
+            (state.turn != playerSide || _animState.value.pieceToAnimate != null)
+    }
 
     /**
      * Computes a full-strength Stockfish move hint for the player's turn (B5).
@@ -82,24 +144,13 @@ class GameViewModel(
         val enemyPositions = if (current.turn == Set.WHITE) current.positionsBlack else current.positionsWhite
         val enemyPieces = if (current.turn == Set.WHITE) current.piecesBlack else current.piecesWhite
 
-        engineStrengthMutex.withLock {
-            try {
-                engine.configure(EngineDifficulty.HARD)
-                val move = pickMoveStockfish(engine, current, enemyPositions, enemyPieces, allyPositions, allyPieces)
-                if (move.position != INVALID_POSITION && move.pieceIndex != -1) {
-                    val from = allyPositions[move.pieceIndex]
-                    _hintSquares.value = listOf(from, move.position)
-                } else {
-                    _hintSquares.value = emptyList()
-                }
-            } finally {
-                // NonCancellable is load-bearing. `requestHint()` cancels the previous hintJob on
-                // every tap, and `ChessEngine.configure` is a *suspend* function: in a cancelled
-                // coroutine it throws CancellationException at its first suspension point, so the
-                // restore never reaches Stockfish. The engine would then stay at Skill Level 20 for
-                // the rest of the game — a player on Easy silently plays a full-strength opponent,
-                // with no error and nothing in the UI to explain it.
-                withContext(NonCancellable) { engine.configure(engineDifficulty) }
+        withEngineStrength(engine, EngineDifficulty.HARD) {
+            val move = pickMoveStockfish(engine, current, enemyPositions, enemyPieces, allyPositions, allyPieces)
+            if (move.position != INVALID_POSITION && move.pieceIndex != -1) {
+                val from = allyPositions[move.pieceIndex]
+                _hintSquares.value = listOf(from, move.position)
+            } else {
+                _hintSquares.value = emptyList()
             }
         }
     }
@@ -154,6 +205,12 @@ class GameViewModel(
 
     companion object {
         private val logger = Logger.withTag("GameViewModel")
+
+        /**
+         * Budget for each analysis search, live or of a saved game, whatever the opponent's difficulty.
+         * On a Pixel 7a that is about 230,000 nodes, single-threaded.
+         */
+        internal const val ANALYSIS_THINK_TIME_MS = 500L
     }
 
     /**
@@ -191,7 +248,8 @@ class GameViewModel(
 
     private fun applyDifficulty() {
         val engine = chessEngine ?: return
-        scope.launch { engine.configure(engineDifficulty) }
+        // Under the lock, so changing the setting mid-analysis can't weaken the analysis.
+        scope.launch { engineStrengthMutex.withLock { engine.configure(engineDifficulty) } }
     }
 
     val engineSide: Set get() = if (playerSide == Set.WHITE) Set.BLACK else Set.WHITE
@@ -356,14 +414,16 @@ class GameViewModel(
         moveCPU { enemyPositions, enemyPieces, allyPositions, allyPieces ->
             val state = _gameState.value
             chooser?.let { pickMoveFromChooser(it, state, enemyPositions, enemyPieces, allyPositions, allyPieces) }
-                ?: pickMoveStockfish(
-                    chessEngine,
-                    state,
-                    enemyPositions,
-                    enemyPieces,
-                    allyPositions,
-                    allyPieces
-                )
+                ?: engineStrengthMutex.withLock {
+                    pickMoveStockfish(
+                        chessEngine,
+                        state,
+                        enemyPositions,
+                        enemyPieces,
+                        allyPositions,
+                        allyPieces
+                    )
+                }
         }
     }
 
@@ -395,7 +455,7 @@ class GameViewModel(
             lastDrawOfferFullmove = _gameState.value.fullmoveNumber
         )
         val offeredState = _gameState.value
-        val eval = evaluatePositionCp(chessEngine, offeredState)
+        val eval = engineStrengthMutex.withLock { evaluatePositionCp(chessEngine, offeredState) }
         // Flip the eval logic depending on the engine's side
         val shouldEngineAccept = if (engineSide == Set.BLACK) shouldBlackAcceptDraw(eval, offeredState) else shouldWhiteAcceptDraw(eval, offeredState)
         if (shouldEngineAccept) {
@@ -423,7 +483,7 @@ class GameViewModel(
         if (state.turn != engineSide) return false
         val preconditions = if (engineSide == Set.BLACK) blackDrawOfferPreconditions(state) else whiteDrawOfferPreconditions(state)
         if (!preconditions) return false
-        val eval = evaluatePositionCp(chessEngine, state)
+        val eval = engineStrengthMutex.withLock { evaluatePositionCp(chessEngine, state) }
         val shouldOffer = if (engineSide == Set.BLACK) shouldBlackOfferDraw(eval) else shouldWhiteOfferDraw(eval)
         if (shouldOffer) {
             _gameState.value = state.copy(
@@ -641,32 +701,32 @@ class GameViewModel(
             history[targetIndex - 1].fenAfter
         }
 
-        // Harvested for free when Stockfish chose the reply; otherwise one evaluation here, during
-        // the player's idle time, rather than a second search on the opponent's turn that would
-        // delay Maia's move. evaluate() is White-perspective, like the harvested score, so the two
-        // are interchangeable (GameHistoryBackfiller makes the same substitution). No material
-        // fallback on purpose: cpBest comes from Stockfish, and grading a Stockfish score against a
-        // piece count would mislabel the move. A null evaluation leaves it unassessed, as before.
-        val cpPlayed = playerRecord.cpAfter ?: engineStrengthMutex.withLock {
-            engine.evaluate(playerRecord.fenAfter, engineDifficulty.thinkTimeMs)
-        } ?: return
-
-        // Expensive call behind Mutex
-        // Bound cpBest by movetime, not depth, as requested in RAG-1 B1a.4
-        val stateBefore = FenConverter.fenToGameState(fenBefore)
-        // Held across the evaluation so a concurrent hint can't leave the engine at HARD underneath
-        // it — see engineStrengthMutex.
-        // One search does both jobs: the score it reports *is* the eval of the best move, and its
-        // UCI is what the coach needs to name the alternative. Both are already normalized to
-        // White's perspective by every transport, matching what evaluate() returns.
-        val bestMoveResult = engineStrengthMutex.withLock {
-            engine.getBestMove(fenBefore, engineDifficulty.thinkTimeMs)
+        // At full strength with a fixed budget, never the opponent's setting. Skill Level exists to
+        // make Stockfish choose weaker moves, so on Easy the coach's "X was stronger" named a move
+        // that wasn't in 9 of 53 cases on the golden set (2 of 72 this way). `cpAfter`, harvested
+        // from Stockfish's search for its own reply, ran at the opponent's strength too, so it is
+        // only the fallback here.
+        //
+        // Bounded by movetime, not depth, as requested in RAG-1 B1a.4.
+        val (evaluatedCp, bestMoveResult) = withEngineStrength(engine, EngineDifficulty.MAX) {
+            // evaluate() is White-perspective, like the harvested score, so the two are
+            // interchangeable (GameHistoryBackfiller makes the same substitution).
+            val played = engine.evaluate(playerRecord.fenAfter, ANALYSIS_THINK_TIME_MS)
+            // One search does both jobs: the score it reports *is* the eval of the best move, and
+            // its UCI is what the coach needs to name the alternative. Both are already normalized
+            // to White's perspective by every transport, matching what evaluate() returns.
+            played to engine.getBestMove(fenBefore, ANALYSIS_THINK_TIME_MS)
         }
+        // No material fallback on purpose: cpBest comes from Stockfish, and grading a Stockfish
+        // score against a piece count would mislabel the move. A null leaves it unassessed.
+        val cpPlayed = evaluatedCp ?: playerRecord.cpAfter ?: return
+
         // A null result, or a search that reported no score, must not cost the move its assessment
         // — evaluatePositionCp still answers, degrading to material balance with no engine. Losing
         // the assessment loses the coach line for that ply, which is the whole feature.
-        val cpBest = bestMoveResult?.evaluationCp ?: engineStrengthMutex.withLock {
-            evaluatePositionCp(engine, stateBefore, engineDifficulty.thinkTimeMs)
+        val stateBefore = FenConverter.fenToGameState(fenBefore)
+        val cpBest = bestMoveResult?.evaluationCp ?: withEngineStrength(engine, EngineDifficulty.MAX) {
+            evaluatePositionCp(engine, stateBefore, ANALYSIS_THINK_TIME_MS)
         }
 
         // Motif detection (fast)
