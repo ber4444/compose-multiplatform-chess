@@ -4,23 +4,18 @@ import co.touchlab.kermit.Logger
 import com.example.ondeviceai.AiAvailability
 import com.example.ondeviceai.RulePassage
 import com.example.ondeviceai.RulesQaGrounding
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.math.max
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.TimeSource
 
 import com.example.ondeviceai.AiRoutePolicies
 
 /**
- * Android rules Q&A uses either native tool calling or structured-output prompting, depending on
- * whether the underlying OnDeviceTextGenerator natively supports it.
+ * Android rules Q&A: BM25 finds the passages for the user's question, and one model turn phrases a cited
+ * answer from them. The model never chooses what is looked up.
  *
- * It first routes a lookup query to the offline lookup. The passages are then sent in a second
- * turn. Keeping this distinction explicit keeps offline capabilities separate from model generation.
+ * A turn before it used to ask the model for a second query. It took about half of the total time and
+ * did not improve the answers (`docs/benchmarks/on-device-ai/rules-qa-decisions-2026-12.md`).
  */
 class OnDeviceRulesQaAnswerer(
     private val executor: AiRouteExecutor,
@@ -50,76 +45,18 @@ class OnDeviceRulesQaAnswerer(
         // was never even searched. The question is itself a good BM25 query -- "Game is a draw when
         // only kings remain?" scores `draw-dead-position` first by a wide margin -- so the model was
         // a single point of failure in front of a step that already worked without it.
-        val fromQuestion = lookupTool.lookup(question)
+        val passages = lookupTool.lookup(question).take(ANSWER_PASSAGES)
+        if (passages.isEmpty()) return fallback(passages, "no passage was retrieved")
 
-        val generator = executor.execute(route) ?: return fallback(fromQuestion, "no local model")
+        val generator = executor.execute(route) ?: return fallback(passages, "no local model")
         return try {
             val status = generator.status()
-            if (status !is AiAvailability.Available) return fallback(fromQuestion, "model availability: $status")
-
-            // The structured-output turn is now a *refinement*: its query can surface passages the
-            // raw question misses, and if it produces nothing usable we simply keep what retrieval
-            // already found. Question hits stay first because they are the ones we can vouch for.
-            val supportsToolCalling = generator.supportsTools
-            val deadline = TimeSource.Monotonic.markNow() + AiRoutePolicies.rulesQaOffline.latencyBudget.completeMs.milliseconds
-
-            val refined = withTimeoutOrNull(max(0, (deadline - TimeSource.Monotonic.markNow()).inWholeMilliseconds)) {
-                if (supportsToolCalling) {
-                    var toolQuery: String? = null
-                    generator.generate(
-                        AiGenerationRequest(
-                            systemPrompt = "You route chess-rules questions to an offline lookup.",
-                            userPrompt = "Decide what rule to retrieve for this question: $question",
-                            maxOutputTokens = 80,
-                            temperature = 0.0,
-                            tools = listOf(
-                                AiToolSpec(
-                                    name = "lookup_rule",
-                                    description = "Search the offline rules corpus",
-                                    parameters = mapOf(
-                                        "query" to AiToolParameter(
-                                            type = "string",
-                                            description = "short search query",
-                                        )
-                                    ),
-                                )
-                            )
-                        )
-                    ).collect { output ->
-                        if (output is AiTokenOrFinal.ToolCall && output.name == "lookup_rule") {
-                            toolQuery = output.arguments["query"]
-                        }
-                    }
-                    toolQuery
-                } else {
-                    parseLookupQuery(
-                        generator.runTurn(
-                            AiGenerationRequest(
-                                systemPrompt = LOOKUP_SYSTEM_PROMPT,
-                                userPrompt = """
-                                    Structured-output request. Decide what rule to retrieve for this question:
-                                    $question
-
-                                    Return only {"tool":"lookup_rule","query":"short search query"}.
-                                """.trimIndent(),
-                                maxOutputTokens = 80,
-                                temperature = 0.0,
-                            ),
-                        ),
-                    )
-                }
-            }?.let { lookupTool.lookup(it) }.orEmpty()
-
-            // Question and refined hits are interleaved so the refinement turn actually reaches the
-            // prompt. Before this, `(fromQuestion + refined).take(2)` kept the question's own top two
-            // every time -- lookup() returns up to four -- and the model's query was dead weight.
-            val passages = selectAnswerPassages(fromQuestion, refined, ANSWER_PASSAGES)
-            if (passages.isEmpty()) return fallback(passages, "no passage was retrieved")
+            if (status !is AiAvailability.Available) return fallback(passages, "model availability: $status")
 
             val passageText = passages.joinToString("\n") { passage ->
                 "[${passage.id}] ${passage.title}: ${passage.text}"
             }
-            val answer = withTimeoutOrNull(max(0, (deadline - TimeSource.Monotonic.markNow()).inWholeMilliseconds)) {
+            val answer = withTimeoutOrNull(AiRoutePolicies.rulesQaOffline.latencyBudget.completeMs.milliseconds) {
                 generator.runTurn(
                     AiGenerationRequest(
                         systemPrompt = ANSWER_SYSTEM_PROMPT,
@@ -167,7 +104,7 @@ class OnDeviceRulesQaAnswerer(
             throw ce
         } catch (failure: Throwable) {
             // A native generation failure must not discard a retrieval that already succeeded.
-            fallback(fromQuestion, "generation error: ${failure.message}")
+            fallback(passages, "generation error: ${failure.message}")
         } finally {
             try {
                 generator.release()
@@ -188,37 +125,12 @@ class OnDeviceRulesQaAnswerer(
                     sawToken = true
                     text.append(output.text)
                 }
-                // See DefaultAiCoachOrchestrator. This one is doubly worth getting right: the tool
-                // turn parses a `{"tool":…,"query":…}` envelope out of this string, and a doubled
-                // JSON object is not valid JSON — the lookup refinement would fail to parse for a
-                // reason that has nothing to do with the model's formatting.
+                // `Final` repeats the streamed text; see DefaultAiCoachOrchestrator.
                 is AiTokenOrFinal.Final -> if (!sawToken) text.append(output.text)
                 is AiTokenOrFinal.ToolCall -> {}
             }
         }
         return text.toString().trim()
-    }
-
-    private fun parseLookupQuery(output: String): String? {
-        return Regex("""\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}""").findAll(output)
-            .mapNotNull { 
-                try { 
-                    Json.parseToJsonElement(it.value).jsonObject 
-                } catch (_: Throwable) { 
-                    logger.d { "parseLookupQuery candidate failed to parse: ${it.value}" }
-                    null 
-                } 
-            }
-            .firstOrNull { it["tool"]?.jsonPrimitive?.content == "lookup_rule" }
-            ?.let { obj -> 
-                val query = obj["query"] ?: obj["arguments"]?.jsonObject?.get("query")
-                if (query == null) {
-                    logger.d { "lookup_rule envelope missing query: $obj" }
-                }
-                query
-            }
-            ?.jsonPrimitive?.content
-            ?.takeIf { it.isNotEmpty() && it.length <= 160 }
     }
 
     private fun ungrounded(text: String) = RulesQaModelOutput(
@@ -250,10 +162,6 @@ class OnDeviceRulesQaAnswerer(
          */
         const val ANSWER_PASSAGES = 4
 
-        const val LOOKUP_SYSTEM_PROMPT = """
-            You route chess-rules questions to an offline lookup. This is structured-output
-            prompting, so output one lookup_rule JSON object and no prose.
-        """
         const val ANSWER_SYSTEM_PROMPT = """
             You answer chess-rules questions only from retrieved offline passages. Answer the
             question in your own words -- never reproduce the passages as a list. Be concise,
@@ -261,17 +169,3 @@ class OnDeviceRulesQaAnswerer(
         """
     }
 }
-
-/**
- * The passages the answer turn sees: question and refined hits interleaved, then deduplicated.
- */
-internal fun selectAnswerPassages(
-    fromQuestion: List<RulePassage>,
-    refined: List<RulePassage>,
-    limit: Int,
-): List<RulePassage> = buildList {
-    for (i in 0 until max(fromQuestion.size, refined.size)) {
-        fromQuestion.getOrNull(i)?.let(::add)
-        refined.getOrNull(i)?.let(::add)
-    }
-}.distinctBy { it.id }.take(limit)
