@@ -3,6 +3,7 @@ package com.example.evals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.nio.file.Path
 
 /**
  * The scorecard table is assembled by hand from three renderers: available rows, unavailable rows,
@@ -91,6 +92,18 @@ class ScorecardWriterTest {
         EvalLayer.entries.forEach { layer ->
             assertTrue("**${layer.code}: ${layer.title}**" in rendered, "missing ${layer.code} from overview")
         }
+    }
+
+    @Test
+    fun blindReviewsListFailuresToo() {
+        val history = AuditHarness.readHistory(Path.of("audits/history.jsonl"))
+        val section = ScorecardWriter.render(10, 10, stats, history)
+            .substringAfter("## Blind reviews").substringBefore("## Route scorecard")
+
+        val rows = section.lines().filter { it.startsWith("| 20") }
+        assertEquals(history.size, rows.size)
+        assertTrue(rows.any { it.endsWith("| FAIL |") } && rows.any { it.endsWith("| PASS |") })
+        assertTrue("## Blind reviews" !in rendered, "no history, no section")
     }
 
     private fun row(route: String): List<String> =

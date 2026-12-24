@@ -457,6 +457,9 @@ object AuditHarness {
             verdict = report.verdict,
         )
 
+    fun readHistory(path: Path): List<AuditHistoryRecord> =
+        Files.readAllLines(path).filter { it.isNotBlank() }.map { json.decodeFromString<AuditHistoryRecord>(it) }
+
     fun appendHistory(record: AuditHistoryRecord, path: Path) {
         path.parent?.let { Files.createDirectories(it) }
         Files.writeString(

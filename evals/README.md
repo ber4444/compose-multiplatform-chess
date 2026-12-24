@@ -1,15 +1,34 @@
 # AI coach evals
 
-`:evals` scores every available text generator against a golden set, with rules, not a judge model.
+The AI coach explains chess moves with a small model running on the phone. These evals decide whether
+its text is good enough to show. Rules in code check every answer, and a model ships only after a
+blind review prefers it to the text the app writes without AI.
+
+**What they have caught:**
+
+- **A model that failed review.** Apple's on-device model was preferred on most decided pairs but
+  made 8 false claims in 100 answers, so it failed. It passed after a prompt and validator fix, with
+  0 in 100. Failed reviews stay in the [scorecard](scorecard.md#blind-reviews).
+- **A golden set that was too narrow.** All 100 original positions are one opening family, so a
+  retriever stuck on one answer passed. A second set of 100 openings across all five families now
+  catches it.
+
+**What they don't show:** the blind reviewer is another AI model, not a person, and the reviews cover
+only answers that passed the validator, mostly about good moves. The validator rejects roughly half
+of the phone models' answers, and the player then sees the non-AI text.
+
 [evaluation-layers.md](../docs/evaluation-layers.md) places it among the project's other checks, and
 [`scorecard.md`](scorecard.md) is its latest output.
 
 - **Golden set.** [`golden/candidates.json`](golden/candidates.json) holds 100 distinct opening
   positions generated from the checked-in Lichess opening lines. Each case has a `fen`, a
-  `bestMoveUci` and `tags`, and opening cases add an `eco` and `expectedConcepts`. The labels are
-  still candidates until they are reviewed
-  ([#234](https://github.com/ber4444/compose-multiplatform-chess/issues/234)); see
-  [golden/README.md](golden/README.md).
+  `bestMoveUci` and `tags`, and opening cases add an `eco` and `expectedConcepts`. The
+  [label review](golden/label-review-2026-12.md) found that `bestMoveUci` is the book move, not the
+  engine's best, and that the concept labels are too generic to measure quality
+  ([#234](https://github.com/ber4444/compose-multiplatform-chess/issues/234)).
+- **Openings by family.** [`golden/openings-by-family.json`](golden/openings-by-family.json) holds
+  100 more openings, 20 from each ECO volume, each continued past the book. It gates opening
+  identification.
 - **Scoring.** Move cases go through the production `MoveCoachResponseValidator`. Opening cases must
   mention every expected concept. Both are held to the 300-character bound.
 - **Fluency.** `FluencyScorer` adds a Flesch-Kincaid bound and three tone rules: praise the process,

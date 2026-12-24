@@ -2,9 +2,15 @@
 
 `candidates.json` contains 100 semantically distinct positions generated from the checked-in Lichess
 opening lines. Each FEN is the position immediately before `bestMoveUci`; tests reject duplicate
-FEN/best-move/opening-line tuples. They remain candidates: the repository owner must hand-check and
-correct best-move or concept labels before treating the scorecard as article-grade evidence. The eval
-task is useful before that review, but it does not replace it.
+FEN/best-move/opening-line tuples. `bestMoveUci` is the book move, which is
+often not the engine's best. The [2026-12 label review](label-review-2026-12.md) has the numbers, and
+explains why the concept labels are still open.
+
+## Openings by family
+
+`openings-by-family.json` holds 100 openings, 20 from each ECO volume, each continued two moves past
+the book. Only the `book-retrieval-families` row reads it. The device benches still use
+`candidates.json`. [`build_openings_by_family.py`](build_openings_by_family.py) regenerates it.
 
 ## Move Coach facts
 

@@ -1,5 +1,10 @@
 package com.example.evals
 
+import com.example.coachapi.Passage
+import com.example.coachserver.OpeningQueryBuilder
+import com.example.coachserver.PassageRetriever
+import com.example.coachserver.RetrievalResult
+import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -72,4 +77,49 @@ class BookRetrievalEvalTest {
         assertEquals(100, stats.cases)
         assertEquals(0, stats.groundingViolations, stats.note)
     }
+
+    @Test
+    fun `the family set covers every ECO volume evenly`() {
+        val cases = familyCases()
+
+        assertEquals(mapOf('A' to 20, 'B' to 20, 'C' to 20, 'D' to 20, 'E' to 20), cases.groupingBy { it.eco!!.first() }.eachCount())
+        assertEquals(100, cases.map { it.eco }.distinct().size)
+    }
+
+    @Test
+    fun `the family set resolves every case after it leaves the book`() {
+        val stats = evaluateBookRetrieval(familyCases(), route = "book-retrieval-families")
+
+        assertEquals(100, stats.cases)
+        assertEquals(0, stats.groundingViolations, stats.note)
+    }
+
+    @Test
+    fun `a retriever that always answers A00 passes the candidates but fails the family set`() {
+        // Why the family set exists. All 100 candidates are A00, so this broken retriever scores
+        // 100% on them.
+        val alwaysA00 = object : PassageRetriever {
+            override fun retrieve(query: String, limit: Int, movesSan: List<String>, eco: String?) =
+                RetrievalResult(listOf(Passage("stuck", "A00 — Amar Opening", "Always the same.")), "A00")
+        }
+        val candidates = GoldenCaseLoader.load(Path.of("golden/candidates.json"))
+
+        assertEquals(0, evaluateBookRetrieval(candidates, retriever = alwaysA00).groundingViolations)
+        assertTrue(evaluateBookRetrieval(familyCases(), retriever = alwaysA00).groundingViolations >= 99)
+    }
+
+    /** Pins the counts in `golden/label-review-2026-12.md`. */
+    @Test
+    fun `the label review's concept counts match the live corpus`() {
+        val retriever = corpusRetriever()
+        val tally = ReturnedPassageTally()
+        GoldenCaseLoader.load(Path.of("golden/candidates.json")).forEach { case ->
+            val passages = retriever.retrieve(OpeningQueryBuilder.build(case.toOpeningRequest()), 4, case.movesSan, null).passages
+            tally.record(EvalScorer.scoreOpeningAgainstReturnedPassages(case, "", passages))
+        }
+        assertEquals(200, tally.expectedConcepts)
+        assertEquals(93, tally.requiredConcepts)
+    }
+
+    private fun familyCases() = GoldenCaseLoader.load(Path.of(OPENINGS_BY_FAMILY))
 }
