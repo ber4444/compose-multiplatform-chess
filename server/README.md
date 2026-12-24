@@ -92,8 +92,8 @@ model).
 ## How an answer is made
 
 - **Retrieval.** An exact longest-SAN-prefix match identifies the opening. A pre-tokenized BM25
-  index ranks further references: book passages first, one slot kept for a relevant concept
-  passage, then ECO-scoped and global matches. Once moves are on the board, every book passage
+  index ranks further references: book passages first, up to two slots kept for relevant concept
+  passages, then ECO-scoped and global matches. Once moves are on the board, every book passage
   returned is a line the game played. At most four passages come back, and a query word with no
   match doesn't pull in an unrelated reference. There is no database, embedding model or remote
   embedding API at request time.

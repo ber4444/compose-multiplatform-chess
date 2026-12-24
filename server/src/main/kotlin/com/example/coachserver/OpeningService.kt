@@ -110,7 +110,12 @@ class OpeningService(
 object OpeningQueryBuilder {
     private const val MAX_OPENING_MOVES = 12
 
-    /** ECO stays a structured key; SAN tokens can rank related passages without a model. */
-    fun build(request: OpeningExplainRequest): String =
-        request.movesSan.take(MAX_OPENING_MOVES).joinToString(" ")
+    /**
+     * ECO stays a structured key; SAN tokens can rank related passages without a model, and
+     * [OpeningThemes] names the concept notes those moves call for.
+     */
+    fun build(request: OpeningExplainRequest): String {
+        val moves = request.movesSan.take(MAX_OPENING_MOVES).filter(String::isNotBlank)
+        return (moves + OpeningThemes.terms(moves)).joinToString(" ")
+    }
 }

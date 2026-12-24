@@ -994,7 +994,7 @@ object ScorecardWriter {
         appendLine("     Hand-measured device rows live in ScorecardWriter.MANUAL_ROWS (evals/.../EvalMain.kt). -->")
         appendLine()
         appendLine("> Candidate dataset: $totalCases total cases, $openingCases opening cases. " +
-            "Their moves are book moves, not best moves, and their concept labels are generic: " +
+            "Their moves are book moves, not best moves, and their concept labels are read off the board: " +
             "see [golden/label-review-2026-12.md](golden/label-review-2026-12.md).")
         appendLine()
         appendLine(EvalLayer.renderOverviewTable())

@@ -23,6 +23,12 @@
       "g3",
       "e4",
       "fxe4"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety",
+      "pawn tension"
     ]
   },
   {
@@ -47,6 +53,11 @@
       "O-O",
       "e5",
       "c4"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -76,6 +87,12 @@
       "a6",
       "h3",
       "b5"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety",
+      "pawn tension"
     ]
   },
   {
@@ -97,6 +114,10 @@
       "Bb7",
       "d4",
       "Bg7"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center"
     ]
   },
   {
@@ -117,6 +138,11 @@
       "Nf3",
       "fxe3",
       "Nc3"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "pawn tension"
     ]
   },
   {
@@ -142,6 +168,11 @@
       "Nh6",
       "O-O",
       "a5"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -175,6 +206,11 @@
       "Nbd7",
       "Ba3",
       "Nc5"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -196,6 +232,11 @@
       "e6",
       "Bg2",
       "d5"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "pawn tension"
     ]
   },
   {
@@ -223,6 +264,11 @@
       "Ne7",
       "h3",
       "O-O"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -249,6 +295,11 @@
       "e4",
       "dxe4",
       "f3"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "pawn tension"
     ]
   },
   {
@@ -269,6 +320,10 @@
       "f4",
       "Nxc4",
       "e4"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center"
     ]
   },
   {
@@ -291,6 +346,11 @@
       "Nf3",
       "c6",
       "Be2"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "pawn tension"
     ]
   },
   {
@@ -314,6 +374,10 @@
       "Bd6",
       "e4",
       "Be5"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center"
     ]
   },
   {
@@ -344,6 +408,11 @@
       "cxd5",
       "a6",
       "a4"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -372,6 +441,11 @@
       "h3",
       "O-O",
       "Bd3"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -405,6 +479,11 @@
       "Bg4",
       "Nd2",
       "Bxe2"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -425,6 +504,10 @@
       "Nc3",
       "dxe4",
       "Nxe4"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center"
     ]
   },
   {
@@ -443,6 +526,10 @@
       "Nc3",
       "e6",
       "g3"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center"
     ]
   },
   {
@@ -468,6 +555,12 @@
       "Bd6",
       "b3",
       "Nbd7"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety",
+      "pawn tension"
     ]
   },
   {
@@ -498,6 +591,12 @@
       "Bg5",
       "h6",
       "Bf4"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety",
+      "pawn tension"
     ]
   },
   {
@@ -523,6 +622,12 @@
       "Bg7",
       "a4",
       "Nd7"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety",
+      "pawn tension"
     ]
   },
   {
@@ -547,6 +652,11 @@
       "d5",
       "e6",
       "exd6"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "pawn tension"
     ]
   },
   {
@@ -575,6 +685,12 @@
       "b4",
       "a5",
       "bxa5"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety",
+      "pawn tension"
     ]
   },
   {
@@ -604,6 +720,11 @@
       "h6",
       "Ne2",
       "Re8"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -631,6 +752,11 @@
       "Qe6",
       "Bd3",
       "Bd6"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "pawn tension"
     ]
   },
   {
@@ -658,6 +784,11 @@
       "Nge7",
       "f5",
       "h5"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "pawn tension"
     ]
   },
   {
@@ -683,6 +814,10 @@
       "Bg5",
       "h4",
       "Bh6"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center"
     ]
   },
   {
@@ -710,6 +845,10 @@
       "d6",
       "h3",
       "Bd7"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center"
     ]
   },
   {
@@ -735,6 +874,11 @@
       "e5",
       "Ne2",
       "d5"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "pawn tension"
     ]
   },
   {
@@ -761,6 +905,11 @@
       "Nd6+",
       "Ke7",
       "Bf4"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -791,6 +940,11 @@
       "bxc3",
       "Ne5",
       "Nxe5"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -815,6 +969,11 @@
       "Bb5+",
       "Bd7",
       "Bxd7+"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -840,6 +999,10 @@
       "g6",
       "Bxf6",
       "exf6"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center"
     ]
   },
   {
@@ -872,6 +1035,12 @@
       "Qxd4",
       "Qa5",
       "e5"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety",
+      "pawn tension"
     ]
   },
   {
@@ -896,6 +1065,10 @@
       "Be2",
       "Nc6",
       "Be3"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center"
     ]
   },
   {
@@ -923,6 +1096,11 @@
       "Nc6",
       "Qd3",
       "O-O"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -949,6 +1127,10 @@
       "Qd2",
       "Be7",
       "f3"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center"
     ]
   },
   {
@@ -982,6 +1164,11 @@
       "O-O",
       "Qg3",
       "Nxd4"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -1012,6 +1199,10 @@
       "g5",
       "gxf5",
       "exf5"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center"
     ]
   },
   {
@@ -1037,6 +1228,10 @@
       "e6",
       "Qd2",
       "b5"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center"
     ]
   },
   {
@@ -1062,6 +1257,12 @@
       "Nf6",
       "Re1",
       "cxd4"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety",
+      "pawn tension"
     ]
   },
   {
@@ -1087,6 +1288,11 @@
       "b6",
       "Ne2",
       "Ba6"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "pawn tension"
     ]
   },
   {
@@ -1113,6 +1319,11 @@
       "Ne5",
       "a6",
       "Bd3"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -1142,6 +1353,11 @@
       "Nc6",
       "Nxf6+",
       "Bxf6"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -1167,6 +1383,10 @@
       "d5",
       "Bxd5",
       "Bg4"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center"
     ]
   },
   {
@@ -1197,6 +1417,12 @@
       "dxc6",
       "f2+",
       "Rxf2"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety",
+      "pawn tension"
     ]
   },
   {
@@ -1226,6 +1452,10 @@
       "exf4",
       "Bb5",
       "Nd7"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center"
     ]
   },
   {
@@ -1252,6 +1482,11 @@
       "Kh1",
       "d5",
       "exd5"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -1279,6 +1514,10 @@
       "Nf6",
       "Be2",
       "Bh3"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center"
     ]
   },
   {
@@ -1316,6 +1555,11 @@
       "Nb4",
       "Qd2",
       "Nxd5"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -1341,6 +1585,11 @@
       "Ne4",
       "Bd5",
       "f5"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "pawn tension"
     ]
   },
   {
@@ -1368,6 +1617,11 @@
       "d6",
       "Nc3",
       "c6"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -1397,6 +1651,12 @@
       "d5",
       "Bxc6",
       "bxc6"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety",
+      "pawn tension"
     ]
   },
   {
@@ -1420,6 +1680,10 @@
       "c6",
       "Nc4",
       "Ng6"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center"
     ]
   },
   {
@@ -1444,6 +1708,11 @@
       "Bxf7+",
       "Kxf7",
       "Nxe5+"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -1469,6 +1738,11 @@
       "Nge7",
       "Bc2",
       "exd4"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "pawn tension"
     ]
   },
   {
@@ -1503,6 +1777,12 @@
       "Ng5",
       "Qxg5",
       "Qf3"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety",
+      "pawn tension"
     ]
   },
   {
@@ -1527,6 +1807,11 @@
       "Bxc6",
       "dxc6",
       "d3"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -1557,6 +1842,12 @@
       "Bc2",
       "d5",
       "d4"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety",
+      "pawn tension"
     ]
   },
   {
@@ -1594,6 +1885,11 @@
       "c5",
       "d5",
       "c4"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -1624,6 +1920,11 @@
       "Kh1",
       "c5",
       "Ne5"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -1653,6 +1954,12 @@
       "d5",
       "Qe2",
       "Nc6"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety",
+      "pawn tension"
     ]
   },
   {
@@ -1675,6 +1982,11 @@
       "f3",
       "Nc6",
       "e4"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "pawn tension"
     ]
   },
   {
@@ -1699,6 +2011,11 @@
       "e5",
       "Nd5",
       "a4"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "pawn tension"
     ]
   },
   {
@@ -1723,6 +2040,11 @@
       "a3",
       "Nd7",
       "Nf3"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "pawn tension"
     ]
   },
   {
@@ -1744,6 +2066,10 @@
       "Bg4",
       "Bxc4",
       "e6"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center"
     ]
   },
   {
@@ -1769,6 +2095,12 @@
       "c5",
       "O-O",
       "Be7"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety",
+      "pawn tension"
     ]
   },
   {
@@ -1801,6 +2133,11 @@
       "O-O-O",
       "c6",
       "Ng3"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -1833,6 +2170,11 @@
       "e4",
       "d4",
       "e5"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -1865,6 +2207,11 @@
       "dxe5",
       "O-O",
       "Bd2"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -1893,6 +2240,10 @@
       "Qa4",
       "Bd7",
       "cxd5"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center"
     ]
   },
   {
@@ -1927,6 +2278,12 @@
       "Bxc4",
       "e5",
       "Ne4"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety",
+      "pawn tension"
     ]
   },
   {
@@ -1954,6 +2311,11 @@
       "c6",
       "cxd5",
       "exd5"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -1986,6 +2348,11 @@
       "Bd3",
       "h6",
       "Bh4"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -2005,6 +2372,10 @@
       "d5",
       "cxd5",
       "Nxd5"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center"
     ]
   },
   {
@@ -2033,6 +2404,11 @@
       "O-O",
       "Nc6",
       "dxc5"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -2058,6 +2434,11 @@
       "c5",
       "e3",
       "h6"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "pawn tension"
     ]
   },
   {
@@ -2091,6 +2472,11 @@
       "Bxc3+",
       "Bd2",
       "Bxd2+"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -2113,6 +2499,12 @@
       "Qa4+",
       "Bd7",
       "Qb3"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety",
+      "pawn tension"
     ]
   },
   {
@@ -2141,6 +2533,11 @@
       "Ng5",
       "e6",
       "Bxe6"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -2160,6 +2557,12 @@
       "d5",
       "Nf3",
       "Bb4+"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety",
+      "pawn tension"
     ]
   },
   {
@@ -2185,6 +2588,11 @@
       "dxc4",
       "Qc2",
       "a6"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -2210,6 +2618,10 @@
       "d5",
       "Nc3",
       "Be7"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center"
     ]
   },
   {
@@ -2236,6 +2648,11 @@
       "Ng5",
       "h6",
       "Nh3"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "pawn tension"
     ]
   },
   {
@@ -2265,6 +2682,11 @@
       "Nxd5",
       "Bd2",
       "Bxc3"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -2294,6 +2716,11 @@
       "f5",
       "Nh3",
       "Qa5"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -2319,6 +2746,11 @@
       "b5",
       "e3",
       "exd5"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "pawn tension"
     ]
   },
   {
@@ -2342,6 +2774,11 @@
       "exd5",
       "Nf3",
       "O-O"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -2363,6 +2800,11 @@
       "Nc6",
       "Bd2",
       "O-O"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -2386,6 +2828,11 @@
       "Ba6",
       "a3",
       "Bxc3+"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -2408,6 +2855,12 @@
       "Nf3",
       "c5",
       "Bd2"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety",
+      "pawn tension"
     ]
   },
   {
@@ -2437,6 +2890,12 @@
       "Nbd7",
       "Qe2",
       "a6"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety",
+      "pawn tension"
     ]
   },
   {
@@ -2462,6 +2921,12 @@
       "c6",
       "e4",
       "e5"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety",
+      "pawn tension"
     ]
   },
   {
@@ -2491,6 +2956,11 @@
       "dxc5",
       "Bf4",
       "Qxd1"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -2513,6 +2983,10 @@
       "Bg5",
       "h6",
       "Bc1"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center"
     ]
   },
   {
@@ -2540,6 +3014,11 @@
       "e6",
       "dxe6",
       "Bxe6"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -2562,6 +3041,11 @@
       "f3",
       "c5",
       "dxc5"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "pawn tension"
     ]
   },
   {
@@ -2587,6 +3071,11 @@
       "e5",
       "dxe5",
       "dxe5"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -2611,6 +3100,11 @@
       "Be3",
       "Ng4",
       "Bg5"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   },
   {
@@ -2639,6 +3133,11 @@
       "Re1",
       "Re8",
       "d5"
+    ],
+    "expectedConcepts": [
+      "development",
+      "center",
+      "king safety"
     ]
   }
 ]

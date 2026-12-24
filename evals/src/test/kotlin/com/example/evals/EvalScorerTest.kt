@@ -205,4 +205,12 @@ class EvalScorerTest {
 
         assertEquals("e2e4", noSan.toMoveCoachRequest().moveDisplay)
     }
+
+    @Test
+    fun `chat grounding accepts a paraphrase and still fails drift`() {
+        val turn = ChatTurnFixture("What is the key idea?", listOf("development"))
+
+        assertTrue(EvalScorer.scoreChat(turn, "The idea is developing the minor pieces.").grounded)
+        assertFalse(EvalScorer.scoreChat(turn, "The rook endgame is drawn.").grounded)
+    }
 }

@@ -24,8 +24,8 @@ of the phone models' answers, and the player then sees the non-AI text.
   positions generated from the checked-in Lichess opening lines. Each case has a `fen`, a
   `bestMoveUci` and `tags`, and opening cases add an `eco` and `expectedConcepts`. The
   [label review](golden/label-review-2026-12.md) found that `bestMoveUci` is the book move, not the
-  engine's best, and that the concept labels are too generic to measure quality
-  ([#234](https://github.com/ber4444/compose-multiplatform-chess/issues/234)).
+  engine's best. It also replaced the original generic concept labels with ones
+  [`label_concepts.py`](golden/label_concepts.py) reads off the board.
 - **Openings by family.** [`golden/openings-by-family.json`](golden/openings-by-family.json) holds
   100 more openings, 20 from each ECO volume, each continued past the book. It gates opening
   identification.

@@ -42,9 +42,10 @@ class InMemoryPassageRepository(rows: List<IndexedPassage>) : PassageRetriever {
             }
         }
         add(bookHits)
-        // Reserve one available slot for a relevant concept. Otherwise the many same-ECO lines
-        // consume all four slots and a chat question about development never sees that reference.
-        add(ranked.filter { it.eco == null }.take(1))
+        // Reserve slots for relevant concepts. Otherwise the many same-ECO lines consume all four
+        // slots and a chat question about development never sees that reference. Two, because an
+        // opening usually shows more than one theme; the last slot stays free for a played line.
+        add(ranked.filter { it.eco == null }.take(CONCEPT_LIMIT))
         if (resolvedEco != null) add(ranked.filter { it.eco == resolvedEco })
         add(ranked)
         return RetrievalResult(collected.values.toList(), resolvedEco)
@@ -58,6 +59,10 @@ class InMemoryPassageRepository(rows: List<IndexedPassage>) : PassageRetriever {
     private fun IndexedPassage.isOnBoard(board: String): Boolean {
         val line = moves
         return line.isNullOrEmpty() || board.isEmpty() || board == line || board.startsWith("$line ")
+    }
+
+    private companion object {
+        const val CONCEPT_LIMIT = 2
     }
 }
 

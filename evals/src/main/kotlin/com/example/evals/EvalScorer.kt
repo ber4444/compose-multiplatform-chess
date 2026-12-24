@@ -164,13 +164,12 @@ object EvalScorer {
 
     /**
      * Scores one turn of a multi-turn chat. Grounding passes when the accumulated turn output still
-     * mentions at least one expected concept (so a later turn that drifts off the pinned position
+     * discusses at least one expected concept, in any [ConceptVocabulary] wording (so a later turn that drifts off the pinned position
      * fails), and length is bounded by the chat composer's cap. This is the "no grounding drift
      * across turns" check the plan calls for: every turn, even later ones, must stay anchored.
      */
     fun scoreChat(turn: ChatTurnFixture, text: String): OutputScore {
-        val lower = text.lowercase()
-        val grounded = turn.expectedConcepts.any { lower.contains(it.lowercase()) }
+        val grounded = turn.expectedConcepts.any { ConceptVocabulary.isCovered(it, text) }
         // Was computed and then dropped from the returned score, so every chat route reported
         // 0% fluency violation — "not measured", rendered identically to "clean".
         val fluency = FluencyScorer.evaluate(text, FluencyScorer.FluencySurface.CHAT)
