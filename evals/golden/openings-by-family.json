@@ -1,0 +1,2644 @@
+[
+  {
+    "id": "family-a00",
+    "fen": "r1bq1rk1/ppp2ppp/2nb1n2/3p4/4p3/PPPPPPP1/7P/RNBQKBNR w KQ - 0 8",
+    "bestMoveUci": "f3e4",
+    "tags": [
+      "opening"
+    ],
+    "eco": "A00",
+    "movesSan": [
+      "a3",
+      "e5",
+      "b3",
+      "d5",
+      "c3",
+      "Nf6",
+      "d3",
+      "Nc6",
+      "e3",
+      "Bd6",
+      "f3",
+      "O-O",
+      "g3",
+      "e4",
+      "fxe4"
+    ]
+  },
+  {
+    "id": "family-a05",
+    "fen": "rnbq1rk1/ppp2pbp/3p1np1/4p3/8/1P3NP1/PBPPPPBP/RN1Q1RK1 w - - 0 7",
+    "bestMoveUci": "c2c4",
+    "tags": [
+      "opening"
+    ],
+    "eco": "A05",
+    "movesSan": [
+      "Nf3",
+      "Nf6",
+      "g3",
+      "g6",
+      "b3",
+      "Bg7",
+      "Bb2",
+      "O-O",
+      "Bg2",
+      "d6",
+      "O-O",
+      "e5",
+      "c4"
+    ]
+  },
+  {
+    "id": "family-a10",
+    "fen": "rnbq1rk1/1p3pbp/p1pp1np1/4p3/2P1P3/2NP2PP/PP2NPB1/R1BQ1RK1 b - - 0 9",
+    "bestMoveUci": "b7b5",
+    "tags": [
+      "opening"
+    ],
+    "eco": "A10",
+    "movesSan": [
+      "c4",
+      "g6",
+      "Nc3",
+      "Bg7",
+      "g3",
+      "Nf6",
+      "Bg2",
+      "O-O",
+      "e4",
+      "d6",
+      "Nge2",
+      "e5",
+      "O-O",
+      "c6",
+      "d3",
+      "a6",
+      "h3",
+      "b5"
+    ]
+  },
+  {
+    "id": "family-a15",
+    "fen": "rn1qkb1r/pbpppp1p/1p3np1/8/2PP4/5NP1/PP2PPBP/RNBQK2R b KQkq - 0 5",
+    "bestMoveUci": "f8g7",
+    "tags": [
+      "opening"
+    ],
+    "eco": "A15",
+    "movesSan": [
+      "c4",
+      "Nf6",
+      "Nf3",
+      "g6",
+      "g3",
+      "b6",
+      "Bg2",
+      "Bb7",
+      "d4",
+      "Bg7"
+    ]
+  },
+  {
+    "id": "family-a20",
+    "fen": "rnbqkb1r/pppp1ppp/5n2/8/2P5/4pN2/PP1P2PP/RNBQKB1R w KQkq - 0 5",
+    "bestMoveUci": "b1c3",
+    "tags": [
+      "opening"
+    ],
+    "eco": "A20",
+    "movesSan": [
+      "c4",
+      "e5",
+      "e3",
+      "Nf6",
+      "f4",
+      "exf4",
+      "Nf3",
+      "fxe3",
+      "Nc3"
+    ]
+  },
+  {
+    "id": "family-a25",
+    "fen": "r1bqk2r/ppp2pbp/2np2pn/4p3/2P5/2N1P1P1/PP1PNPBP/R1BQ1RK1 b kq - 3 7",
+    "bestMoveUci": "a7a5",
+    "tags": [
+      "opening"
+    ],
+    "eco": "A25",
+    "movesSan": [
+      "c4",
+      "e5",
+      "Nc3",
+      "Nc6",
+      "g3",
+      "g6",
+      "Bg2",
+      "Bg7",
+      "e3",
+      "d6",
+      "Nge2",
+      "Nh6",
+      "O-O",
+      "a5"
+    ]
+  },
+  {
+    "id": "family-a30",
+    "fen": "r2qk2r/1b1nbppp/pp1ppn2/8/2PQ4/BPN2NP1/P3PPBP/R2R2K1 b kq - 2 11",
+    "bestMoveUci": "d7c5",
+    "tags": [
+      "opening"
+    ],
+    "eco": "A30",
+    "movesSan": [
+      "c4",
+      "e6",
+      "Nf3",
+      "c5",
+      "Nc3",
+      "Nf6",
+      "g3",
+      "b6",
+      "Bg2",
+      "Bb7",
+      "O-O",
+      "Be7",
+      "d4",
+      "cxd4",
+      "Qxd4",
+      "d6",
+      "Rd1",
+      "a6",
+      "b3",
+      "Nbd7",
+      "Ba3",
+      "Nc5"
+    ]
+  },
+  {
+    "id": "family-a35",
+    "fen": "r1bqkb1r/pp1p1ppp/2n1pn2/2p5/2P5/2N2NP1/PP1PPPBP/R1BQK2R b KQkq - 1 5",
+    "bestMoveUci": "d7d5",
+    "tags": [
+      "opening"
+    ],
+    "eco": "A35",
+    "movesSan": [
+      "c4",
+      "c5",
+      "Nf3",
+      "Nf6",
+      "Nc3",
+      "Nc6",
+      "g3",
+      "e6",
+      "Bg2",
+      "d5"
+    ]
+  },
+  {
+    "id": "family-a40",
+    "fen": "rnbqk2r/pp2npbp/3p2p1/2pP4/4P3/2N2N1P/PP3PP1/R1BQKB1R b KQkq - 0 8",
+    "bestMoveUci": "e8g8",
+    "tags": [
+      "opening"
+    ],
+    "eco": "A40",
+    "movesSan": [
+      "d4",
+      "e6",
+      "c4",
+      "c5",
+      "d5",
+      "exd5",
+      "cxd5",
+      "d6",
+      "Nc3",
+      "g6",
+      "e4",
+      "Bg7",
+      "Nf3",
+      "Ne7",
+      "h3",
+      "O-O"
+    ]
+  },
+  {
+    "id": "family-a45",
+    "fen": "rnb1kb1r/pp2pppp/2p5/q7/3Pp2B/2P5/PP1Q1PPP/R3KBNR w KQkq - 0 8",
+    "bestMoveUci": "f2f3",
+    "tags": [
+      "opening"
+    ],
+    "eco": "A45",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "Bg5",
+      "Ne4",
+      "Bh4",
+      "c6",
+      "Nd2",
+      "Qa5",
+      "c3",
+      "Nxd2",
+      "Qxd2",
+      "d5",
+      "e4",
+      "dxe4",
+      "f3"
+    ]
+  },
+  {
+    "id": "family-a50",
+    "fen": "r1bqkb1r/pppppppp/5n2/3P4/2n2P2/8/PP2P1PP/RNBQKBNR w KQkq - 0 5",
+    "bestMoveUci": "e2e4",
+    "tags": [
+      "opening"
+    ],
+    "eco": "A50",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "Nc6",
+      "d5",
+      "Ne5",
+      "f4",
+      "Nxc4",
+      "e4"
+    ]
+  },
+  {
+    "id": "family-a55",
+    "fen": "r1bqkb1r/pp1n1ppp/2pp1n2/4p3/2PPP3/2N2N2/PP3PPP/R1BQKB1R w KQkq - 0 6",
+    "bestMoveUci": "f1e2",
+    "tags": [
+      "opening"
+    ],
+    "eco": "A55",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "d6",
+      "Nc3",
+      "Nbd7",
+      "e4",
+      "e5",
+      "Nf3",
+      "c6",
+      "Be2"
+    ]
+  },
+  {
+    "id": "family-a60",
+    "fen": "rnbqk2r/pp1p1ppp/3b1n2/2pP4/4P3/2N5/PP3PPP/R1BQKBNR b KQkq - 0 6",
+    "bestMoveUci": "d6e5",
+    "tags": [
+      "opening"
+    ],
+    "eco": "A60",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "c5",
+      "d5",
+      "e6",
+      "Nc3",
+      "exd5",
+      "cxd5",
+      "Bd6",
+      "e4",
+      "Be5"
+    ]
+  },
+  {
+    "id": "family-a65",
+    "fen": "rnbq1rk1/1p3pbp/p2p1np1/2pP4/4P3/2N1BP2/PP1Q2PP/R3KBNR w KQ - 0 10",
+    "bestMoveUci": "a2a4",
+    "tags": [
+      "opening"
+    ],
+    "eco": "A65",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "g6",
+      "f3",
+      "c5",
+      "d5",
+      "d6",
+      "e4",
+      "Bg7",
+      "Nc3",
+      "e6",
+      "Be3",
+      "O-O",
+      "Qd2",
+      "exd5",
+      "cxd5",
+      "a6",
+      "a4"
+    ]
+  },
+  {
+    "id": "family-a70",
+    "fen": "rnbq1rk1/pp3pbp/3p1np1/2pP4/4P3/2N2N1P/PP3PP1/R1BQKB1R w KQ - 1 9",
+    "bestMoveUci": "f1d3",
+    "tags": [
+      "opening"
+    ],
+    "eco": "A70",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "e6",
+      "Nf3",
+      "c5",
+      "d5",
+      "exd5",
+      "cxd5",
+      "d6",
+      "Nc3",
+      "g6",
+      "e4",
+      "Bg7",
+      "h3",
+      "O-O",
+      "Bd3"
+    ]
+  },
+  {
+    "id": "family-a75",
+    "fen": "rn1q1rk1/1p3pbp/p2p1np1/2pP4/P3P1b1/2N5/1P1NBPPP/R1BQ1RK1 b - - 2 11",
+    "bestMoveUci": "g4e2",
+    "tags": [
+      "opening"
+    ],
+    "eco": "A75",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "e6",
+      "Nf3",
+      "c5",
+      "d5",
+      "exd5",
+      "cxd5",
+      "d6",
+      "Nc3",
+      "g6",
+      "e4",
+      "Bg7",
+      "Be2",
+      "O-O",
+      "O-O",
+      "a6",
+      "a4",
+      "Bg4",
+      "Nd2",
+      "Bxe2"
+    ]
+  },
+  {
+    "id": "family-a80",
+    "fen": "rnbqkbnr/ppp1p1pp/8/8/3Pp1p1/2N5/PPP2P1P/R1BQKBNR w KQkq - 0 5",
+    "bestMoveUci": "c3e4",
+    "tags": [
+      "opening"
+    ],
+    "eco": "A80",
+    "movesSan": [
+      "d4",
+      "f5",
+      "g4",
+      "fxg4",
+      "e4",
+      "d5",
+      "Nc3",
+      "dxe4",
+      "Nxe4"
+    ]
+  },
+  {
+    "id": "family-a85",
+    "fen": "rnbqkb1r/pppp2pp/4pn2/5p2/2PP4/2N5/PP2PPPP/R1BQKBNR w KQkq - 0 4",
+    "bestMoveUci": "g2g3",
+    "tags": [
+      "opening"
+    ],
+    "eco": "A85",
+    "movesSan": [
+      "d4",
+      "f5",
+      "c4",
+      "Nf6",
+      "Nc3",
+      "e6",
+      "g3"
+    ]
+  },
+  {
+    "id": "family-a90",
+    "fen": "rnbqk2r/pp4pp/2pbpn2/3p1p2/2PP4/1P3NP1/P3PPBP/RNBQ1RK1 b kq - 0 7",
+    "bestMoveUci": "b8d7",
+    "tags": [
+      "opening"
+    ],
+    "eco": "A90",
+    "movesSan": [
+      "d4",
+      "f5",
+      "c4",
+      "e6",
+      "Nf3",
+      "Nf6",
+      "g3",
+      "c6",
+      "Bg2",
+      "d5",
+      "O-O",
+      "Bd6",
+      "b3",
+      "Nbd7"
+    ]
+  },
+  {
+    "id": "family-a95",
+    "fen": "rnb1qrk1/pp2b1p1/2p1pn1p/3p1pB1/2PP4/2N2NP1/PPQ1PPBP/R4RK1 w - - 0 10",
+    "bestMoveUci": "g5f4",
+    "tags": [
+      "opening"
+    ],
+    "eco": "A95",
+    "movesSan": [
+      "d4",
+      "f5",
+      "c4",
+      "Nf6",
+      "g3",
+      "e6",
+      "Bg2",
+      "Be7",
+      "Nf3",
+      "O-O",
+      "O-O",
+      "d5",
+      "Nc3",
+      "c6",
+      "Qc2",
+      "Qe8",
+      "Bg5",
+      "h6",
+      "Bf4"
+    ]
+  },
+  {
+    "id": "family-b00",
+    "fen": "rn1qk1nr/1bp1ppbp/p2p2p1/1p6/P2PP3/2PB1N2/1P3PPP/RNBQ1RK1 b kq - 0 7",
+    "bestMoveUci": "b8d7",
+    "tags": [
+      "opening"
+    ],
+    "eco": "B00",
+    "movesSan": [
+      "e4",
+      "a6",
+      "d4",
+      "b5",
+      "Nf3",
+      "Bb7",
+      "Bd3",
+      "d6",
+      "O-O",
+      "g6",
+      "c3",
+      "Bg7",
+      "a4",
+      "Nd7"
+    ]
+  },
+  {
+    "id": "family-b05",
+    "fen": "rn1qkb1r/ppp2ppp/1n1pp3/3PP3/2P3b1/5N2/PP3PPP/RNBQKB1R w KQkq - 0 7",
+    "bestMoveUci": "e5d6",
+    "tags": [
+      "opening"
+    ],
+    "eco": "B05",
+    "movesSan": [
+      "e4",
+      "Nf6",
+      "e5",
+      "Nd5",
+      "d4",
+      "d6",
+      "Nf3",
+      "Bg4",
+      "c4",
+      "Nb6",
+      "d5",
+      "e6",
+      "exd6"
+    ]
+  },
+  {
+    "id": "family-b10",
+    "fen": "rnbq1rk1/1p2npbp/2p3p1/p2pp3/1P2P3/3P1NP1/P1PN1PBP/R1BQ1RK1 w - - 0 9",
+    "bestMoveUci": "b4a5",
+    "tags": [
+      "opening"
+    ],
+    "eco": "B10",
+    "movesSan": [
+      "e4",
+      "c6",
+      "d3",
+      "d5",
+      "Nd2",
+      "g6",
+      "Ngf3",
+      "Bg7",
+      "g3",
+      "e5",
+      "Bg2",
+      "Ne7",
+      "O-O",
+      "O-O",
+      "b4",
+      "a5",
+      "bxa5"
+    ]
+  },
+  {
+    "id": "family-b15",
+    "fen": "rnbq1rk1/pp3pp1/2pb1p1p/8/3P4/2PB4/PPQ1NPPP/R1B1K2R b KQ - 1 9",
+    "bestMoveUci": "f8e8",
+    "tags": [
+      "opening"
+    ],
+    "eco": "B15",
+    "movesSan": [
+      "e4",
+      "c6",
+      "d4",
+      "d5",
+      "Nc3",
+      "dxe4",
+      "Nxe4",
+      "Nf6",
+      "Nxf6+",
+      "exf6",
+      "c3",
+      "Bd6",
+      "Bd3",
+      "O-O",
+      "Qc2",
+      "h6",
+      "Ne2",
+      "Re8"
+    ]
+  },
+  {
+    "id": "family-b20",
+    "fen": "r1b1kbnr/pp3ppp/2n1q3/4p3/1pP5/P2B1N2/1B1P1PPP/RN1QK2R b KQkq - 2 8",
+    "bestMoveUci": "f8d6",
+    "tags": [
+      "opening"
+    ],
+    "eco": "B20",
+    "movesSan": [
+      "e4",
+      "c5",
+      "b4",
+      "cxb4",
+      "a3",
+      "d5",
+      "exd5",
+      "Qxd5",
+      "Nf3",
+      "e5",
+      "Bb2",
+      "Nc6",
+      "c4",
+      "Qe6",
+      "Bd3",
+      "Bd6"
+    ]
+  },
+  {
+    "id": "family-b25",
+    "fen": "r1bqk2r/pp2npbp/2np2p1/2p1pP2/4P3/2NP2PN/PPP3BP/R1BQK2R b KQkq - 0 8",
+    "bestMoveUci": "h7h5",
+    "tags": [
+      "opening"
+    ],
+    "eco": "B25",
+    "movesSan": [
+      "e4",
+      "c5",
+      "Nc3",
+      "Nc6",
+      "g3",
+      "g6",
+      "Bg2",
+      "Bg7",
+      "d3",
+      "d6",
+      "f4",
+      "e5",
+      "Nh3",
+      "Nge7",
+      "f5",
+      "h5"
+    ]
+  },
+  {
+    "id": "family-b30",
+    "fen": "r1bqk1nr/pp3ppp/2np4/2p1p1b1/2B1P2P/2NP4/PPPN1PP1/R1BQK2R b KQkq - 0 7",
+    "bestMoveUci": "g5h6",
+    "tags": [
+      "opening"
+    ],
+    "eco": "B30",
+    "movesSan": [
+      "e4",
+      "c5",
+      "Nf3",
+      "Nc6",
+      "Nc3",
+      "e5",
+      "Bc4",
+      "Be7",
+      "d3",
+      "d6",
+      "Nd2",
+      "Bg5",
+      "h4",
+      "Bh6"
+    ]
+  },
+  {
+    "id": "family-b35",
+    "fen": "r1bqk2r/pp2ppbp/2np1np1/8/2BNP3/2N1B2P/PPP2PP1/R2QK2R b KQkq - 0 8",
+    "bestMoveUci": "c8d7",
+    "tags": [
+      "opening"
+    ],
+    "eco": "B35",
+    "movesSan": [
+      "e4",
+      "c5",
+      "Nf3",
+      "Nc6",
+      "d4",
+      "cxd4",
+      "Nxd4",
+      "g6",
+      "Nc3",
+      "Bg7",
+      "Be3",
+      "Nf6",
+      "Bc4",
+      "d6",
+      "h3",
+      "Bd7"
+    ]
+  },
+  {
+    "id": "family-b40",
+    "fen": "rnbqk2r/pp1p1ppp/5n2/4p3/1b2P3/2NB4/PPP1NPPP/R1BQK2R b KQkq - 1 7",
+    "bestMoveUci": "d7d5",
+    "tags": [
+      "opening"
+    ],
+    "eco": "B40",
+    "movesSan": [
+      "e4",
+      "c5",
+      "Nf3",
+      "e6",
+      "d4",
+      "cxd4",
+      "Nxd4",
+      "Nf6",
+      "Nc3",
+      "Bb4",
+      "Bd3",
+      "e5",
+      "Ne2",
+      "d5"
+    ]
+  },
+  {
+    "id": "family-b45",
+    "fen": "r1bq3r/pp1pkppp/2nNpn2/8/1b2P3/2N5/PPP2PPP/R1BQKB1R w KQ - 7 8",
+    "bestMoveUci": "c1f4",
+    "tags": [
+      "opening"
+    ],
+    "eco": "B45",
+    "movesSan": [
+      "e4",
+      "c5",
+      "Nf3",
+      "e6",
+      "d4",
+      "cxd4",
+      "Nxd4",
+      "Nc6",
+      "Nc3",
+      "Nf6",
+      "Ndb5",
+      "Bb4",
+      "Nd6+",
+      "Ke7",
+      "Bf4"
+    ]
+  },
+  {
+    "id": "family-b50",
+    "fen": "r1b1kb1r/pp2pppp/3p4/q2Pn3/8/2P2N2/P3BPPP/R1BQK2R w KQkq - 1 10",
+    "bestMoveUci": "f3e5",
+    "tags": [
+      "opening"
+    ],
+    "eco": "B50",
+    "movesSan": [
+      "e4",
+      "c5",
+      "Nf3",
+      "d6",
+      "c3",
+      "Nf6",
+      "Be2",
+      "Nc6",
+      "d4",
+      "cxd4",
+      "cxd4",
+      "Nxe4",
+      "d5",
+      "Qa5+",
+      "Nc3",
+      "Nxc3",
+      "bxc3",
+      "Ne5",
+      "Nxe5"
+    ]
+  },
+  {
+    "id": "family-b55",
+    "fen": "rn1qkb1r/pp1b1ppp/3p1n2/1B2p3/3NP3/5P2/PPP3PP/RNBQK2R w KQkq - 2 7",
+    "bestMoveUci": "b5d7",
+    "tags": [
+      "opening"
+    ],
+    "eco": "B55",
+    "movesSan": [
+      "e4",
+      "c5",
+      "Nf3",
+      "d6",
+      "d4",
+      "cxd4",
+      "Nxd4",
+      "Nf6",
+      "f3",
+      "e5",
+      "Bb5+",
+      "Bd7",
+      "Bxd7+"
+    ]
+  },
+  {
+    "id": "family-b60",
+    "fen": "r1bqkb1r/pp2pp1p/2np1Bp1/8/3NP3/2N5/PPP2PPP/R2QKB1R b KQkq - 0 7",
+    "bestMoveUci": "e7f6",
+    "tags": [
+      "opening"
+    ],
+    "eco": "B60",
+    "movesSan": [
+      "e4",
+      "c5",
+      "Nf3",
+      "Nc6",
+      "d4",
+      "cxd4",
+      "Nxd4",
+      "Nf6",
+      "Nc3",
+      "d6",
+      "Bg5",
+      "g6",
+      "Bxf6",
+      "exf6"
+    ]
+  },
+  {
+    "id": "family-b65",
+    "fen": "r1b2rk1/pp2bppp/3ppn2/q5B1/3QPP2/2N5/PPP3PP/2KR1B1R w - - 1 11",
+    "bestMoveUci": "e4e5",
+    "tags": [
+      "opening"
+    ],
+    "eco": "B65",
+    "movesSan": [
+      "e4",
+      "c5",
+      "Nf3",
+      "d6",
+      "d4",
+      "cxd4",
+      "Nxd4",
+      "Nf6",
+      "Nc3",
+      "Nc6",
+      "Bg5",
+      "e6",
+      "Qd2",
+      "Be7",
+      "O-O-O",
+      "O-O",
+      "f4",
+      "Nxd4",
+      "Qxd4",
+      "Qa5",
+      "e5"
+    ]
+  },
+  {
+    "id": "family-b70",
+    "fen": "r1bqkb1r/pp2pp1p/2np1np1/8/3NP3/2N5/PPP1BPPP/R1BQK2R w KQkq - 2 7",
+    "bestMoveUci": "c1e3",
+    "tags": [
+      "opening"
+    ],
+    "eco": "B70",
+    "movesSan": [
+      "e4",
+      "c5",
+      "Nf3",
+      "d6",
+      "d4",
+      "cxd4",
+      "Nxd4",
+      "Nf6",
+      "Nc3",
+      "g6",
+      "Be2",
+      "Nc6",
+      "Be3"
+    ]
+  },
+  {
+    "id": "family-b75",
+    "fen": "r1bqk2r/pp2ppbp/2np1np1/8/3NP3/2NQBP2/PPP3PP/R3KB1R b KQkq - 2 8",
+    "bestMoveUci": "e8g8",
+    "tags": [
+      "opening"
+    ],
+    "eco": "B75",
+    "movesSan": [
+      "e4",
+      "c5",
+      "Nf3",
+      "d6",
+      "d4",
+      "cxd4",
+      "Nxd4",
+      "Nf6",
+      "Nc3",
+      "g6",
+      "Be3",
+      "Bg7",
+      "f3",
+      "Nc6",
+      "Qd3",
+      "O-O"
+    ]
+  },
+  {
+    "id": "family-b80",
+    "fen": "rnbqk2r/1p2bppp/p2ppn2/8/3NP3/2N1B3/PPPQ1PPP/R3KB1R w KQkq - 2 8",
+    "bestMoveUci": "f2f3",
+    "tags": [
+      "opening"
+    ],
+    "eco": "B80",
+    "movesSan": [
+      "e4",
+      "c5",
+      "Nf3",
+      "d6",
+      "d4",
+      "cxd4",
+      "Nxd4",
+      "Nf6",
+      "Nc3",
+      "a6",
+      "Be3",
+      "e6",
+      "Qd2",
+      "Be7",
+      "f3"
+    ]
+  },
+  {
+    "id": "family-b85",
+    "fen": "r1b2rk1/1pq1bppp/p1nppn2/8/3NPP2/2N1B1Q1/PPP1B1PP/R4RK1 b - - 3 11",
+    "bestMoveUci": "c6d4",
+    "tags": [
+      "opening"
+    ],
+    "eco": "B85",
+    "movesSan": [
+      "e4",
+      "c5",
+      "Nf3",
+      "e6",
+      "d4",
+      "cxd4",
+      "Nxd4",
+      "Nc6",
+      "Nc3",
+      "Qc7",
+      "Be2",
+      "a6",
+      "O-O",
+      "Nf6",
+      "Be3",
+      "Be7",
+      "f4",
+      "d6",
+      "Qe1",
+      "O-O",
+      "Qg3",
+      "Nxd4"
+    ]
+  },
+  {
+    "id": "family-b90",
+    "fen": "rnbqkb1r/1p3p1p/p2p1n2/4ppP1/4P3/2N1B3/PPP2P1P/R2QKB1R w KQkq - 0 10",
+    "bestMoveUci": "e4f5",
+    "tags": [
+      "opening"
+    ],
+    "eco": "B90",
+    "movesSan": [
+      "e4",
+      "c5",
+      "Nf3",
+      "d6",
+      "d4",
+      "cxd4",
+      "Nxd4",
+      "Nf6",
+      "Nc3",
+      "a6",
+      "Be3",
+      "e6",
+      "g4",
+      "e5",
+      "Nf5",
+      "g6",
+      "g5",
+      "gxf5",
+      "exf5"
+    ]
+  },
+  {
+    "id": "family-b95",
+    "fen": "rnbqkb1r/1p3ppp/p2ppn2/6B1/3NP3/2N5/PPPQ1PPP/R3KB1R b KQkq - 1 7",
+    "bestMoveUci": "b7b5",
+    "tags": [
+      "opening"
+    ],
+    "eco": "B95",
+    "movesSan": [
+      "e4",
+      "c5",
+      "Nf3",
+      "d6",
+      "d4",
+      "cxd4",
+      "Nxd4",
+      "Nf6",
+      "Nc3",
+      "a6",
+      "Bg5",
+      "e6",
+      "Qd2",
+      "b5"
+    ]
+  },
+  {
+    "id": "family-c00",
+    "fen": "rn1qkb1r/1b1p1ppp/p3pn2/1pp5/3PP3/2PB1N2/PP3PPP/RNBQR1K1 b kq - 4 7",
+    "bestMoveUci": "c5d4",
+    "tags": [
+      "opening"
+    ],
+    "eco": "C00",
+    "movesSan": [
+      "e4",
+      "e6",
+      "d4",
+      "a6",
+      "Nf3",
+      "b5",
+      "Bd3",
+      "c5",
+      "c3",
+      "Bb7",
+      "O-O",
+      "Nf6",
+      "Re1",
+      "cxd4"
+    ]
+  },
+  {
+    "id": "family-c05",
+    "fen": "rnbqkb1r/p2n1ppp/1p2p3/2ppP3/3P4/2PB4/PP1NNPPP/R1BQK2R b KQkq - 1 7",
+    "bestMoveUci": "c8a6",
+    "tags": [
+      "opening"
+    ],
+    "eco": "C05",
+    "movesSan": [
+      "e4",
+      "e6",
+      "d4",
+      "d5",
+      "Nd2",
+      "Nf6",
+      "e5",
+      "Nfd7",
+      "Bd3",
+      "c5",
+      "c3",
+      "b6",
+      "Ne2",
+      "Ba6"
+    ]
+  },
+  {
+    "id": "family-c10",
+    "fen": "r1bqkb1r/1pp2ppp/p3pn2/4N3/3P4/8/PPP2PPP/R1BQKB1R w KQkq - 0 8",
+    "bestMoveUci": "f1d3",
+    "tags": [
+      "opening"
+    ],
+    "eco": "C10",
+    "movesSan": [
+      "e4",
+      "e6",
+      "d4",
+      "d5",
+      "Nc3",
+      "dxe4",
+      "Nxe4",
+      "Nd7",
+      "Nf3",
+      "Ngf6",
+      "Nxf6+",
+      "Nxf6",
+      "Ne5",
+      "a6",
+      "Bd3"
+    ]
+  },
+  {
+    "id": "family-c15",
+    "fen": "r1bq1rk1/ppp1bppp/2n1pN2/8/3P4/P5N1/1PP1BPPP/R1BQK2R b KQ - 0 9",
+    "bestMoveUci": "e7f6",
+    "tags": [
+      "opening"
+    ],
+    "eco": "C15",
+    "movesSan": [
+      "e4",
+      "e6",
+      "d4",
+      "d5",
+      "Nc3",
+      "Bb4",
+      "Ne2",
+      "dxe4",
+      "a3",
+      "Be7",
+      "Nxe4",
+      "Nf6",
+      "N2g3",
+      "O-O",
+      "Be2",
+      "Nc6",
+      "Nxf6+",
+      "Bxf6"
+    ]
+  },
+  {
+    "id": "family-c20",
+    "fen": "r1bqkb1r/ppp4p/2n2ppn/3Bp3/4P3/3P1Q2/PPP1NPPP/RNB1K2R b KQkq - 0 7",
+    "bestMoveUci": "c8g4",
+    "tags": [
+      "opening"
+    ],
+    "eco": "C20",
+    "movesSan": [
+      "e4",
+      "e5",
+      "Qh5",
+      "Nc6",
+      "Bc4",
+      "Nh6",
+      "d3",
+      "g6",
+      "Qf3",
+      "f6",
+      "Ne2",
+      "d5",
+      "Bxd5",
+      "Bg4"
+    ]
+  },
+  {
+    "id": "family-c25",
+    "fen": "r2qkbnr/ppp2p1p/2P5/8/2BP1pb1/2N5/PPP2pPP/R1BQ1RK1 w kq - 0 10",
+    "bestMoveUci": "f1f2",
+    "tags": [
+      "opening"
+    ],
+    "eco": "C25",
+    "movesSan": [
+      "e4",
+      "e5",
+      "Nc3",
+      "Nc6",
+      "f4",
+      "exf4",
+      "Nf3",
+      "g5",
+      "d4",
+      "g4",
+      "Bc4",
+      "gxf3",
+      "O-O",
+      "d5",
+      "exd5",
+      "Bg4",
+      "dxc6",
+      "f2+",
+      "Rxf2"
+    ]
+  },
+  {
+    "id": "family-c30",
+    "fen": "r2qk2r/ppp2ppp/2np1n2/1Bb5/4Pp2/2NP1Q1P/PPP3P1/R1B1K2R b KQkq - 1 9",
+    "bestMoveUci": "f6d7",
+    "tags": [
+      "opening"
+    ],
+    "eco": "C30",
+    "movesSan": [
+      "e4",
+      "e5",
+      "Bc4",
+      "Nc6",
+      "Nc3",
+      "Nf6",
+      "d3",
+      "Bc5",
+      "f4",
+      "d6",
+      "Nf3",
+      "Bg4",
+      "h3",
+      "Bxf3",
+      "Qxf3",
+      "exf4",
+      "Bb5",
+      "Nd7"
+    ]
+  },
+  {
+    "id": "family-c35",
+    "fen": "rnbqk1nr/ppp2ppp/8/3p4/2B1P2b/5N2/PPPP3p/RNBQ1R1K w kq - 0 8",
+    "bestMoveUci": "e4d5",
+    "tags": [
+      "opening"
+    ],
+    "eco": "C35",
+    "movesSan": [
+      "e4",
+      "e5",
+      "f4",
+      "exf4",
+      "Nf3",
+      "Be7",
+      "Bc4",
+      "Bh4+",
+      "g3",
+      "fxg3",
+      "O-O",
+      "gxh2+",
+      "Kh1",
+      "d5",
+      "exd5"
+    ]
+  },
+  {
+    "id": "family-c40",
+    "fen": "rnb1kb1N/ppp3pp/5n2/3p4/4p3/8/PPPPBPqP/RNBQKR2 b Qq - 2 8",
+    "bestMoveUci": "c8h3",
+    "tags": [
+      "opening"
+    ],
+    "eco": "C40",
+    "movesSan": [
+      "e4",
+      "e5",
+      "Nf3",
+      "f5",
+      "Bc4",
+      "fxe4",
+      "Nxe5",
+      "Qg5",
+      "Nf7",
+      "Qxg2",
+      "Rf1",
+      "d5",
+      "Nxh8",
+      "Nf6",
+      "Be2",
+      "Bh3"
+    ]
+  },
+  {
+    "id": "family-c45",
+    "fen": "1rb2rk1/pp3ppp/5q2/3P4/1n6/2P5/PP1Q1PPP/RN2KB1R b KQ - 2 13",
+    "bestMoveUci": "b4d5",
+    "tags": [
+      "opening"
+    ],
+    "eco": "C45",
+    "movesSan": [
+      "e4",
+      "e5",
+      "Nf3",
+      "Nc6",
+      "d4",
+      "exd4",
+      "Nxd4",
+      "Bc5",
+      "Be3",
+      "Qf6",
+      "c3",
+      "Nge7",
+      "Qd2",
+      "d5",
+      "Nb5",
+      "Bxe3",
+      "Qxe3",
+      "O-O",
+      "Nxc7",
+      "Rb8",
+      "Nxd5",
+      "Nxd5",
+      "exd5",
+      "Nb4",
+      "Qd2",
+      "Nxd5"
+    ]
+  },
+  {
+    "id": "family-c50",
+    "fen": "r1bqk2r/ppppbppp/2n5/3BP3/3pn3/2P2N2/PP3PPP/RNBQK2R b KQkq - 2 7",
+    "bestMoveUci": "f7f5",
+    "tags": [
+      "opening"
+    ],
+    "eco": "C50",
+    "movesSan": [
+      "e4",
+      "e5",
+      "Nf3",
+      "Nc6",
+      "Bc4",
+      "Be7",
+      "d4",
+      "exd4",
+      "c3",
+      "Nf6",
+      "e5",
+      "Ne4",
+      "Bd5",
+      "f5"
+    ]
+  },
+  {
+    "id": "family-c55",
+    "fen": "r1bqk2r/ppp2ppp/3p1n2/4p1B1/2BnP3/2N5/PPP2PPP/R2Q1RK1 b kq - 1 8",
+    "bestMoveUci": "c7c6",
+    "tags": [
+      "opening"
+    ],
+    "eco": "C55",
+    "movesSan": [
+      "e4",
+      "e5",
+      "Nf3",
+      "Nc6",
+      "Bc4",
+      "Nf6",
+      "O-O",
+      "Bc5",
+      "d4",
+      "Bxd4",
+      "Nxd4",
+      "Nxd4",
+      "Bg5",
+      "d6",
+      "Nc3",
+      "c6"
+    ]
+  },
+  {
+    "id": "family-c60",
+    "fen": "r1bq1rk1/ppp1npbp/2B3p1/3p4/3NP3/2N1B3/PPPQ1PPP/R3K2R b KQ - 0 9",
+    "bestMoveUci": "b7c6",
+    "tags": [
+      "opening"
+    ],
+    "eco": "C60",
+    "movesSan": [
+      "e4",
+      "e5",
+      "Nf3",
+      "Nc6",
+      "Bb5",
+      "g6",
+      "d4",
+      "exd4",
+      "Nxd4",
+      "Bg7",
+      "Be3",
+      "Nge7",
+      "Nc3",
+      "O-O",
+      "Qd2",
+      "d5",
+      "Bxc6",
+      "bxc6"
+    ]
+  },
+  {
+    "id": "family-c65",
+    "fen": "r1bqkb1r/pp1pnppp/2p2n2/1B6/2N1P3/3P4/PPP2PPP/RNBQK2R b KQkq - 1 6",
+    "bestMoveUci": "e7g6",
+    "tags": [
+      "opening"
+    ],
+    "eco": "C65",
+    "movesSan": [
+      "e4",
+      "e5",
+      "Nf3",
+      "Nc6",
+      "Bb5",
+      "Nf6",
+      "d3",
+      "Ne7",
+      "Nxe5",
+      "c6",
+      "Nc4",
+      "Ng6"
+    ]
+  },
+  {
+    "id": "family-c70",
+    "fen": "r1bq1bnr/2pp1kpp/p7/np2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQ - 0 7",
+    "bestMoveUci": "f3e5",
+    "tags": [
+      "opening"
+    ],
+    "eco": "C70",
+    "movesSan": [
+      "e4",
+      "e5",
+      "Nf3",
+      "Nc6",
+      "Bb5",
+      "a6",
+      "Ba4",
+      "b5",
+      "Bb3",
+      "Na5",
+      "Bxf7+",
+      "Kxf7",
+      "Nxe5+"
+    ]
+  },
+  {
+    "id": "family-c75",
+    "fen": "r2qkb1r/1ppbnppp/p1np4/4p3/3PP3/2P2N2/PPB2PPP/RNBQK2R b KQkq - 2 7",
+    "bestMoveUci": "e5d4",
+    "tags": [
+      "opening"
+    ],
+    "eco": "C75",
+    "movesSan": [
+      "e4",
+      "e5",
+      "Nf3",
+      "Nc6",
+      "Bb5",
+      "a6",
+      "Ba4",
+      "d6",
+      "c3",
+      "Bd7",
+      "d4",
+      "Nge7",
+      "Bc2",
+      "exd4"
+    ]
+  },
+  {
+    "id": "family-c80",
+    "fen": "r3kb1r/2p2ppp/p1n1b3/1pn1P1q1/3p4/1BP5/PP1N1PPP/R1BQ1RK1 w kq - 0 12",
+    "bestMoveUci": "d1f3",
+    "tags": [
+      "opening"
+    ],
+    "eco": "C80",
+    "movesSan": [
+      "e4",
+      "e5",
+      "Nf3",
+      "Nc6",
+      "Bb5",
+      "a6",
+      "Ba4",
+      "Nf6",
+      "O-O",
+      "Nxe4",
+      "d4",
+      "b5",
+      "Bb3",
+      "d5",
+      "dxe5",
+      "Be6",
+      "Nbd2",
+      "Nc5",
+      "c3",
+      "d4",
+      "Ng5",
+      "Qxg5",
+      "Qf3"
+    ]
+  },
+  {
+    "id": "family-c85",
+    "fen": "r1bqk2r/1pp1bppp/p1p2n2/4p3/4P3/5N2/PPPP1PPP/RNBQ1RK1 w kq - 0 7",
+    "bestMoveUci": "d2d3",
+    "tags": [
+      "opening"
+    ],
+    "eco": "C85",
+    "movesSan": [
+      "e4",
+      "e5",
+      "Nf3",
+      "Nc6",
+      "Bb5",
+      "a6",
+      "Ba4",
+      "Nf6",
+      "O-O",
+      "Be7",
+      "Bxc6",
+      "dxc6",
+      "d3"
+    ]
+  },
+  {
+    "id": "family-c90",
+    "fen": "r1bq1rk1/2p1bppp/p1n2n2/1p1pp3/4P3/2P2N2/PPBP1PPP/RNBQR1K1 w - - 0 10",
+    "bestMoveUci": "d2d4",
+    "tags": [
+      "opening"
+    ],
+    "eco": "C90",
+    "movesSan": [
+      "e4",
+      "e5",
+      "Nf3",
+      "Nc6",
+      "Bb5",
+      "a6",
+      "Ba4",
+      "Nf6",
+      "O-O",
+      "Be7",
+      "Re1",
+      "b5",
+      "Bb3",
+      "d6",
+      "c3",
+      "O-O",
+      "Bc2",
+      "d5",
+      "d4"
+    ]
+  },
+  {
+    "id": "family-c95",
+    "fen": "r2q1rk1/1b1nbppp/p2p1n2/1ppPp3/4P3/2P2N1P/PPBN1PP1/R1BQR1K1 b - - 0 13",
+    "bestMoveUci": "c5c4",
+    "tags": [
+      "opening"
+    ],
+    "eco": "C95",
+    "movesSan": [
+      "e4",
+      "e5",
+      "Nf3",
+      "Nc6",
+      "Bb5",
+      "a6",
+      "Ba4",
+      "Nf6",
+      "O-O",
+      "Be7",
+      "Re1",
+      "b5",
+      "Bb3",
+      "d6",
+      "c3",
+      "O-O",
+      "h3",
+      "Nb8",
+      "d4",
+      "Nbd7",
+      "Nbd2",
+      "Bb7",
+      "Bc2",
+      "c5",
+      "d5",
+      "c4"
+    ]
+  },
+  {
+    "id": "family-d00",
+    "fen": "r1bqk2r/pp2bppp/4pn2/2p3B1/3n4/2NB1N2/PPP3PP/R2Q1R1K w kq - 0 10",
+    "bestMoveUci": "f3e5",
+    "tags": [
+      "opening"
+    ],
+    "eco": "D00",
+    "movesSan": [
+      "d4",
+      "d5",
+      "e4",
+      "dxe4",
+      "Nc3",
+      "Nf6",
+      "f3",
+      "exf3",
+      "Nxf3",
+      "e6",
+      "Bg5",
+      "Be7",
+      "Bd3",
+      "Nc6",
+      "O-O",
+      "Nxd4",
+      "Kh1",
+      "c5",
+      "Ne5"
+    ]
+  },
+  {
+    "id": "family-d05",
+    "fen": "rn1q1rk1/pb2bppp/1p2pn2/2pp4/3P4/1P1BPN2/PBPNQPPP/R4RK1 b - - 1 9",
+    "bestMoveUci": "b8c6",
+    "tags": [
+      "opening"
+    ],
+    "eco": "D05",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "Nf3",
+      "e6",
+      "e3",
+      "b6",
+      "Bd3",
+      "Bb7",
+      "O-O",
+      "c5",
+      "b3",
+      "Be7",
+      "Bb2",
+      "O-O",
+      "Nbd2",
+      "d5",
+      "Qe2",
+      "Nc6"
+    ]
+  },
+  {
+    "id": "family-d10",
+    "fen": "r1bqkb1r/pp2pppp/2n2n2/3p4/3P4/2N2P2/PP2P1PP/R1BQKBNR w KQkq - 1 6",
+    "bestMoveUci": "e2e4",
+    "tags": [
+      "opening"
+    ],
+    "eco": "D10",
+    "movesSan": [
+      "d4",
+      "d5",
+      "c4",
+      "c6",
+      "cxd5",
+      "cxd5",
+      "Nc3",
+      "Nf6",
+      "f3",
+      "Nc6",
+      "e4"
+    ]
+  },
+  {
+    "id": "family-d15",
+    "fen": "rnbqkb1r/p3pppp/2p5/1p1nP3/2pP4/2N2N2/PP3PPP/R1BQKB1R w KQkq - 1 7",
+    "bestMoveUci": "a2a4",
+    "tags": [
+      "opening"
+    ],
+    "eco": "D15",
+    "movesSan": [
+      "d4",
+      "d5",
+      "c4",
+      "c6",
+      "Nf3",
+      "Nf6",
+      "Nc3",
+      "dxc4",
+      "e4",
+      "b5",
+      "e5",
+      "Nd5",
+      "a4"
+    ]
+  },
+  {
+    "id": "family-d20",
+    "fen": "r1b1kbnr/pppnqppp/8/8/2Bp4/PQ2P3/1P3PPP/RNB1K1NR w KQkq - 1 7",
+    "bestMoveUci": "g1f3",
+    "tags": [
+      "opening"
+    ],
+    "eco": "D20",
+    "movesSan": [
+      "d4",
+      "d5",
+      "c4",
+      "dxc4",
+      "e3",
+      "e5",
+      "Bxc4",
+      "exd4",
+      "Qb3",
+      "Qe7",
+      "a3",
+      "Nd7",
+      "Nf3"
+    ]
+  },
+  {
+    "id": "family-d25",
+    "fen": "rn1qkb1r/ppp1pppp/5n2/8/2BP2b1/4PN2/PP3PPP/RNBQK2R b KQkq - 0 5",
+    "bestMoveUci": "e7e6",
+    "tags": [
+      "opening"
+    ],
+    "eco": "D25",
+    "movesSan": [
+      "d4",
+      "d5",
+      "c4",
+      "dxc4",
+      "Nf3",
+      "Nf6",
+      "e3",
+      "Bg4",
+      "Bxc4",
+      "e6"
+    ]
+  },
+  {
+    "id": "family-d30",
+    "fen": "r1bqkb1r/pp1n1ppp/4pn2/2pp4/2PP4/3BPN2/PP1N1PPP/R1BQ1RK1 b kq - 1 7",
+    "bestMoveUci": "f8e7",
+    "tags": [
+      "opening"
+    ],
+    "eco": "D30",
+    "movesSan": [
+      "d4",
+      "d5",
+      "c4",
+      "c6",
+      "Nf3",
+      "Nf6",
+      "e3",
+      "e6",
+      "Nbd2",
+      "Nbd7",
+      "Bd3",
+      "c5",
+      "O-O",
+      "Be7"
+    ]
+  },
+  {
+    "id": "family-d35",
+    "fen": "r1bqrnk1/pp2bppp/2p2n2/3p2B1/3P4/2NBP3/PPQ1NPPP/2KR3R w - - 0 11",
+    "bestMoveUci": "e2g3",
+    "tags": [
+      "opening"
+    ],
+    "eco": "D35",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "e6",
+      "Nc3",
+      "d5",
+      "cxd5",
+      "exd5",
+      "Bg5",
+      "Be7",
+      "e3",
+      "O-O",
+      "Bd3",
+      "Nbd7",
+      "Qc2",
+      "Re8",
+      "Nge2",
+      "Nf8",
+      "O-O-O",
+      "c6",
+      "Ng3"
+    ]
+  },
+  {
+    "id": "family-d40",
+    "fen": "r1b2rk1/pp2qppp/2n1pn2/2b5/2PpP3/2NB1N2/PP2QPPP/R1B2RK1 w - - 0 11",
+    "bestMoveUci": "e4e5",
+    "tags": [
+      "opening"
+    ],
+    "eco": "D40",
+    "movesSan": [
+      "d4",
+      "d5",
+      "c4",
+      "e6",
+      "Nc3",
+      "Nf6",
+      "Nf3",
+      "c5",
+      "e3",
+      "Nc6",
+      "Bd3",
+      "Bd6",
+      "O-O",
+      "O-O",
+      "Qe2",
+      "Qe7",
+      "dxc5",
+      "Bxc5",
+      "e4",
+      "d4",
+      "e5"
+    ]
+  },
+  {
+    "id": "family-d45",
+    "fen": "r1bq1rk1/pp1n1ppp/2pb4/4P3/2P1Q3/5N2/PP3PPP/R1B1KB1R w KQ - 1 11",
+    "bestMoveUci": "c1d2",
+    "tags": [
+      "opening"
+    ],
+    "eco": "D45",
+    "movesSan": [
+      "d4",
+      "d5",
+      "c4",
+      "c6",
+      "Nf3",
+      "Nf6",
+      "Nc3",
+      "e6",
+      "e3",
+      "Nbd7",
+      "Qc2",
+      "Bd6",
+      "e4",
+      "dxe4",
+      "Nxe4",
+      "Nxe4",
+      "Qxe4",
+      "e5",
+      "dxe5",
+      "O-O",
+      "Bd2"
+    ]
+  },
+  {
+    "id": "family-d50",
+    "fen": "rn1qkb1r/1p1b1ppp/p4n2/1N1pp1B1/Q1P5/2N5/PP2PPPP/R3KB1R w KQkq - 2 9",
+    "bestMoveUci": "c4d5",
+    "tags": [
+      "opening"
+    ],
+    "eco": "D50",
+    "movesSan": [
+      "d4",
+      "d5",
+      "c4",
+      "e6",
+      "Nc3",
+      "Nf6",
+      "Bg5",
+      "c5",
+      "Nf3",
+      "cxd4",
+      "Nxd4",
+      "e5",
+      "Ndb5",
+      "a6",
+      "Qa4",
+      "Bd7",
+      "cxd5"
+    ]
+  },
+  {
+    "id": "family-d55",
+    "fen": "r1bq1rk1/pp1n1pp1/2p2b1p/4p3/2BP4/2N1PN2/PP3PPP/2RQ1RK1 w - - 0 12",
+    "bestMoveUci": "c3e4",
+    "tags": [
+      "opening"
+    ],
+    "eco": "D55",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "e6",
+      "Nf3",
+      "d5",
+      "Nc3",
+      "Be7",
+      "Bg5",
+      "h6",
+      "Bxf6",
+      "Bxf6",
+      "e3",
+      "O-O",
+      "Rc1",
+      "c6",
+      "Bd3",
+      "Nd7",
+      "O-O",
+      "dxc4",
+      "Bxc4",
+      "e5",
+      "Ne4"
+    ]
+  },
+  {
+    "id": "family-d60",
+    "fen": "r1bq1rk1/pp1nbppp/2p1pn2/3P2B1/3P4/2NBPN2/PP3PPP/R2QK2R b KQ - 0 8",
+    "bestMoveUci": "e6d5",
+    "tags": [
+      "opening"
+    ],
+    "eco": "D60",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "e6",
+      "Nf3",
+      "d5",
+      "Nc3",
+      "Be7",
+      "Bg5",
+      "O-O",
+      "e3",
+      "Nbd7",
+      "Bd3",
+      "c6",
+      "cxd5",
+      "exd5"
+    ]
+  },
+  {
+    "id": "family-d65",
+    "fen": "r1bq1rk1/1p1nbpp1/p1p2n1p/3p2B1/3P4/2NBPN2/PPQ2PPP/2R1K2R w K - 0 11",
+    "bestMoveUci": "g5h4",
+    "tags": [
+      "opening"
+    ],
+    "eco": "D65",
+    "movesSan": [
+      "d4",
+      "d5",
+      "Nf3",
+      "Nf6",
+      "c4",
+      "e6",
+      "Nc3",
+      "Be7",
+      "Bg5",
+      "O-O",
+      "e3",
+      "Nbd7",
+      "Rc1",
+      "c6",
+      "Qc2",
+      "a6",
+      "cxd5",
+      "exd5",
+      "Bd3",
+      "h6",
+      "Bh4"
+    ]
+  },
+  {
+    "id": "family-d70",
+    "fen": "rnbqkb1r/ppp1pp1p/5np1/3P4/3P4/5P2/PP2P1PP/RNBQKBNR b KQkq - 0 4",
+    "bestMoveUci": "f6d5",
+    "tags": [
+      "opening"
+    ],
+    "eco": "D70",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "g6",
+      "f3",
+      "d5",
+      "cxd5",
+      "Nxd5"
+    ]
+  },
+  {
+    "id": "family-d75",
+    "fen": "r1bq1rk1/pp2ppbp/2n3p1/2pn4/3P4/2N2NP1/PP2PPBP/R1BQ1RK1 w - - 2 9",
+    "bestMoveUci": "d4c5",
+    "tags": [
+      "opening"
+    ],
+    "eco": "D75",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "g6",
+      "Nc3",
+      "Bg7",
+      "Nf3",
+      "O-O",
+      "g3",
+      "d5",
+      "cxd5",
+      "Nxd5",
+      "Bg2",
+      "c5",
+      "O-O",
+      "Nc6",
+      "dxc5"
+    ]
+  },
+  {
+    "id": "family-d80",
+    "fen": "rnbqkb1r/pp2pp1p/6p1/2p3B1/2PPp3/4P3/PP1Q1PPP/R3KBNR b KQkq - 0 7",
+    "bestMoveUci": "h7h6",
+    "tags": [
+      "opening"
+    ],
+    "eco": "D80",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "g6",
+      "Nc3",
+      "d5",
+      "Bg5",
+      "Ne4",
+      "Nxe4",
+      "dxe4",
+      "Qd2",
+      "c5",
+      "e3",
+      "h6"
+    ]
+  },
+  {
+    "id": "family-d85",
+    "fen": "r1bq1rk1/pp2pp1p/2n3p1/2pP4/4P3/2b2N2/P2BBPPP/1R1QK2R b K - 1 11",
+    "bestMoveUci": "c3d2",
+    "tags": [
+      "opening"
+    ],
+    "eco": "D85",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "g6",
+      "Nc3",
+      "d5",
+      "cxd5",
+      "Nxd5",
+      "e4",
+      "Nxc3",
+      "bxc3",
+      "Bg7",
+      "Nf3",
+      "c5",
+      "Rb1",
+      "O-O",
+      "Be2",
+      "Nc6",
+      "d5",
+      "Bxc3+",
+      "Bd2",
+      "Bxd2+"
+    ]
+  },
+  {
+    "id": "family-d90",
+    "fen": "rn1qk2r/pppbppbp/5np1/3p4/Q1PP4/2N2N2/PP2PPPP/R1B1KB1R w KQkq - 4 6",
+    "bestMoveUci": "a4b3",
+    "tags": [
+      "opening"
+    ],
+    "eco": "D90",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "g6",
+      "Nc3",
+      "d5",
+      "Nf3",
+      "Bg7",
+      "Qa4+",
+      "Bd7",
+      "Qb3"
+    ]
+  },
+  {
+    "id": "family-d95",
+    "fen": "r1bq1rk1/pppn1pbp/4pnp1/6N1/2BP4/1QN1P3/PP3PPP/R1B1K2R w KQ - 0 9",
+    "bestMoveUci": "c4e6",
+    "tags": [
+      "opening"
+    ],
+    "eco": "D95",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "g6",
+      "Nc3",
+      "d5",
+      "e3",
+      "Bg7",
+      "Qb3",
+      "dxc4",
+      "Bxc4",
+      "O-O",
+      "Nf3",
+      "Nbd7",
+      "Ng5",
+      "e6",
+      "Bxe6"
+    ]
+  },
+  {
+    "id": "family-e00",
+    "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/2PP4/5NP1/PP2PP1P/RNBQKB1R b KQkq - 1 4",
+    "bestMoveUci": "f8b4",
+    "tags": [
+      "opening"
+    ],
+    "eco": "E00",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "e6",
+      "g3",
+      "d5",
+      "Nf3",
+      "Bb4+"
+    ]
+  },
+  {
+    "id": "family-e05",
+    "fen": "rnbq1rk1/ppp1bppp/4pn2/8/2pP4/5NP1/PPQ1PPBP/RNB2RK1 b - - 1 7",
+    "bestMoveUci": "a7a6",
+    "tags": [
+      "opening"
+    ],
+    "eco": "E05",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "e6",
+      "Nf3",
+      "d5",
+      "g3",
+      "Be7",
+      "Bg2",
+      "O-O",
+      "O-O",
+      "dxc4",
+      "Qc2",
+      "a6"
+    ]
+  },
+  {
+    "id": "family-e10",
+    "fen": "rnbqkb1r/p5pp/4pn2/1Ppp4/8/2N2N2/PP2PPPP/R1BQKB1R b KQkq - 1 7",
+    "bestMoveUci": "f8e7",
+    "tags": [
+      "opening"
+    ],
+    "eco": "E10",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "e6",
+      "Nf3",
+      "c5",
+      "d5",
+      "b5",
+      "dxe6",
+      "fxe6",
+      "cxb5",
+      "d5",
+      "Nc3",
+      "Be7"
+    ]
+  },
+  {
+    "id": "family-e15",
+    "fen": "rn1qkb1r/pb1p1pp1/1p3n1p/2pp2N1/2P5/6P1/PP2PPBP/RNBQK2R w KQkq - 0 8",
+    "bestMoveUci": "g5h3",
+    "tags": [
+      "opening"
+    ],
+    "eco": "E15",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "e6",
+      "Nf3",
+      "b6",
+      "g3",
+      "Bb7",
+      "Bg2",
+      "c5",
+      "d5",
+      "exd5",
+      "Ng5",
+      "h6",
+      "Nh3"
+    ]
+  },
+  {
+    "id": "family-e20",
+    "fen": "rnbq1rk1/pp3ppp/4p3/3n4/1b1N4/2N3P1/PP1BPPBP/R2QK2R b KQ - 1 9",
+    "bestMoveUci": "b4c3",
+    "tags": [
+      "opening"
+    ],
+    "eco": "E20",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "e6",
+      "Nc3",
+      "Bb4",
+      "Nf3",
+      "c5",
+      "g3",
+      "cxd4",
+      "Nxd4",
+      "O-O",
+      "Bg2",
+      "d5",
+      "cxd5",
+      "Nxd5",
+      "Bd2",
+      "Bxc3"
+    ]
+  },
+  {
+    "id": "family-e25",
+    "fen": "rnbqk2r/pp4pp/4p3/2Pn1p2/8/P1P2P1N/4P1PP/R1BQKB1R b KQkq - 1 9",
+    "bestMoveUci": "d8a5",
+    "tags": [
+      "opening"
+    ],
+    "eco": "E25",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "e6",
+      "Nc3",
+      "Bb4",
+      "f3",
+      "d5",
+      "a3",
+      "Bxc3+",
+      "bxc3",
+      "c5",
+      "cxd5",
+      "Nxd5",
+      "dxc5",
+      "f5",
+      "Nh3",
+      "Qa5"
+    ]
+  },
+  {
+    "id": "family-e30",
+    "fen": "rnbqk2r/p2p1pp1/4pn1p/1ppP4/1bP4B/2N1P3/PP3PPP/R2QKBNR b KQkq - 0 7",
+    "bestMoveUci": "e6d5",
+    "tags": [
+      "opening"
+    ],
+    "eco": "E30",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "e6",
+      "Nc3",
+      "Bb4",
+      "Bg5",
+      "h6",
+      "Bh4",
+      "c5",
+      "d5",
+      "b5",
+      "e3",
+      "exd5"
+    ]
+  },
+  {
+    "id": "family-e35",
+    "fen": "rnbqk2r/ppp2ppp/5n2/3p4/1b1P4/2N2N2/PPQ1PPPP/R1B1KB1R b KQkq - 1 6",
+    "bestMoveUci": "e8g8",
+    "tags": [
+      "opening"
+    ],
+    "eco": "E35",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "e6",
+      "Nc3",
+      "Bb4",
+      "Qc2",
+      "d5",
+      "cxd5",
+      "exd5",
+      "Nf3",
+      "O-O"
+    ]
+  },
+  {
+    "id": "family-e40",
+    "fen": "r1bqk2r/pppp1ppp/2n1pn2/8/1bPP4/2N1P3/PP1B1PPP/R2QKBNR b KQkq - 2 5",
+    "bestMoveUci": "e8g8",
+    "tags": [
+      "opening"
+    ],
+    "eco": "E40",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "e6",
+      "Nc3",
+      "Bb4",
+      "e3",
+      "Nc6",
+      "Bd2",
+      "O-O"
+    ]
+  },
+  {
+    "id": "family-e45",
+    "fen": "rn1qk2r/p1pp1ppp/bp2pn2/8/1bPP4/P1N1P3/1P2NPPP/R1BQKB1R b KQkq - 0 6",
+    "bestMoveUci": "b4c3",
+    "tags": [
+      "opening"
+    ],
+    "eco": "E45",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "e6",
+      "Nc3",
+      "Bb4",
+      "e3",
+      "b6",
+      "Ne2",
+      "Ba6",
+      "a3",
+      "Bxc3+"
+    ]
+  },
+  {
+    "id": "family-e50",
+    "fen": "rnbq1rk1/pp1p1ppp/4pn2/2p5/1bPP4/2N1PN2/PP3PPP/R1BQKB1R w KQ - 0 6",
+    "bestMoveUci": "c1d2",
+    "tags": [
+      "opening"
+    ],
+    "eco": "E50",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "e6",
+      "Nc3",
+      "Bb4",
+      "e3",
+      "O-O",
+      "Nf3",
+      "c5",
+      "Bd2"
+    ]
+  },
+  {
+    "id": "family-e55",
+    "fen": "r1bq1rk1/pp1n1ppp/4pn2/2p5/1bBP4/2N1PN2/PP2QPPP/R1B2RK1 b - - 2 9",
+    "bestMoveUci": "a7a6",
+    "tags": [
+      "opening"
+    ],
+    "eco": "E55",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "e6",
+      "Nc3",
+      "Bb4",
+      "e3",
+      "O-O",
+      "Bd3",
+      "d5",
+      "Nf3",
+      "c5",
+      "O-O",
+      "dxc4",
+      "Bxc4",
+      "Nbd7",
+      "Qe2",
+      "a6"
+    ]
+  },
+  {
+    "id": "family-e60",
+    "fen": "rnbq1rk1/pp2ppbp/2pp1np1/8/2PPP3/2N2N2/PP2BPPP/R1BQK2R b KQ - 0 7",
+    "bestMoveUci": "e7e5",
+    "tags": [
+      "opening"
+    ],
+    "eco": "E60",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "g6",
+      "Nc3",
+      "Bg7",
+      "Nf3",
+      "O-O",
+      "e3",
+      "d6",
+      "Be2",
+      "c6",
+      "e4",
+      "e5"
+    ]
+  },
+  {
+    "id": "family-e65",
+    "fen": "r1bq1rk1/pp2ppbp/2n2np1/2p5/2P2B2/2N2NP1/PP2PPBP/R2Q1RK1 b - - 1 9",
+    "bestMoveUci": "d8d1",
+    "tags": [
+      "opening"
+    ],
+    "eco": "E65",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "g6",
+      "Nf3",
+      "Bg7",
+      "g3",
+      "O-O",
+      "Bg2",
+      "d6",
+      "O-O",
+      "c5",
+      "Nc3",
+      "Nc6",
+      "dxc5",
+      "dxc5",
+      "Bf4",
+      "Qxd1"
+    ]
+  },
+  {
+    "id": "family-e70",
+    "fen": "rnbqk2r/ppp1ppb1/3p1npp/6B1/2PPP3/2N5/PP3PPP/R2QKBNR w KQkq - 0 6",
+    "bestMoveUci": "g5c1",
+    "tags": [
+      "opening"
+    ],
+    "eco": "E70",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "g6",
+      "Nc3",
+      "Bg7",
+      "e4",
+      "d6",
+      "Bg5",
+      "h6",
+      "Bc1"
+    ]
+  },
+  {
+    "id": "family-e75",
+    "fen": "rnbq1rk1/pp3pbp/3pPnp1/2p3B1/2P1P3/2N5/PP2BPPP/R2QK1NR b KQ - 0 8",
+    "bestMoveUci": "c8e6",
+    "tags": [
+      "opening"
+    ],
+    "eco": "E75",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "g6",
+      "Nc3",
+      "Bg7",
+      "e4",
+      "d6",
+      "Be2",
+      "O-O",
+      "Bg5",
+      "c5",
+      "d5",
+      "e6",
+      "dxe6",
+      "Bxe6"
+    ]
+  },
+  {
+    "id": "family-e80",
+    "fen": "rnbqk2r/pp2ppbp/3p1np1/2p5/2PPP3/2N2P2/PP4PP/R1BQKBNR w KQkq - 0 6",
+    "bestMoveUci": "d4c5",
+    "tags": [
+      "opening"
+    ],
+    "eco": "E80",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "g6",
+      "Nc3",
+      "Bg7",
+      "e4",
+      "d6",
+      "f3",
+      "c5",
+      "dxc5"
+    ]
+  },
+  {
+    "id": "family-e85",
+    "fen": "rnbq1rk1/ppp2pbp/3p1np1/4P3/2P1P3/2N1BP2/PP4PP/R2QKBNR b KQ - 0 7",
+    "bestMoveUci": "d6e5",
+    "tags": [
+      "opening"
+    ],
+    "eco": "E85",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "g6",
+      "Nc3",
+      "Bg7",
+      "e4",
+      "d6",
+      "f3",
+      "O-O",
+      "Be3",
+      "e5",
+      "dxe5",
+      "dxe5"
+    ]
+  },
+  {
+    "id": "family-e90",
+    "fen": "rnbq1rk1/ppp1ppbp/3p2p1/8/2PPP1n1/2N1BN2/PP3PPP/R2QKB1R w KQ - 4 7",
+    "bestMoveUci": "e3g5",
+    "tags": [
+      "opening"
+    ],
+    "eco": "E90",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "g6",
+      "Nc3",
+      "Bg7",
+      "e4",
+      "d6",
+      "Nf3",
+      "O-O",
+      "Be3",
+      "Ng4",
+      "Bg5"
+    ]
+  },
+  {
+    "id": "family-e95",
+    "fen": "r1bqr1k1/pppn1pbp/3p1np1/4p3/2PPP3/2N2N2/PP2BPPP/R1BQR1K1 w - - 4 9",
+    "bestMoveUci": "d4d5",
+    "tags": [
+      "opening"
+    ],
+    "eco": "E95",
+    "movesSan": [
+      "d4",
+      "Nf6",
+      "c4",
+      "g6",
+      "Nc3",
+      "Bg7",
+      "e4",
+      "d6",
+      "Nf3",
+      "O-O",
+      "Be2",
+      "e5",
+      "O-O",
+      "Nbd7",
+      "Re1",
+      "Re8",
+      "d5"
+    ]
+  }
+]
