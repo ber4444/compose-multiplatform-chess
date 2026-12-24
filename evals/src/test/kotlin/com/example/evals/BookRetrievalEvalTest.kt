@@ -108,17 +108,26 @@ class BookRetrievalEvalTest {
         assertTrue(evaluateBookRetrieval(familyCases(), retriever = alwaysA00).groundingViolations >= 99)
     }
 
-    /** Pins the counts in `golden/label-review-2026-12.md`. */
+    /** Pins the counts in `golden/label-review-2026-12.md`. The labels come from the board, so these can fall short. */
     @Test
     fun `the label review's concept counts match the live corpus`() {
+        val candidates = conceptSupport(GoldenCaseLoader.load(Path.of("golden/candidates.json")))
+        assertEquals(155, candidates.expectedConcepts)
+        assertEquals(154, candidates.requiredConcepts, candidates.summary())
+
+        val families = conceptSupport(familyCases())
+        assertEquals(299, families.expectedConcepts)
+        assertEquals(246, families.requiredConcepts, families.summary())
+    }
+
+    private fun conceptSupport(cases: List<GoldenCase>): ReturnedPassageTally {
         val retriever = corpusRetriever()
-        val tally = ReturnedPassageTally()
-        GoldenCaseLoader.load(Path.of("golden/candidates.json")).forEach { case ->
-            val passages = retriever.retrieve(OpeningQueryBuilder.build(case.toOpeningRequest()), 4, case.movesSan, null).passages
-            tally.record(EvalScorer.scoreOpeningAgainstReturnedPassages(case, "", passages))
+        return ReturnedPassageTally().apply {
+            cases.forEach { case ->
+                val passages = retriever.retrieve(OpeningQueryBuilder.build(case.toOpeningRequest()), 4, case.movesSan, null).passages
+                record(EvalScorer.scoreOpeningAgainstReturnedPassages(case, "", passages))
+            }
         }
-        assertEquals(200, tally.expectedConcepts)
-        assertEquals(93, tally.requiredConcepts)
     }
 
     private fun familyCases() = GoldenCaseLoader.load(Path.of(OPENINGS_BY_FAMILY))

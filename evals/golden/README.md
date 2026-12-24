@@ -3,14 +3,17 @@
 `candidates.json` contains 100 semantically distinct positions generated from the checked-in Lichess
 opening lines. Each FEN is the position immediately before `bestMoveUci`; tests reject duplicate
 FEN/best-move/opening-line tuples. `bestMoveUci` is the book move, which is
-often not the engine's best. The [2026-12 label review](label-review-2026-12.md) has the numbers, and
-explains why the concept labels are still open.
+often not the engine's best. `expectedConcepts` is what the board shows, derived by
+[`label_concepts.py`](label_concepts.py) without looking at the server's passages. Both labels were
+reviewed on 2026-12-23: see the [label review](label-review-2026-12.md). `tags` still holds the
+original generated values, because recorded device runs carry them.
 
 ## Openings by family
 
 `openings-by-family.json` holds 100 openings, 20 from each ECO volume, each continued two moves past
 the book. Only the `book-retrieval-families` row reads it. The device benches still use
-`candidates.json`. [`build_openings_by_family.py`](build_openings_by_family.py) regenerates it.
+`candidates.json`. [`build_openings_by_family.py`](build_openings_by_family.py) regenerates it; run
+`label_concepts.py` afterwards to put its concept labels back.
 
 ## Move Coach facts
 
