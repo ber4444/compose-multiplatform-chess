@@ -163,6 +163,13 @@ kotlin {
 tasks.matching { it.name.startsWith("compile") }.configureEach {
     dependsOn(generateRulesCorpus)
 }
+// RulesQaPromptCoverageTest reads the benchmark questions from outside this module; without this, Gradle
+// calls the test up to date after they change.
+tasks.withType<Test>().matching { it.name == "testAndroidHostTest" }.configureEach {
+    inputs.file(rootProject.layout.projectDirectory.file("tools/rules_qa_fixtures.json"))
+        .withPropertyName("rulesQaFixtures")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}
 // The `*SourcesJar` / `sourcesJar` tasks (added by `maven-publish`) consume the generated rules-corpus
 // source dir without declaring the dependency — Gradle's dependency-validation rejects this as an
 // undeclared-output usage. Make them all explicit so publishToMavenLocal / publishAllPublications works.
