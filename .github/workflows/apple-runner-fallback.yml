@@ -1,0 +1,34 @@
+name: Apple runner fallback
+
+# GitHub sometimes has no xcode-27 machine to give: the job waits 15 minutes and is cancelled with
+# "The job was not acquired by Runner of type hosted", without running a step. This reruns such jobs,
+# and android-tests.yml puts a run's second attempt on macos-26 (Xcode 26). A rerun, not extra
+# fallback jobs, because it keeps the job names the main ruleset requires.
+#
+# workflow_run always uses the copy of this file on main, so edits take effect only once merged.
+on:
+  workflow_run:
+    workflows: [Multiplatform CI]
+    types: [completed]
+
+permissions:
+  actions: write   # rerun the jobs
+  checks: read     # read why a job was cancelled
+  contents: read
+
+jobs:
+  rerun:
+    name: Rerun unassigned Apple jobs on macos-26
+    # First attempts only, so this can never loop.
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out main's copy of the script
+        uses: actions/checkout@v7
+
+      - name: Rerun if the only failures are jobs that never got a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: python3 tools/ci/rerun_unassigned_apple_jobs.py "$GITHUB_REPOSITORY" "$RUN_ID"
