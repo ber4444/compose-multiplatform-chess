@@ -24,7 +24,7 @@ set -euo pipefail
 out="${1:?usage: $0 <output.pkg>}"
 : "${MAC_SIGNING_IDENTITY:?}" "${MAC_INSTALLER_IDENTITY:?}"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
-app="$root/app/build/compose/binaries/main/app/AI Chess Coach 3D.app"
+app="$root/app/build/compose/binaries/main/app/Chess.app"
 [[ -d "$app" ]] || { echo "No app image at $app; run :app:createDistributable -Pmac.appStore=true first." >&2; exit 1; }
 
 keychain=()

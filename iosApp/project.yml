@@ -33,6 +33,9 @@ targets:
     info:
       path: iosApp/Info.plist
       properties:
+        # The name under the icon. Without these it falls back to the target name, "iosApp".
+        CFBundleDisplayName: Chess
+        CFBundleName: Chess
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
