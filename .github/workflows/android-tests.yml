@@ -183,7 +183,9 @@ jobs:
     # The Xcode 27 image (macOS 27), not macos-15: that image defaults to Xcode 16.4, i.e. the
     # iOS 18.5 / macOS 15.5 SDKs. The step below selects the newest Xcode the image carries.
     if: github.event_name != 'schedule'   # the nightly runs only perft-nightly
-    runs-on: xcode-27
+    # Second attempts use macos-26 (Xcode 26): apple-runner-fallback.yml reruns a job that GitHub
+    # never found an xcode-27 machine for. Later attempts go back to xcode-27.
+    runs-on: ${{ github.run_attempt == 2 && 'macos-26' || 'xcode-27' }}
     timeout-minutes: 40
 
     steps:
@@ -297,7 +299,8 @@ jobs:
   apple-xcode:
     name: Build + Xcode checks (iOS app Swift tests)
     if: github.event_name != 'schedule'   # the nightly runs only perft-nightly
-    runs-on: xcode-27   # see apple-kotlin; ChessKitEngine 0.7.0 needs Xcode 26+ in any case
+    # See apple-kotlin; ChessKitEngine 0.7.0 needs Xcode 26+ in any case.
+    runs-on: ${{ github.run_attempt == 2 && 'macos-26' || 'xcode-27' }}
     timeout-minutes: 40
 
     steps:

@@ -57,7 +57,8 @@ both jobs to succeed. A change isn't done until the command above passes — it 
 desktop, and wasm. A second job (`apple`) builds the iOS/macOS
 targets and runs `:app:iosSimulatorArm64Test :ondeviceai:iosSimulatorArm64Test
 :coachapi:iosSimulatorArm64Test :app:desktopTest :chess-core:desktopTest` plus the `iosApp` xcodebuild
-tests; a nightly job runs the deep perft tier. Touching AI code also triggers
+tests; a nightly job runs the deep perft tier. If GitHub never assigns an `xcode-27` runner,
+`apple-runner-fallback.yml` reruns the job once, and a second attempt runs on `macos-26` (Xcode 26). Touching AI code also triggers
 `.github/workflows/ai-coach-evals.yml`, which runs `:server:test` (Testcontainers Postgres) and
 `:evals:run`, and fails on any grounding violation. **`:server:test` runs only there** — the main
 workflow never references `:server:`, so a server change that skips this workflow's path filter is
