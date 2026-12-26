@@ -2,8 +2,8 @@
 # the script builds the wasm dist and stages the Docker context this file expects.
 #
 # Separate from the coach API (server/fly.toml) on purpose. This app is a file server with no
-# state and no secrets, so it gets the smallest machine and stops completely when idle; Caddy
-# starts in well under a second, unlike the JVM next door.
+# state and no secrets, so it gets the smallest machine and is suspended when idle. A stopped
+# machine took about 2 seconds to answer its first request.
 app = "compose-chess-web"
 primary_region = "sjc"
 
@@ -19,7 +19,8 @@ primary_region = "sjc"
 [http_service]
   internal_port = 8080
   force_https = true
-  auto_stop_machines = "stop"
+  # Resumes faster than a stopped machine boots, at the same price while idle.
+  auto_stop_machines = "suspend"
   auto_start_machines = true
   min_machines_running = 0
   processes = ["app"]
