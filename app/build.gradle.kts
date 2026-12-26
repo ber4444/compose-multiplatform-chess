@@ -629,9 +629,10 @@ compose.desktop {
         }
 
         nativeDistributions {
-            // The App Store build's bundle (and so its Finder/menu-bar name) is the store name.
+            // The bundle's name in Finder and the menu bar, the same "Chess" as on every platform;
+            // the store listing's name is separate. tools/macos/package_app_store.sh uses this path.
             // Compose builds CFBundleName from this, not from macOS.packageName.
-            packageName = if (macAppStore) "AI Chess Coach 3D" else "game"
+            packageName = "Chess"
             // gradle.properties holds the local default; app-release.yml passes the release tag's version.
             packageVersion = providers.gradleProperty("appVersionName").get()
             appResourcesRootDir.set(desktopFilamentPackageResources)
