@@ -8,7 +8,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -444,8 +446,11 @@ class GameViewModel(
     val opponentName: String
         get() = opponentChooser?.name ?: if (engineAttached) "Stockfish" else "CPU"
 
+    private var drawOfferJob: Job? = null
+
     fun requestDrawOffer() {
-        scope.launch { offerDraw() }
+        if (drawOfferJob?.isActive == true) return // still waiting for the answer to the last one
+        drawOfferJob = scope.launch { offerDraw() }
     }
 
     suspend fun offerDraw() {
@@ -456,6 +461,7 @@ class GameViewModel(
         )
         val offeredState = _gameState.value
         val eval = engineStrengthMutex.withLock { evaluatePositionCp(chessEngine, offeredState) }
+        currentCoroutineContext().ensureActive() // reset meanwhile: the answer is for the old game
         // Flip the eval logic depending on the engine's side
         val shouldEngineAccept = if (engineSide == Set.BLACK) shouldBlackAcceptDraw(eval, offeredState) else shouldWhiteAcceptDraw(eval, offeredState)
         if (shouldEngineAccept) {
@@ -484,6 +490,7 @@ class GameViewModel(
         val preconditions = if (engineSide == Set.BLACK) blackDrawOfferPreconditions(state) else whiteDrawOfferPreconditions(state)
         if (!preconditions) return false
         val eval = engineStrengthMutex.withLock { evaluatePositionCp(chessEngine, state) }
+        currentCoroutineContext().ensureActive() // reset meanwhile: `state` is the old game
         val shouldOffer = if (engineSide == Set.BLACK) shouldBlackOfferDraw(eval) else shouldWhiteOfferDraw(eval)
         if (shouldOffer) {
             _gameState.value = state.copy(
@@ -518,6 +525,10 @@ class GameViewModel(
 
     fun resetGame(show3D: Boolean = viewState.value.show3D) {
         logger.i { "Game reset" }
+        // The opponent may still be thinking about the old game, over its move or a draw offer. Neither
+        // may land on this one.
+        gameMoves?.cancel()
+        drawOfferJob?.cancel()
         hintUsedOnCurrentTurn = false
         clearHint()
         _gameState.value = GameUiState()
@@ -568,6 +579,8 @@ class GameViewModel(
         val stateBefore = _gameState.value
 
         val selectedMove = pickMove(enemyPositions, enemyPieces, allyPositions, allyPieces)
+        // An engine may answer a cancelled search with null, which picks a CPU move without suspending.
+        currentCoroutineContext().ensureActive()
         val newPosition = selectedMove.position
         val movingPiece = allyPieces[selectedMove.pieceIndex]
         val preMovePosition = allyPositions[selectedMove.pieceIndex]
