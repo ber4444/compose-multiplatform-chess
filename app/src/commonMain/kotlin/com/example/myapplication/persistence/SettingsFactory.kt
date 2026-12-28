@@ -4,7 +4,7 @@ import com.russhwolf.settings.Settings
 
 /**
  * Multiplatform `Settings` factory. Each target constructs the russhwolf `Settings` backend that
- * suits its platform storage (`SharedPreferences`, `java.util.prefs.Preferences`, JS `Storage`,
+ * suits its platform storage (`SharedPreferences`, files in the desktop data folder, JS `Storage`,
  * `NSUserDefaults`). The Android actual reads a process-wide `appContext` populated by
  * `ChessApplication` (see `androidMain`).
  *
