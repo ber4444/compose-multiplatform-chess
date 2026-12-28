@@ -259,6 +259,9 @@ class CoachTelemetryTest {
             "echoed the prompt instead of answering it" to "echoed-prompt",
             "forbidden phrase: as an ai" to "forbidden-phrase",
             "says the engine ranked the move first, when it preferred another move" to "engine-top-choice",
+            "unsupported claim: center control" to "claim-center",
+            "unsupported claim: center control given up" to "claim-center",
+            "reads the engine's better move as the opponent's reply" to "better-as-reply",
             "a rule added next month" to "unrecognised",
         ).forEach { (reason, slug) -> assertEquals(slug, validationRuleSlug(reason), reason) }
     }

@@ -121,6 +121,7 @@ internal fun validationRuleSlug(reason: String): String {
         r.startsWith("unsupported claim: capture") -> "claim-capture"
         r.startsWith("unsupported claim: opens the") && r.endsWith("-file") -> "claim-open-file"
         r.startsWith("unsupported claim: opens the") && r.endsWith("diagonal") -> "claim-diagonal"
+        r.startsWith("unsupported claim: center") -> "claim-center"
         r.startsWith("named a piece other than") -> "piece-type"
         r.startsWith("explains why the engine's move was better") -> "explains-better"
         r.startsWith("calls the engine's alternative the next move") -> "next-move"
@@ -129,6 +130,7 @@ internal fun validationRuleSlug(reason: String): String {
         r.startsWith("attributes your own hanging piece") -> "weakness-owner"
         r.startsWith("move-class word contradicts") -> "move-class-word"
         r.startsWith("says the engine ranked the move first") -> "engine-top-choice"
+        r.startsWith("reads the engine's better move") -> "better-as-reply"
         else -> "unrecognised"
     }
 }
