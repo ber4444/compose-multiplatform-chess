@@ -1312,4 +1312,133 @@ class MoveCoachResponseValidatorTest {
             assertEquals(null, MoveCoachResponseValidator.validateEngineTopChoiceClaim(text, nanoG5), text)
         }
     }
+
+    // #251: the December 2026 baseline-prompt audit's three flagged claims, verbatim (prompt C), and
+    // the related one it named (prompt B). Facts as recorded in the runs, except that g3 has its
+    // 2026-12 grade: the runs had it as BEST, where the ranking rule rejects the answer first.
+    private val unsupportedCenter = "unsupported claim: center control"
+    private val centerGivenUp = "unsupported claim: center control given up"
+    private val readAsReply = "reads the engine's better move as the opponent's reply"
+    private val g3Excellent = golden("g2g3", "g3", "EXCELLENT", listOf("pawn-push"), better = "e4", winPercentLost = 1.2)
+    private val g6Best = golden("g7g6", "g6", "BEST", listOf("pawn-push"), better = null, winPercentLost = -0.2)
+    private val c4Inaccuracy = golden(
+        "c2c4", "c4", "INACCURACY", listOf("hangs-piece", "pawn-push", "center-control"), better = "d4",
+        winPercentLost = 6.5, explanation = "Your pawn on c4 is attacked and nothing defends it. d4 was stronger.",
+    )
+    private val c3Mistake = golden(
+        "c2c3", "c3", "MISTAKE", listOf("pawn-push", "center-control", "threatens"), better = "Qxd4",
+        winPercentLost = 12.8, explanation = "It drops your winning chances by 13%. Qxd4 was much stronger.",
+    )
+
+    @Test
+    fun `rejects a claim about the center that the facts contradict`() {
+        val cases = listOf(
+            // opening-038
+            Triple(
+                "g3 helps control the center and creates new possibilities for movement. The suggested alternative e4 was seen as stronger, but g3 still sets a solid foundation.",
+                g3Excellent, unsupportedCenter,
+            ),
+            // opening-054
+            Triple(
+                "g6 helps control the center and creates new pathways for your pieces. The pawn push here stands out as the strongest choice right now.",
+                g6Best, unsupportedCenter,
+            ),
+            // opening-034: this move does cover the center, and the answer says it lost it.
+            Triple(
+                "c4 was not good because it creates a hanging piece and weakens control of the center. The preferred move d4 would have preserved more chances.",
+                c4Inaccuracy, centerGivenUp,
+            ),
+        )
+        for ((text, request, reason) in cases) {
+            assertEquals(reason, reasonOf(text, request), text)
+        }
+    }
+
+    @Test
+    fun `other ways to claim the center are the same claim`() {
+        for (text in listOf(
+            "g3 fights for the center.",
+            "It controls key central squares.",
+            "g3 helps with center control.",
+            "g3 puts pressure on the centre.",
+            "g3 gives you control of the center.",
+            // A denial in another clause isn't about the claim.
+            "g3 isn't flashy but it helps control the center.",
+            // What follows the claim doesn't change whose it is.
+            "g3 helps control the center, but e4 was stronger.",
+        )) {
+            assertEquals(unsupportedCenter, MoveCoachResponseValidator.validateCenterClaim(text, g3Excellent), text)
+        }
+        for (text in listOf("c4 loses control of the center.", "c4 gives up some control of the centre.")) {
+            assertEquals(centerGivenUp, MoveCoachResponseValidator.validateCenterClaim(text, c4Inaccuracy), text)
+        }
+    }
+
+    @Test
+    fun `a center claim the facts support or that isn't about the move is left alone`() {
+        val supported = listOf(
+            "c4 helps control the center.",
+            "c4 gives you control of the center.",
+            "c4 reduces tension and controls the center.",
+            "c4 doesn't weaken control of the center.",
+        )
+        for (text in supported) {
+            assertEquals(null, MoveCoachResponseValidator.validateCenterClaim(text, c4Inaccuracy), text)
+        }
+        val notAboutTheMove = listOf(
+            // The better move and the opponent are other rules' jobs.
+            "e4 was stronger because it controls the center.",
+            "g3 gains space, but the preferred move controls the center.",
+            "g3 lets your opponent control the center.",
+            // Denials, and the center mentioned without claiming it.
+            "g3 does not control the center.",
+            "g3 fails to control the center.",
+            "g3 gains space while your king is still in the center.",
+        )
+        for (text in notAboutTheMove) {
+            assertEquals(null, MoveCoachResponseValidator.validateCenterClaim(text, g3Excellent), text)
+        }
+        // With no assessment, a motif that isn't listed says nothing.
+        val noFacts = g3Excellent.copy(moveClassName = null, motifs = emptyList())
+        assertEquals(null, MoveCoachResponseValidator.validateCenterClaim("g3 controls the center.", noFacts))
+    }
+
+    @Test
+    fun `rejects the engine's better move read as the opponent's reply`() {
+        // opening-027
+        assertEquals(
+            readAsReply,
+            reasonOf(
+                "c3 wasn't strong enough because it lets the opponent seize control of the center with Qxd4. That move cuts your chances significantly.",
+                c3Mistake,
+            ),
+        )
+        for (text in listOf(
+            "c3 allows your opponent to play Qxd4.",
+            "c3 gives them Qxd4.",
+            "After c3 your opponent can win a pawn with Qxd4.",
+        )) {
+            assertEquals(readAsReply, MoveCoachResponseValidator.validateBetterMoveAsReply(text, c3Mistake), text)
+        }
+    }
+
+    @Test
+    fun `naming the better move and the opponent is fine when the opponent isn't playing it`() {
+        for (text in listOf(
+            "c3 lets the opponent attack, and Qxd4 was stronger.",
+            "You could have pressured the opponent with Qxd4.",
+            "Your opponent would have less room with Qxd4.",
+            "c3 lets the opponent equalize, which you could have avoided with Qxd4.",
+            "c3 lets the opponent develop instead of facing threats by Qxd4.",
+            "Qxd4 was stronger. c3 lets the opponent seize the center.",
+        )) {
+            assertEquals(null, MoveCoachResponseValidator.validateBetterMoveAsReply(text, c3Mistake), text)
+        }
+        assertEquals(
+            null,
+            MoveCoachResponseValidator.validateBetterMoveAsReply(
+                "c3 lets the opponent play Qxd4.", c3Mistake.copy(betterMoveDisplay = null),
+            ),
+        )
+    }
 }

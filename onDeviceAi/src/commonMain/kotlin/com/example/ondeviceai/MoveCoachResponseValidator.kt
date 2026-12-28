@@ -153,6 +153,16 @@ object MoveCoachResponseValidator {
             return Result.Invalid(engineTopChoiceError)
         }
 
+        val centerClaimError = validateCenterClaim(fitted, request)
+        if (centerClaimError != null) {
+            return Result.Invalid(centerClaimError)
+        }
+
+        val betterMoveAsReplyError = validateBetterMoveAsReply(fitted, request)
+        if (betterMoveAsReplyError != null) {
+            return Result.Invalid(betterMoveAsReplyError)
+        }
+
         return Result.Valid(fitted)
     }
 
@@ -502,6 +512,120 @@ object MoveCoachResponseValidator {
                 if (!denied && !notFirst) {
                     return "says the engine ranked the move first, when it preferred another move"
                 }
+            }
+        }
+        return null
+    }
+
+    /** "controls the center", "fight for central squares", "center control". */
+    private val CENTER_CLAIM = Regex(
+        """\b(?:control|fight|contest|claim|occup|dominat|target|pressur|seiz)\w*\s+(?:\w+\s+){0,3}cent(?:er|re|ral)\b""" +
+            """|\bcent(?:er|re|ral)\s+control\b""",
+    )
+
+    /**
+     * Directly before the claim, these turn it into losing the center: "weakens control of the
+     * center", "gives up your control of the center". "Gives you control of the center" isn't one.
+     */
+    private val LOSS_BEFORE_CLAIM = Regex(
+        """\b(?:(?:weaken|lose|losing|lost|reduc|surrender|relinquish|undermin)\w*|g[ia]v\w+\s+(?:up|away))\s+""" +
+            """(?:(?:the|your|its|some|any|all)\s+)*$""",
+    )
+
+    /** Stems that, before the claim, say it didn't happen: "fails to control the center". */
+    private val NOT_DONE_STEMS = listOf("fail", "instead", "rather")
+
+    /** Words that start a new clause, so a denial before one doesn't reach past it. */
+    private val CLAUSE_STARTS = setOf("because", "since", "and", "but", "which", "while", "though", "although")
+
+    /** Ways to refer to the engine's move without naming it. */
+    private val ALTERNATIVE_WORDS = setOf("alternative", "suggested", "preferred", "recommended")
+
+    /**
+     * Rejects a claim about the center that the facts contradict (#251).
+     *
+     * `MotifDetector` lists `center-control` whenever the moved piece stands on or covers d4, e4, d5
+     * or e5, so its absence means the piece does neither. Verbatim from the December 2026 blind audit
+     * (`docs/benchmarks/on-device-ai/move-coach-baseline-prompt-2026-12.md`), all three flagged:
+     *
+     * - *"g3 helps control the center and creates new possibilities for movement."* and *"g6 helps
+     *   control the center"*: the only motif was `pawn-push`.
+     * - *"c4 was not good because it creates a hanging piece and weakens control of the center."*:
+     *   the reverse, about a move whose motifs do include `center-control`.
+     *
+     * Only what comes before the claim in its sentence decides whose claim it is, so "g3 helps control
+     * the center, but e4 was stronger" is rejected and "e4 was stronger because it controls the center"
+     * is left to [validateBetterMoveAttribution]. Also left alone: a claim about the opponent, a denial,
+     * and any other mention of the center ("your king is still in the center").
+     *
+     * Skipped when the request carries no assessment, because then a missing motif means nothing.
+     */
+    internal fun validateCenterClaim(text: String, request: MoveCoachRequest): String? {
+        if (request.moveClassName.isNullOrBlank() && request.motifs.isEmpty()) return null
+        val controlsCenter = "center-control" in request.motifs
+        val better = request.betterMoveDisplay?.trim()?.lowercase().orEmpty()
+        for (sentence in splitSentences(text)) {
+            val lower = sentence.lowercase()
+            for (match in CENTER_CLAIM.findAll(lower)) {
+                val before = lower.substring(0, match.range.first)
+                val wordsBefore = words(before)
+                if (containsMoveToken(before, better) || wordsBefore.any { it in ALTERNATIVE_WORDS }) continue
+                if (OPPONENT_WORDS.any { before.contains(it) }) continue
+                // In the claim's own clause only: "c4 was not good because it weakens control of the
+                // center" doesn't deny the claim.
+                val clause = wordsBefore.takeLastWhile { it !in CLAUSE_STARTS }
+                val denied = clause.any { word ->
+                    word in NEGATIONS || word.endsWith("n't") || NOT_DONE_STEMS.any { word.startsWith(it) }
+                }
+                if (denied) continue
+                val lost = LOSS_BEFORE_CLAIM.containsMatchIn(before)
+                if (controlsCenter && lost) return "unsupported claim: center control given up"
+                if (!controlsCenter && !lost) return "unsupported claim: center control"
+            }
+        }
+        return null
+    }
+
+    /**
+     * The opponent as the one about to move: "lets the opponent", "allows them", "your opponent can".
+     * Not "would" or "could": "your opponent would have less room with e4" is about the alternative.
+     */
+    private val OPPONENT_TO_PLAY = Regex(
+        """\b(?:let|allow|giv|invit|enabl|permit)\w*\s+(?:(?:the|your)\s+)?(?:opponent|enemy|them)\b""" +
+            """|\b(?:opponent|enemy|they)\s+(?:can|will)\b""",
+    )
+
+    /** Words that, right before a move, say it is being played: "with Qxd4", "to play Qxd4". */
+    private val PLAYED_WITH = setOf("with", "play", "plays", "playing", "by", "via", "through", "using")
+
+    /** Words between the opponent and the move that hand the move back to the player. */
+    private val PLAYER_TO_PLAY_STEMS = listOf("instead", "unlike", "engine", "should", "avoid", "prevent", "stop")
+
+    /**
+     * Rejects reading the engine's better move as the opponent's reply (#251).
+     *
+     * [MoveCoachRequest.betterMoveDisplay] is what the player should have played. Verbatim from the
+     * December 2026 blind audit, about a MISTAKE whose better move was `Qxd4`: *"c3 wasn't strong
+     * enough because it lets the opponent seize control of the center with Qxd4."* It names both
+     * moves, so [validateBetterMoveAttribution] lets it through.
+     *
+     * The opponent has to be the one playing it. Naming both is not enough, because "g3 lets the
+     * opponent attack, and e4 was stronger" and "you could have pressured the opponent with Qxd4" are
+     * fair. So the sentence must put the opponent on move, and then reach the better move through a
+     * word that plays it, with nothing between them that gives the move back to the player.
+     */
+    internal fun validateBetterMoveAsReply(text: String, request: MoveCoachRequest): String? {
+        val better = request.betterMoveDisplay?.trim()?.lowercase()?.takeIf { it.isNotBlank() } ?: return null
+        for (sentence in splitSentences(text)) {
+            val lower = sentence.lowercase()
+            if (!containsMoveToken(lower, better)) continue
+            for (opponent in OPPONENT_TO_PLAY.findAll(lower)) {
+                val rest = lower.substring(opponent.range.last + 1)
+                if (!containsMoveToken(rest, better)) continue
+                val between = words(rest.substringBefore(better))
+                val playsIt = between.isEmpty() || between.last() in PLAYED_WITH
+                val playersMove = between.any { word -> word == "you" || PLAYER_TO_PLAY_STEMS.any { word.startsWith(it) } }
+                if (playsIt && !playersMove) return "reads the engine's better move as the opponent's reply"
             }
         }
         return null

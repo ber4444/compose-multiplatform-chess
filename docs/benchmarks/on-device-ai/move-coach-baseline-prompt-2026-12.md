@@ -146,7 +146,22 @@ What happens to the audit's flags (run 1):
 
 Both variants keep the `Qh4#` flag ("the pin leads to the checkmate"). C also keeps three others:
 center control claimed for `g3` and `g6`, and the engine's better move `Qxd4` read as the opponent's
-reply. No validator rule checks either kind of claim.
+reply. No validator rule checked either kind of claim at the time.
+
+**[#251](https://github.com/ber4444/compose-multiplatform-chess/issues/251) added both rules**
+(`validateCenterClaim`, `validateBetterMoveAsReply`). Replayed on the recorded answers, they are the
+only rules to reject these, all flagged by the audit in run 1:
+
+| run | answers only the new rules reject |
+|---|---|
+| A1, A2 | none |
+| B1, B2 | `opening-034` ("weakens control of the center", about a move that covers it) |
+| C1 | `opening-027` (`Qxd4` as the opponent's reply), `opening-054` (`g6`), `opening-088` (`b5` "targets the center") |
+| C2 | `opening-027`, `opening-088` |
+
+`g3` (`opening-038`) is also covered, but #248's ranking rule already rejected that answer. The
+rules change nothing in the recorded iOS and Android runs that passed their audits, and never
+reject the deterministic line.
 
 Per 100 positions, using answers shown, wrong answers shown, and model wins minus baseline wins:
 
