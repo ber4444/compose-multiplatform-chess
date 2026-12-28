@@ -629,10 +629,12 @@ compose.desktop {
         }
 
         nativeDistributions {
-            // The bundle's name in Finder and the menu bar, the same "Chess" as on every platform;
-            // the store listing's name is separate. tools/macos/package_app_store.sh uses this path.
+            // The bundle's name in Finder and the menu bar. "Chess" as on every other platform, except
+            // in the Mac App Store build: macOS ships its own Chess.app, and Apple rejects a second
+            // bundle with that name (ITMS-90129, 1.4.0 build 6), after the upload has succeeded.
+            // tools/macos/package_app_store.sh uses the store build's path.
             // Compose builds CFBundleName from this, not from macOS.packageName.
-            packageName = "Chess"
+            packageName = if (macAppStore) "AI Chess Coach 3D" else "Chess"
             // gradle.properties holds the local default; app-release.yml passes the release tag's version.
             packageVersion = providers.gradleProperty("appVersionName").get()
             appResourcesRootDir.set(desktopFilamentPackageResources)
