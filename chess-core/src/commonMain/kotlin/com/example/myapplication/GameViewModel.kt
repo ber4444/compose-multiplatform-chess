@@ -8,7 +8,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -518,6 +520,8 @@ class GameViewModel(
 
     fun resetGame(show3D: Boolean = viewState.value.show3D) {
         logger.i { "Game reset" }
+        // The opponent may still be thinking about the old game; its move must not land on this one.
+        gameMoves?.cancel()
         hintUsedOnCurrentTurn = false
         clearHint()
         _gameState.value = GameUiState()
@@ -568,6 +572,8 @@ class GameViewModel(
         val stateBefore = _gameState.value
 
         val selectedMove = pickMove(enemyPositions, enemyPieces, allyPositions, allyPieces)
+        // An engine may answer a cancelled search with null, which picks a CPU move without suspending.
+        currentCoroutineContext().ensureActive()
         val newPosition = selectedMove.position
         val movingPiece = allyPieces[selectedMove.pieceIndex]
         val preMovePosition = allyPositions[selectedMove.pieceIndex]
