@@ -58,7 +58,8 @@ jobs:
     # Connect refuses uploads built against an SDK older than its current minimum; the desktop
     # Filament bridge is compiled with whatever macOS SDK the selected Xcode provides.
     runs-on: xcode-27
-    timeout-minutes: 90
+    # Building takes under 10 minutes; the upload step can wait up to 90 more for Apple.
+    timeout-minutes: 120
     outputs:
       version_name: ${{ steps.version.outputs.version_name }}
       build_number: ${{ steps.build.outputs.build_number }}
@@ -226,7 +227,7 @@ jobs:
 
       - name: Package for the Mac App Store
         # Takes seconds. A signing tool waiting on a keychain dialog hangs instead of failing, and
-        # without this the first such hang ran the job into its 90-minute limit.
+        # without this the first such hang ran the job into its time limit.
         timeout-minutes: 15
         run: tools/macos/package_app_store.sh "build/macos/AI-Chess-Coach-3D-$MAC_BUILD_NUMBER.pkg"
 
@@ -238,10 +239,14 @@ jobs:
           APP_STORE_REVIEW: ${{ inputs.app_store_review }}
         run: |
           set -euo pipefail
+          # Minutes. The first wait is for the uploaded build to appear in App Store Connect at all
+          # (the tool's default is 10), the second for Apple to finish processing it. A build Apple
+          # rejects never appears: if the first wait runs out, look for Apple's email before retrying.
           args=(
             --path "build/macos/*.pkg"
             --testflight
             --beta-group "$BETA_GROUP"
+            --max-find-build-wait 30
             --max-build-processing-wait 60
           )
           if [[ "${APP_STORE_REVIEW:-}" == true ]]; then

@@ -220,10 +220,14 @@ jobs:
         run: |
           set -euo pipefail
           IFS=, read -ra groups <<<"$BETA_GROUPS"
+          # Minutes. The first wait is for the uploaded build to appear in App Store Connect at all
+          # (the tool's default is 10), the second for Apple to finish processing it. A build Apple
+          # rejects never appears: if the first wait runs out, look for Apple's email before retrying.
           args=(
             --path "build/ios/ipa/*.ipa"
             --testflight
             --beta-group "${groups[@]}"
+            --max-find-build-wait 30
             --max-build-processing-wait 60
           )
           if [[ "${APP_STORE_REVIEW:-}" == true ]]; then
