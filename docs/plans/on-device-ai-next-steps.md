@@ -9,7 +9,9 @@ first, it explains why the numbers in the earlier version of this story were wro
   `07159d04` removed the in-app summary and put the Opening Explainer in the game-over popup.
 - **Rules Q&A** uses the app's availability probe before choosing a model route. Both mobile
   benchmarks are wired, and the emulator run established the current BM25 baseline.
-- **Move Coach** uses the deterministic explanation on both phones.
+- **Move Coach** rewords the deterministic explanation with the phone's own model on both platforms,
+  where the phone has one: Foundation Models on iOS, Gemini Nano on Android. See
+  [AI features](../ai-features.md).
 
 ## Task 1 — Write `GameSummaryResponseValidator` — **DONE**
 
@@ -309,6 +311,38 @@ counts toward the zero-invention gate.
 Older rows need a rerun with the updated harness. See [Game Summary benchmark](../benchmarks/on-device-ai/game-summary-2026-08.md#reproducing)
 for fixture generation and output paths. The November 6 emulator run scored all 50 deterministic
 summaries and recorded zero completed model outputs.
+
+## Try Apple's Evaluations framework on the iOS coach — not started
+
+Apple's [Evaluations framework](https://developer.apple.com/documentation/evaluations) runs AI evals
+from Swift Testing and shows each prompt, answer and failure reason in Xcode's test report
+([WWDC26 introduction](https://developer.apple.com/videos/play/wwdc2026/298/)). The iOS Move Coach
+suits it because it already calls Foundation Models from Swift. The aim is a faster loop when the
+prompt changes or Apple updates the model. It would not replace `:evals` or the blind audit.
+
+**The trial**
+
+1. In `iosAppTests`, load `evals/golden/move-coach-facts-2026-12.json` with `JSONLoader`.
+2. Build each prompt with `MoveCoachPromptBuilder` and call `FoundationMoveCoach.explain`.
+3. Score the answer with the Kotlin `MoveCoachResponseValidator`, which the `ChessApp` framework
+   exports. Don't rewrite its rules in Swift, or the two copies will drift apart.
+4. Compare the acceptance rate with `:evals:scoreDeviceRun` on a bench run of the same facts file.
+   Expect some spread, because answers vary between runs.
+
+**Constraints**
+
+- It needs Xcode 27 and iOS 27. The app deploys to iOS 16, and the second CI attempt uses Xcode 26,
+  so guard the code with `#if canImport(Evaluations)` and `@available(iOS 27.0, *)`.
+- Keep it out of the required CI job, which runs `iosAppTests` with up to three attempts per failing
+  test. Retrying until an eval passes hides the failures it is there to count.
+- Don't use its AI grader as the ship gate. `ModelJudgeEvaluator` defaults to `SystemLanguageModel`,
+  the model under test, and the [blind audit](../evaluation-layers.md) forbids that. It accepts other
+  models, but the audit stays the gate.
+
+**Keep it if** its acceptance rate agrees with `scoreDeviceRun` and the Xcode report makes failures
+quicker to read than the JSONL rows. Then add it to
+[evaluation-layers.md](../evaluation-layers.md) and consider Rules Q&A next. Otherwise, record why
+here and remove the code.
 
 ## Leftovers worth doing at some point
 
